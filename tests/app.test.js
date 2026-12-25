@@ -1,0 +1,7 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert');
+const S = require('../app/settings.js'), W = require('../app/world.js');
+test('settings from an older version are carried over', () => { const s = S.upgrade({ schema: 1, units: 'metric', muted: true, stick: { roll: { axis: 3 } } }); assert.strictEqual(s.schema, S.SCHEMA); assert.strictEqual(s.units, 'metric'); assert.strictEqual(s.sound, 0); assert.strictEqual(s.stick.roll.axis, 3); assert.strictEqual(s.stick.pitch.axis, 1); assert.ok(!('muted' in s)); });
+test('damaged or newer settings never stop the game', () => { for (const bad of [null, 5, 'x', [], { schema: 99, units: 'metric', future: 1 }, { units: 7, stick: 'no' }]) { const s = S.upgrade(bad); assert.strictEqual(s.schema, S.SCHEMA); assert.ok(['metric', 'imperial'].includes(s.units)); assert.strictEqual(typeof s.stick.roll, 'object'); } assert.deepStrictEqual(S.load({ getItem() { throw new Error('blocked'); } }), S.defaults()); });
+test('every version has a migration step', () => { for (let v = 1; v < S.SCHEMA; v++) assert.strictEqual(typeof S.MIGRATIONS[v], 'function'); });
+test('runway is flat, on land, and clear of buildings and trees', () => { const w = W.create(); for (let n = -900; n <= 900; n += 50) for (const e of [-40, 0, 40]) { assert.ok(Math.abs(w.height(e, n) - w.FIELD_H) < 0.01); assert.strictEqual(w.forest(e, n), 0); } assert.ok(w.boxes.every(b => Math.abs(b.e) > 100 || Math.abs(b.n) > 1000)); assert.ok(w.villages.length >= 8); });
