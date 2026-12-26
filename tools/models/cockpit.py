@@ -1,0 +1,118 @@
+"""The office: instrument panel with working dials, gunsight, controls and structure."""
+import os, sys, json, numpy as np, cv2
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from meshlib import Mesh; from p51_shape import fus_x as _skin, FZ, ring
+def fus_x(z, y): return max(_skin(z, y), .402 - .30 * max(0., y - .36)) if y > .36 else _skin(z, y) # the sill stays wide where the outer skin curves in
+G = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../game'); PZ, PY, TILT = -.10, .505, 10 * np.pi / 180  # panel centre and lean
+PW, PH, K = .74, .44, 2700; SW, SH = 2048, 2048
+def font(n, b=True):
+    for q in (('LiberationSansNarrow-Bold.ttf', 'LiberationSans-Bold.ttf', 'DejaVuSans-Bold.ttf') if b else ('LiberationSans-Regular.ttf', 'DejaVuSans.ttf')):
+        try: return ImageFont.truetype(q, n)
+        except OSError: pass
+INK, DIM, YEL, RED, GRN = (232, 230, 210), (170, 168, 150), (240, 190, 30), (205, 40, 28), (70, 150, 70)
+im = Image.new('RGB', (SW, SH), (30, 31, 30)); d = ImageDraw.Draw(im); hz = np.zeros((SH, SW), np.float32)
+rng = np.random.default_rng(4); GA = {}
+def P(x, y): return ((x + PW / 2) * K, (PH / 2 - y) * K)
+def screw(x, y, r=.0032): c = P(x, y); q = r * K; d.ellipse([c[0] - q, c[1] - q, c[0] + q, c[1] + q], (74, 75, 72)); d.line([c[0] - q * .7, c[1] - q * .4, c[0] + q * .7, c[1] + q * .4], (18, 18, 18), 2)
+def dial(n, x, y, r, a0, a1, v0, v1, major, minor, lab=lambda v: f'{v:g}', name='', unit='', arcs=(), fs=.30, tr=.66):
+    """angles in degrees clockwise from the top"""
+    c = P(x, y); R = r * K; d.ellipse([c[0] - R * 1.13, c[1] - R * 1.13, c[0] + R * 1.13, c[1] + R * 1.13], (14, 14, 14)); d.ellipse([c[0] - R, c[1] - R, c[0] + R, c[1] + R], (9, 10, 10)); cv = lambda v: np.radians(a0 + (v - v0) / (v1 - v0) * (a1 - a0)); pt = lambda a, q: (c[0] + np.sin(a) * R * q, c[1] - np.cos(a) * R * q)
+    for lo, hi, col in arcs: t = np.linspace(cv(lo), cv(hi), 40); d.line([pt(a, .955) for a in t], col, max(3, int(R * .055)))
+    for v in np.arange(v0, v1 + minor * .01, minor): a = cv(v); d.line([pt(a, .97), pt(a, .86)], INK, max(2, int(R * .018)))
+    f = font(int(R * fs))
+    for v in np.arange(v0, v1 + major * .01, major):
+        a = cv(v); d.line([pt(a, .97), pt(a, .80)], INK, max(3, int(R * .036))); t = lab(v)
+        if t and not (abs(a1 - a0) >= 359 and v >= v1 - 1e-6): q = pt(a, tr); d.text(q, t, INK, f, anchor='mm')
+    g = font(int(R * .165)); 
+    if name: d.text((c[0], c[1] + R * .36), name, DIM, g, anchor='mm')
+    if unit: d.text((c[0], c[1] - R * .34), unit, DIM, g, anchor='mm')
+    GA[n] = dict(x=x, y=y, r=r, a0=a0, a1=a1, v0=v0, v1=v1)
+    for k in range(3): a = np.radians(60 + 120 * k); 
+    for k in range(4): a = np.radians(45 + 90 * k); screw(x + np.sin(a) * r * 1.24, y + np.cos(a) * r * 1.24, .0026)
+dial('ias', -.150, .100, .0415, 0, 322, 0, 700, 100, 20, lambda v: f'{v:.0f}' if v else '0', 'AIRSPEED', 'M.P.H.', [(505, 512, RED)]); dial('alt', -.150, .000, .0415, 0, 360, 0, 10, 1, .2, name='ALTITUDE', unit='FEET', fs=.34); dial('turn', -.045, -.002, .0415, -26, 26, -1, 1, 1, 2, lambda v: '', '', ''); dial('vsi', .060, -.002, .0415, -90 - 172, -90 + 172, -6, 6, 2, .5, lambda v: f'{abs(v):g}', 'CLIMB', '1000 FT/MIN')
+dial('map', .238, .100, .0415, -155, 155, 10, 75, 10, 1, lambda v: f'{v:g}', 'MANIFOLD', 'IN. HG', [(26, 36, GRN), (36, 46, GRN), (60.5, 61.5, RED), (66.5, 67.5, RED)]); dial('rpm', .238, .000, .0415, -150, 150, 0, 4500, 500, 100, lambda v: f'{v / 100:.0f}', 'R.P.M.', 'HUNDREDS', [(1600, 2700, GRN), (2990, 3030, RED)]); dial('coolant', .155, .112, .0290, -130, 130, -70, 150, 50, 10, lambda v: f'{v + 20:.0f}' if False else f'{v:.0f}', 'COOLANT', '°C', [(100, 110, GRN), (119, 123, RED)], fs=.27)
+dial('carb', .155, .042, .0270, -130, 130, -70, 150, 70, 10, lambda v: f'{v:.0f}', 'CARB', '°C', fs=.27); dial('clock', -.245, .110, .0300, 0, 360, 0, 12, 1, .2, lambda v: f'{int(v) or 12}', '', '', fs=.30); dial('gmeter', -.245, .036, .0290, -150, 190, -5, 12, 2, 1, lambda v: f'{v:g}', 'ACCEL', 'G', [(7.8, 8.2, RED), (-4.2, -3.8, RED)], fs=.27); dial('suction', -.245, -.038, .0270, -120, 120, 0, 10, 2, 1, lambda v: f'{v:g}', 'SUCTION', '', [(4.8, 5.2, GRN)], fs=.27)
+dial('fuel', -.150, -.098, .0300, -120, 120, 0, 92, 20, 10, lambda v: f'{v:.0f}', 'FUEL', 'GAL', fs=.27); dial('oxy', .300, -.098, .0290, -120, 120, 0, 500, 100, 50, lambda v: f'{v:.0f}' if v % 200 == 0 else '', 'OXYGEN', '', fs=.25)
+# engine unit: three small scales in one case
+c = P(.155, -.080); R = .040 * K; d.ellipse([c[0] - R * 1.13, c[1] - R * 1.13, c[0] + R * 1.13, c[1] + R * 1.13], (14, 14, 14)); d.ellipse([c[0] - R, c[1] - R, c[0] + R, c[1] + R], (9, 10, 10))
+def sub(n, x, y, r, a0, a1, v0, v1, maj, name, arcs): 
+    c = P(x, y); R = r * K; cv = lambda v: np.radians(a0 + (v - v0) / (v1 - v0) * (a1 - a0)); pt = lambda a, q: (c[0] + np.sin(a) * R * q, c[1] - np.cos(a) * R * q)
+    for lo, hi, col in arcs: d.line([pt(a, .95) for a in np.linspace(cv(lo), cv(hi), 20)], col, 6)
+    for v in np.arange(v0, v1 + .1, maj / 2): d.line([pt(cv(v), 1.0), pt(cv(v), .84)], INK, 3)
+    for v in np.arange(v0, v1 + .1, maj): d.text(pt(cv(v), .66), f'{v:.0f}', INK, font(17), anchor='mm')
+    d.text((c[0], c[1] + R * .30), name, DIM, font(15), anchor='mm'); GA[n] = dict(x=x, y=y, r=r, a0=a0, a1=a1, v0=v0, v1=v1)
+sub('oilt', .155, -.068, .026, -75, 75, 0, 100, 50, 'OIL °C', [(70, 80, GRN), (89, 92, RED)]); sub('oilp', .137, -.100, .0175, -200, -20, 0, 200, 100, 'OIL', []); sub('fuelp', .173, -.100, .0175, 20, 200, 0, 25, 25, 'FUEL', [])
+for x, y in ((-.045, .100), (.060, .100)): # gyro openings
+    c = P(x, y); R = .0445 * K; d.rounded_rectangle([c[0] - R * 1.12, c[1] - R * 1.12, c[0] + R * 1.12, c[1] + R * 1.12], 26, (15, 15, 15)); [screw(x + a * .044, y + b * .044) for a in (-1, 1) for b in (-1, 1)]
+d.rectangle([*P(-.081, .112), *P(-.009, .088)], (6, 7, 7)); 
+for (x, y, t) in ((-.045, .063, 'DIRECTIONAL GYRO'), (.060, .046, ''), (-.245, -.075, ''), (.300, -.140, ''), (.02, .158, 'P-51D-15   WAR EMERGENCY POWER 67 IN. 5 MIN.   DIVE 505 M.P.H.')): d.text(P(x, y), t, DIM, font(20), anchor='mm')
+c = P(-.045, -.002); q = .0415 * K; d.rounded_rectangle([c[0] - q * .56, c[1] + q * .28, c[0] + q * .56, c[1] + q * .56], 14, (205, 202, 180)); [d.line([c[0] + s * q * .15, c[1] + q * .28, c[0] + s * q * .15, c[1] + q * .56], (20, 20, 20), 4) for s in (-1, 1)]; d.text((c[0] - q * .66, c[1] - q * .55), 'L', INK, font(26), anchor='mm'); d.text((c[0] + q * .66, c[1] - q * .55), 'R', INK, font(26), anchor='mm')
+c = P(.300, .045); d.rectangle([c[0] - 60, c[1] - 85, c[0] + 60, c[1] + 85], (22, 22, 22), (70, 70, 68), 3); d.text((c[0], c[1] - 60), 'GEAR', INK, font(22), anchor='mm')
+c = P(-.02, -.112); d.rectangle([c[0] - 235, c[1] - 78, c[0] + 175, c[1] + 78], (23, 24, 23), (62, 62, 60), 3); [d.text((c[0] - 195 + i * 82, c[1] + 58), t, INK, font(17), anchor='mm') for i, t in enumerate(('GUNS', 'SIGHT', 'BATT', 'GEN', 'PITOT'))]
+for i in range(5): x = c[0] - 195 + i * 82; d.ellipse([x - 15, c[1] - 15, x + 15, c[1] + 15], (88, 88, 84)); d.line([x, c[1], x, c[1] - 38], (150, 150, 145), 13)
+for (x, y) in [(a, b) for a in np.linspace(-.35, .35, 7) for b in (-.205, .205)]: screw(x, y)
+A = np.array(im).astype(np.float32); h, w = int(PH * K), int(PW * K); n = cv2.resize(rng.random((int(h / 2), int(w / 2))).astype(np.float32), (w, h)); A[:h, :w] *= (.90 + .20 * n)[..., None]; sc = cv2.resize(rng.random((h // 60, w // 60)).astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC); wear = np.zeros((h, w), np.float32)
+for _ in range(170): x, y = rng.uniform(0, w), rng.choice([rng.uniform(h * .80, h), rng.uniform(0, h)], p=[.6, .4]); a = rng.normal(0, .5); l = rng.exponential(28); cv2.line(wear, (int(x), int(y)), (int(x + l * np.cos(a)), int(y + l * np.sin(a))), float(rng.uniform(.1, .5)), 1, cv2.LINE_AA)
+A[:h, :w] = A[:h, :w] * (1 - wear[..., None] * .6) + 120 * wear[..., None] * .6
+# lower part of the sheet: 0 green paint, 1 black crackle, 2 leather, 3 webbing, 4 placards, 5 floor ply
+Y0 = h + 20; T = 380
+def tile(i, col, var, sc_, f=None):
+    x = i % 5 * (T + 20); y = Y0 + i // 5 * (T + 20); r = np.random.default_rng(i + 60); g = sum(cv2.resize(r.random((max(2, int(T / s)),) * 2).astype(np.float32), (T, T), interpolation=cv2.INTER_CUBIC) * k for s, k in sc_) / sum(k for _, k in sc_); B = np.array(col, np.float32) * (1 - var + 2 * var * g)[..., None]; B = f(B, r) if f else B; A[y:y + T, x:x + T] = B; return ((x + 6) / SW, (y + 6) / SH, (T - 12) / SW, (T - 12) / SH)
+def chips(B, r): m = np.zeros((T, T), np.float32); [cv2.line(m, tuple(r.integers(0, T, 2).tolist()), tuple(r.integers(0, T, 2).tolist()), float(r.uniform(.05, .25)), 1, cv2.LINE_AA) for _ in range(12)]; [cv2.circle(m, tuple(r.integers(0, T, 2).tolist()), int(r.integers(1, 5)), .8, -1, cv2.LINE_AA) for _ in range(26)]; return B * (1 - m[..., None]) + np.array((150, 152, 140), np.float32) * m[..., None]
+def rivs(B, r): 
+    B = chips(B, r)
+    for q in (T // 6, T // 2, T * 5 // 6): 
+        for k in range(8, T, 19): cv2.circle(B, (k, q), 3, (B[q, k] * 1.25).tolist(), -1, cv2.LINE_AA); cv2.ellipse(B, (k, q + 1), (3, 3), 0, 0, 180, (B[q, k] * .5).tolist(), 1, cv2.LINE_AA)
+    return B
+def web(B, r): B *= (.8 + .2 * np.sin(np.arange(T) * 1.1))[:, None, None]; B[:, ::9] *= .82; return B
+U = dict(green=tile(0, (74, 88, 52), .13, ((60, 1), (6, .4)), rivs), black=tile(1, (27, 27, 27), .30, ((3, 1), (40, .4)), chips), leather=tile(2, (62, 42, 28), .35, ((30, 1), (4, .5))), web=tile(3, (150, 142, 108), .12, ((40, 1),), web), ply=tile(4, (112, 88, 58), .20, ((90, 1), (5, .3)), chips), steel=tile(5, (150, 150, 146), .12, ((40, 1), (3, .5))), red=tile(6, (165, 26, 20), .10, ((40, 1),)), glow=tile(7, (225, 222, 200), .02, ((40, 1),)), sage=tile(8, (96, 106, 70), .10, ((50, 1),), chips), yellow=tile(9, (205, 150, 22), .10, ((40, 1),)))
+cv2.imwrite(f'{G}/textures/cockpit_a.png', np.clip(A[..., ::-1], 0, 255).astype(np.uint8)); g = cv2.GaussianBlur(A.mean(2), (0, 0), .8); gx, gy = cv2.Sobel(g, cv2.CV_32F, 1, 0) * .004, cv2.Sobel(g, cv2.CV_32F, 0, 1) * .004; l = np.sqrt(gx ** 2 + gy ** 2 + 1); cv2.imwrite(f'{G}/textures/cockpit_n.png', np.clip(np.dstack([.5 + .5 / l, .5 + gy / l * .5, .5 - gx / l * .5]) * 255, 0, 255).astype(np.uint8))
+# ================= shape =================
+M = Mesh(); rig = {}; ct, st = np.cos(TILT), np.sin(TILT); at = lambda x, y, o=0.: np.array([x, PY + y * ct + o * st, PZ - y * st + o * ct]); nrm = np.array([0, st, ct])
+class T_:  # places a unit patch of a tile on simple shapes
+    def __init__(s, n): s.u = U[n]
+    def uv(s, q): q = np.asarray(q, float); return np.stack([s.u[0] + np.mod(q[..., 0], 1.0001) * s.u[2], s.u[1] + np.mod(q[..., 1], 1.0001) * s.u[3]], -1)
+def box(part, t, lo, hi, m='ck', col=None): n = Mesh(); n.box('a', 'a', lo, hi, 1.); [M.add(part, m, p, q, T_(t).uv(np.clip(u, 0, 1)), i, col) for p, q, u, i, _ in n.parts[('a', 'a')]]
+def tube(part, t, pts, r, seg=10, m='ck'): n = Mesh(); n.tube('a', 'a', pts, r, seg, 1.); [M.add(part, m, p, q, T_(t).uv(np.c_[u[:, 0] / 2.01, np.abs(np.mod(u[:, 1] * 3, 2) - 1) * .99]), i) for p, q, u, i, _ in n.parts[('a', 'a')]]
+def grid(part, t, Q, uv, flip=False, m='ck'): M.grid(part, m, Q, T_(t).uv(uv), flip=flip)
+# panel cut to the fuselage outline
+Q = []; V = []; ys = np.linspace(PH / 2, -PH / 2, 15)
+for y in ys:
+    p = at(0, y); w = min(PW / 2, fus_x(PZ, min(p[1], .555)) - .012) if p[1] < .56 else .36 * np.sqrt(max(.05, 1 - ((p[1] - .56) / .215) ** 2)); xs = np.linspace(-w, w, 17); Q.append([at(x, y) for x in xs]); V.append([((x + PW / 2) * K / SW, (PH / 2 - y) * K / SH) for x in xs])
+M.grid('panel', 'panel', np.array(Q), np.array(V)); M.grid('panel', 'ck', np.array(Q) - nrm * .004, T_('black').uv(np.zeros((15, 17, 2)) + .5), flip=True)
+for n, q in GA.items(): # bezels and glass
+    if n in ('oilp', 'fuelp', 'oilt'): continue
+    r = q['r']; an = np.linspace(0, 2 * np.pi, 33); R = np.array([[at(q['x'] + k * r * np.sin(a), q['y'] + k * r * np.cos(a), o) for a in an] for k, o in ((1.0, .0005), (1.02, .006), (1.08, .007), (1.13, .0005))]); grid('panel', 'black', R, np.stack(np.broadcast_arrays(an / 6.3, np.linspace(0, .2, 4)[:, None]), -1), flip=False); R = np.array([[at(q['x'] + k * r * np.sin(a), q['y'] + k * r * np.cos(a), .0045) for a in an] for k in (.0, 1.01)]); M.grid('dialglass', 'dialglass', R, R[..., :2])
+r = .040; an = np.linspace(0, 2 * np.pi, 33); R = np.array([[at(.155 + k * r * np.sin(a), -.080 + k * r * np.cos(a), o) for a in an] for k, o in ((1.0, .0005), (1.02, .006), (1.08, .007), (1.13, .0005))]); grid('panel', 'black', R, np.stack(np.broadcast_arrays(an / 6.3, np.linspace(0, .2, 4)[:, None]), -1))
+def needle(n, L, w=.0022, o=.0028, tail=.22, g=None, t='glow', arrow=False):
+    q = GA[g or n]; p = 'n_' + n; r = q['r']; pts = [(-w, -r * tail), (w, -r * tail), (w * (1 if not arrow else .7), r * L * .72), (0, r * L), (-w * (1 if not arrow else .7), r * L * .72)]; c = [at(q['x'] + x, q['y'] + y, o) for x, y in pts]; M.add(p, 'glow', c, [nrm] * 5, T_(t).uv(np.zeros((5, 2)) + .5), [0, 1, 2, 0, 2, 3, 0, 3, 4]); an = np.linspace(0, 6.283, 13); R = np.array([[at(q['x'] + k * np.sin(a), q['y'] + k * np.cos(a), o + .0004) for a in an] for k in (0., .0042)]); M.grid(p, 'ck', R, T_('black').uv(np.zeros((2, 13, 2)) + .5)); rig[p] = dict(p=at(q['x'], q['y']).tolist(), a=(-nrm).tolist(), a0=q['a0'], a1=q['a1'], v0=q['v0'], v1=q['v1'])
+[needle(n, .84) for n in ('ias', 'vsi', 'map', 'rpm', 'coolant', 'carb', 'gmeter', 'suction', 'fuel', 'oxy')]; needle('alt100', .86, .0018, .0036, g='alt'); needle('alt1k', .60, .0030, .0030, g='alt'); needle('alt10k', .34, .0040, .0024, g='alt'); needle('turn', .80, .0026); needle('hour', .50, .0024, g='clock'); needle('minute', .80, .0016, .0034, g='clock'); needle('sec', .84, .0007, .004, g='clock'); [needle(n, .95, .0011, .0026, .1) for n in ('oilt', 'oilp', 'fuelp')]
+an = np.linspace(0, 6.283, 17); R = np.array([[at(-.045 + k * np.sin(a), -.002 - .0415 * .42 + k * np.cos(a), .002) for a in an] for k in (0., .0049)]); M.grid('ball', 'ck', R, T_('black').uv(np.zeros((2, 17, 2)) + .5)); rig['ball'] = dict(p=at(-.045, .09).tolist(), a=(-nrm).tolist())
+for n, x, y, w, h_ in (('gyro_h', .060, .100, .043, .043), ('gyro_d', -.045, .100, .036, .012)): M.quad('dials', n, at(x - w, y - h_, .001), at(x + w, y - h_, .001), at(x + w, y + h_, .001), at(x - w, y + h_, .001))
+# coaming with a padded edge
+ex = lambda a: (.375 * np.cos(a), .555 + .165 * np.sin(a) ** .62); an = np.linspace(.0, np.pi, 25); R = np.array([[(ex(a)[0] * k, ex(a)[1] + dy, z) for a in an] for z, k, dy in ((-.52, .90, -.045), (-.40, .94, -.02), (-.24, 1., .0), (-.03, 1.0, .004), (-.012, .985, -.006), (-.02, .96, -.016), (-.10, .95, -.018))]); grid('shell', 'black', R, np.stack(np.broadcast_arrays(an / 3.2, np.linspace(0, .9, 7)[:, None]), -1), flip=True)
+# gunsight: body, lamp housing, angled glass
+box('shell', 'black', (-.052, 0.752, -.150), (.052, 0.814, -.020)); box('shell', 'black', (-.038, 0.814, -.140), (.038, 0.834, -.050)); tube('shell', 'black', [(0, 0.827, -.095), (0, 0.854, -.095)], .031, 20); box('shell', 'black', (-.045, 0.767, -.022), (.045, 0.804, .004)); tube('shell', 'black', [(-.060, 0.782, -.08), (-.052, 0.782, -.08)], .016, 14); tube('shell', 'black', [(.052, 0.782, -.06), (.066, 0.782, -.06)], .014, 14)
+for s in (-1, 1): tube('shell', 'black', [(s * .040, 0.834, -.125), (s * .040, 0.930, -.066)], .0032, 6)
+M.quad('sightglass', 'sightglass', (-.037, 0.838, -.122), (.037, 0.838, -.122), (.037, 0.930, -.066), (-.037, 0.930, -.066)); box('shell', 'black', (-.05, .676, -.03), (.05, .757, -.022))
+# side walls, ribs, stringers
+zs = np.linspace(-.42, 1.18, 9)
+for s in (1, -1):
+    R = np.array([[(s * (fus_x(z, y) - .014), y, z) for y in np.linspace(.545, -.42, 12)] for z in zs]); grid('shell', 'green', R, np.stack(np.broadcast_arrays(np.linspace(0, .98, 12), (np.arange(9)[:, None] % 2) * .9 + .05), -1), flip=s < 0)
+    for z in np.arange(-.30, 1.2, .24): tube('shell', 'green', [(s * (fus_x(z, y) - .026), y, z) for y in np.linspace(.54, -.40, 10)], .011, 6)
+    for y in (.36, .10, -.14): tube('shell', 'green', [(s * (fus_x(z, y) - .024), y, z) for z in zs], .009, 6)
+    tube('shell', 'sage', [(s * (fus_x(z, .56) - .032), .560, z) for z in np.linspace(-.40, 1.16, 9)], .017, 8)
+    for k, (y, r) in enumerate(((.27, .006), (.25, .004), (-.02, .008), (.18, .004))): tube('shell', 'black' if k % 2 else 'steel', [(s * (fus_x(z, y) - .034), y + .012 * np.sin(z * 9 + k), z) for z in np.linspace(-.35, 1.1, 14)], r, 5)
+box('shell', 'ply', (-.40, -.40, -.42), (.40, -.385, 1.2)); R = np.array([[(x, y, -.43) for x in np.linspace(-.42, .42, 3)] for y in (.60, -.42)]); grid('shell', 'black', R, R[..., :2] * .5 + .5); R = np.array([[(x, y, 1.0 + (y + .4) * .10) for x in np.linspace(-.42, .42, 3)] for y in (.56, -.42)]); grid('shell', 'green', R, R[..., :2] * .5 + .5, flip=True)
+# left: throttle quadrant, trim wheels, flap lever. right: radio, electrics, canopy crank
+box('shell', 'black', (-.395, .275, .02), (-.325, .375, .30)); box('shell', 'black', (-.385, .02, .10), (-.27, .13, .52)); [tube('shell', 'black', [(-.268, .075, z), (-.250, .075, z)], r, 20) for z, r in ((.18, .034), (.43, .030))]; tube('shell', 'black', [(-.33, .13, .30), (-.33, .152, .30)], .046, 22); [tube('shell', 'steel', [(-.25, .075, z), (-.247, .075, z)], .008, 10) for z in (.18, .43)]
+def lever(n, x, z, L, t, k): p = (x, .315, z); tube(n, 'steel', [p, (x + .004, .315 + L, z)], .0055, 8); tube(n, t, [(x - k * .3, .315 + L, z), (x + k, .315 + L, z)], .0145, 12); rig[n] = dict(p=list(p), a=[1, 0, 0])
+lever('l_throttle', -.318, .165, .125, 'black', .055); lever('l_prop', -.330, .200, .085, 'black', .020); lever('l_mix', -.340, .225, .070, 'red', .014); tube('l_flap', 'steel', [(-.30, -.05, .20), (-.30, .06, .16)], .007, 8); tube('l_flap', 'black', [(-.30, .06, .16), (-.30, .095, .147)], .013, 10); rig['l_flap'] = dict(p=[-.30, -.05, .20], a=[1, 0, 0]); tube('l_gear', 'steel', [(-.31, -.10, .02), (-.31, .03, -.02)], .008, 8); tube('l_gear', 'red', [(-.31, .03, -.02), (-.31, .062, -.03)], .015, 12); rig['l_gear'] = dict(p=[-.31, -.10, .02], a=[1, 0, 0])
+box('shell', 'black', (.31, .22, .10), (.405, .40, .42)); [tube('shell', 'black', [(.309, y, z), (.295, y, z)], .013, 14) for y in (.27, .35) for z in (.16, .23, .30, .37)]; [tube('shell', 'glow', [(.296, y, z), (.294, y, z)], .003, 6) for y in (.27, .35) for z in (.16, .23, .30, .37)]; box('shell', 'black', (.30, .02, .12), (.40, .16, .55)); box('shell', 'sage', (.30, .165, .55), (.40, .30, .75)); tube('shell', 'steel', [(.36, .475, .30), (.325, .475, .30)], .010, 10); tube('shell', 'steel', [(.325, .475, .30), (.325, .43, .36)], .007, 8); tube('shell', 'black', [(.335, .43, .36), (.285, .43, .36)], .012, 10); tube('shell', 'yellow', [(.355, .53, .02), (.355, .53, .09)], .007, 8); tube('shell', 'red', [(-.352, .515, -.02), (-.352, .515, .05)], .009, 8)
+# stick with pistol grip, pedals, seat
+sp = (0, -.36, .30); tube('stick', 'black', [sp, (0, -.10, .255), (0, .06, .245)], [.016, .015, .013], 12); tube('stick', 'black', [(0, .05, .247), (0, .09, .245), (0, .13, .250), (0, .165, .262)], [.019, .0175, .019, .021], 14); tube('stick', 'red', [(0, .172, .255), (0, .183, .252)], .007, 10); tube('stick', 'black', [(0, .135, .232), (0, .112, .222)], .006, 8); tube('shell', 'leather', [(0, -.385, .30), (0, -.30, .295)], [.075, .022], 14); rig['stick'] = dict(p=list(sp), a=[1, 0, 0])
+for s, n in ((-1, 'pedalL'), (1, 'pedalR')): box(n, 'steel', (s * .145 - .05, -.25, -.215), (s * .145 + .05, -.10, -.200)); [box(n, 'black', (s * .145 - .05, y, -.200), (s * .145 + .05, y + .012, -.192)) for y in (-.235, -.205, -.175, -.145, -.115)]; tube(n, 'steel', [(s * .145, -.18, -.215), (s * .145, .02, -.33)], .010, 8); rig[n] = dict(p=[0, 0, 0], a=[0, 0, 1])
+box('shell', 'leather', (-.205, -.13, .38), (.205, -.05, .80)); [box('shell', 'sage', (s * .215 - .008, -.16, .36), (s * .215 + .008, .10, .84)) for s in (-1, 1)]; box('shell', 'leather', (-.20, -.05, .80), (.20, .62, .85)); box('shell', 'green', (-.17, -.2, .85), (.17, .79, .862)); tube('shell', 'leather', [(-.092, .885, .85), (-.085, .885, .848), (.085, .885, .848), (.092, .885, .85)], [.040, .056, .056, .040], 18); [box('shell', 'web', (s * .10 - .022, -.02, .785), (s * .10 + .022, .60, .799)) for s in (-1, 1)]; [box('shell', 'web', (s * .13 - .02, -.048, .42), (s * .13 + .02, -.040, .78)) for s in (-1, 1)]
+# windscreen frame from the inside, a little thicker
+A_ = dict(fl=(-.165, .575, -.545), fr=(.165, .575, -.545), tl=(-.145, 1.055, -.115), tr=(.145, 1.055, -.115), sl=(-.338, .585, -.10), sr=(.338, .585, -.10), ul=(-.250, .960, -.065), ur=(.250, .960, -.065)); [tube('shell', 'black', [A_[a], A_[b]], .0125, 8) for a, b in (('fl', 'tl'), ('fr', 'tr'), ('tl', 'tr'), ('fl', 'fr'), ('tl', 'ul'), ('tr', 'ur'), ('ul', 'sl'), ('ur', 'sr'), ('fl', 'sl'), ('fr', 'sr'))]; R = [(.338 * np.cos(a), .585 + .460 * np.sin(a) ** .92, -.055) for a in np.linspace(0, np.pi, 21)]; tube('shell', 'black', R, .017, 8); tube('mirror', 'black', [(0, 1.055, -.06), (0, 1.075, -.03)], .008, 6)
+M.save(f'{G}/models/raw/cockpit.bin'); json.dump(rig, open(f'{G}/models/cockpit_rig.json', 'w')); cv2.imwrite('/tmp/ck.jpg', cv2.resize(np.clip(A[..., ::-1], 0, 255).astype(np.uint8), (1300, 1300), interpolation=3))

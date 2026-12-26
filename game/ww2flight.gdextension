@@ -1,0 +1,7 @@
+[configuration]
+entry_symbol = "ww2_init"
+compatibility_minimum = "4.8"
+reloadable = false
+[libraries]
+linux.x86_64 = "res://bin/ww2flight.so"
+windows.x86_64 = "res://bin/ww2flight.dll"

@@ -15,8 +15,29 @@
 | Node (tests only) | 22 | End-of-life dates: endoflife.date |
 | Web font | Barlow Semi Condensed, optional | Falls back to Arial |
 | Libraries | None | |
-| Godot (from milestone 5) | Not used yet | Pin one version; upgrade as its own mini-project |
+| Godot and godot-cpp | 4.8, pinned together | Upgrade as its own mini-project (adr/004) |
+| Windows | 10 and 11, 64-bit, Vulkan driver | Driver support for older cards such as the GTX 970; new versions of Windows |
+| llvm-mingw (Windows library) | 20261215 | Only needed to rebuild |
 
 **Signals that something is wrong:** the "simulation broke" screen, a failed flight test, or frame time in the copied flight log above 17 ms.
 
 **Rhythm:** before each release, plus a check twice a year.
+
+## Native version
+
+**Before every release**
+1. `tools/test_native.sh` (flight, guns, damage, AI, parity) and `GODOT=... tools/test_game.sh` (settings and every mode) are green.
+2. Version raised in game/project.godot, game/scripts/main.gd and native/gd/sim.cpp; CHANGELOG.md updated.
+3. If settings changed shape: raise `SCHEMA` in settings.gd, add one step to `_migrate`, add a test.
+4. Build both libraries, then `tools/release.sh outdir`. Keep the previous zip: that is the rollback.
+5. `tools/shoot.sh` makes pictures of any scene; compare them with the last release.
+
+**Rebuild**
+
+| Part | Command |
+|---|---|
+| Library | `cmake -S native -B build -DGODOT_CPP=...` (Windows from Linux: add `-DCMAKE_TOOLCHAIN_FILE=native/mingw.cmake`), then `cmake --build build` |
+| Models | `python3 tools/models/p51_shape.py`, `p51_paint.py`, `cockpit.py`, `make_scenery.py`, then `godot --headless --path game -s res://tools/build_meshes.gd` |
+| Land | `gcc` build of tools/world/erode.c, `make_world.py`, `make_airfield.py` |
+
+**Signals that something is wrong:** the message "The simulation lost its footing", "sound gaps" above 0 or a middle frame time above 17 ms in flight-log.txt, or errors in the logs folder.

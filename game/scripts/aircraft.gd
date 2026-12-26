@@ -1,0 +1,119 @@
+class_name AircraftModel extends Node3D
+## The visible P-51D: assembles the parts, moves them, tears them off and drives the cockpit.
+static var _mats := {}
+static var _rig := {}
+static var _ck := {}
+var parts := {}
+var cockpit: Node3D
+var inside := false
+var spin := 0.0
+var broken := {}
+var gyro_mats: Array[ShaderMaterial] = []
+var disc_mat: ShaderMaterial
+var glass_mat: ShaderMaterial
+var needles := {}
+var sight: MeshInstance3D
+const HIDE_INSIDE := ["head", "pilot"]
+const SHOW_LOD := ["gearLdummy"]
+
+static func mats() -> Dictionary:
+	if not _mats.is_empty(): return _mats
+	var sk: Shader = load("res://shaders/skin.gdshader")
+	for k in [["wing", 356.0, Vector2(4096, 4096)], ["fus", 413.0, Vector2(4096, 2048)]]:
+		var m := ShaderMaterial.new(); m.shader = sk; m.set_shader_parameter("alb", load("res://textures/p51_%s_a.png" % k[0])); m.set_shader_parameter("nrm", load("res://textures/p51_%s_n.png" % k[0])); m.set_shader_parameter("orm", load("res://textures/p51_%s_o.png" % k[0])); m.set_shader_parameter("px_per_m", k[1]); m.set_shader_parameter("sheet", k[2]); _mats[k[0]] = m
+	var s := func(n: String, c: Color, r: float, me: float, two := false) -> void: var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = r; m.metallic = me; m.cull_mode = BaseMaterial3D.CULL_DISABLED if two else BaseMaterial3D.CULL_BACK; _mats[n] = m
+	s.call("spinner", Color(0.80, 0.58, 0.07), 0.34, 0.0); s.call("dark", Color(0.03, 0.03, 0.032), 0.8, 0.0, true); s.call("mesh", Color(0.09, 0.085, 0.08), 0.6, 0.7, true); s.call("rib", Color(0.30, 0.33, 0.16), 0.7, 0.2, true); s.call("exhaust", Color(0.33, 0.25, 0.20), 0.55, 0.85, true); s.call("gun", Color(0.16, 0.16, 0.17), 0.35, 0.9); s.call("steel", Color(0.72, 0.72, 0.74), 0.22, 1.0); s.call("frame", Color(0.62, 0.62, 0.62), 0.42, 0.9); s.call("gearpaint", Color(0.55, 0.56, 0.55), 0.45, 0.6, true); s.call("tyre", Color(0.045, 0.045, 0.047), 0.88, 0.0); s.call("hub", Color(0.60, 0.60, 0.58), 0.45, 0.8, true); s.call("bay", Color(0.22, 0.25, 0.12), 0.75, 0.1, true); s.call("leather", Color(0.20, 0.115, 0.06), 0.65, 0.0); s.call("skin", Color(0.70, 0.48, 0.38), 0.6, 0.0); s.call("mask", Color(0.10, 0.11, 0.09), 0.6, 0.0); s.call("jacket", Color(0.24, 0.17, 0.10), 0.7, 0.0); s.call("blade", Color(0.05, 0.05, 0.052), 0.38, 0.1, true)
+	var bl := ShaderMaterial.new(); bl.shader = Shader.new(); bl.shader.code = "shader_type spatial; render_mode cull_disabled; void fragment() { ALBEDO = UV.y > 0.925 ? vec3(0.55, 0.33, 0.02) : vec3(0.014); ROUGHNESS = 0.42; }"; _mats["blade"] = bl
+	var ck := StandardMaterial3D.new(); ck.albedo_texture = load("res://textures/cockpit_a.png"); ck.normal_enabled = true; ck.normal_texture = load("res://textures/cockpit_n.png"); ck.normal_scale = 0.8; ck.roughness = 0.62; ck.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; ck.cull_mode = BaseMaterial3D.CULL_DISABLED; _mats["ck"] = ck
+	var pn: StandardMaterial3D = ck.duplicate(); pn.roughness = 0.55; pn.emission_enabled = true; pn.emission_texture = ck.albedo_texture; pn.emission_energy_multiplier = 0.06; _mats["panel"] = pn; var gl: StandardMaterial3D = pn.duplicate(); gl.emission_energy_multiplier = 0.22; _mats["glow"] = gl
+	var dg := StandardMaterial3D.new(); dg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; dg.albedo_color = Color(0.02, 0.02, 0.02, 0.07); dg.roughness = 0.08; dg.metallic_specular = 0.5; _mats["dialglass"] = dg
+	var sg := StandardMaterial3D.new(); sg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; sg.albedo_color = Color(0.6, 0.75, 0.68, 0.055); sg.roughness = 0.05; sg.cull_mode = BaseMaterial3D.CULL_DISABLED; _mats["sightglass"] = sg
+	_rig = JSON.parse_string(FileAccess.get_file_as_string("res://models/p51_rig.json")); _ck = JSON.parse_string(FileAccess.get_file_as_string("res://models/cockpit_rig.json"))
+	return _mats
+
+static func v3(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
+
+func _add(parent: Node3D, file: String, part: String, rig: Dictionary) -> MeshInstance3D:
+	var mesh: Mesh = load("res://models/%s_%s.res" % [file, part]); var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.name = part; var M := mats()
+	for i in mesh.get_surface_count():
+		var n: String = mesh.surface_get_name(i); var mt: Material = glass_mat if n == "glass" else disc_mat if n == "disc" else M.get(n)
+		if mt: mi.set_surface_override_material(i, mt)
+	if rig.has(part) and rig[part].has("p"): var piv := Node3D.new(); piv.position = v3(rig[part].p); piv.set_meta("rest", piv.position); piv.set_meta("axis", v3(rig[part].a).normalized()); mi.position = -piv.position; piv.add_child(mi); parent.add_child(piv); parts[part] = piv
+	else: parent.add_child(mi); parts[part] = mi
+	mi.set_meta("mi", true); return mi
+
+func setup(player: bool, nose := Color(1, 1, 1)) -> void:
+	mats(); glass_mat = ShaderMaterial.new(); glass_mat.shader = load("res://shaders/glass.gdshader"); glass_mat.render_priority = 20; disc_mat = ShaderMaterial.new(); disc_mat.shader = load("res://shaders/disc.gdshader"); disc_mat.render_priority = 10
+	for f in ResourceLoader.list_directory("res://models"):
+		if f.begins_with("p51_") and f.ends_with(".res"):
+			var p := f.trim_prefix("p51_").trim_suffix(".res"); var m := _add(self, "p51", p, _rig); if nose != Color(1, 1, 1): m.set_instance_shader_parameter("nose", nose)
+	if nose != Color(1, 1, 1): var sp: StandardMaterial3D = mats()["spinner"].duplicate(); sp.albedo_color = nose; var smi: MeshInstance3D = parts["spin"].get_child(0); smi.set_surface_override_material(0, sp)
+	for s in ["L", "R"]: var g: Node3D = parts["gear" + s]; var wh: Node3D = parts["wheel" + s]; wh.get_parent().remove_child(wh); wh.position -= g.position; g.add_child(wh)
+	parts["disc"].get_child(0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if player: _cockpit()
+
+func _cockpit() -> void:
+	cockpit = Node3D.new(); add_child(cockpit)
+	for f in ResourceLoader.list_directory("res://models"):
+		if f.begins_with("cockpit_") and f.ends_with(".res"):
+			var p := f.trim_prefix("cockpit_").trim_suffix(".res"); var m := _add(cockpit, "cockpit", p, _ck)
+			if p == "dials":
+				for i in m.mesh.get_surface_count(): var g := ShaderMaterial.new(); g.shader = load("res://shaders/gyro.gdshader"); g.set_shader_parameter("mode", 0 if m.mesh.surface_get_name(i) == "gyro_h" else 1); m.set_surface_override_material(i, g); gyro_mats.append(g)
+			if p in ["dialglass", "sightglass"]: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# the sight picture floats far ahead, seen only through the glass
+	sight = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.074, 0.108); sight.mesh = q; var sm := ShaderMaterial.new(); sm.shader = Shader.new(); sm.render_priority = 30
+	sm.shader.code = "shader_type spatial; render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled; uniform vec2 lead = vec2(0.0); varying mat3 b; void vertex(){ b = mat3(MODELVIEW_MATRIX); } void fragment(){ vec3 d = normalize(-VIEW); vec3 f = normalize(mat3(VIEW_MATRIX) * (MODEL_MATRIX * vec4(0.0,-0.51503807,-0.85716730,0.0)).xyz); vec3 r = normalize(b[0]); vec3 u = cross(r, f); vec2 p = vec2(dot(d, r), dot(d, u)) / max(dot(d, f), 0.01); vec2 q = p - lead; float px = fwidth(p.x) + 1e-5; float R = length(q) / 0.035; float w = px / 0.035; float a = 0.0; float ds = max(0.05, w * 1.7); a += 1.0 - smoothstep(ds, ds + w, R); float an = atan(q.y, q.x); float seg = step(0.32, abs(fract(an / 1.0472) - 0.5) + 0.0); for (int i = 0; i < 6; i++) { float t = float(i) * 1.0472 + 0.5236; vec2 c = vec2(cos(t), sin(t)); vec2 e = q / 0.035 - c; float k = abs(e.x * c.x + e.y * c.y) + abs(e.x * -c.y + e.y * c.x); a += 1.0 - smoothstep(ds * 1.3, ds * 1.3 + w * 1.4, k); } float fx = max(abs(abs(length(p) / 0.035 - 2.0)) - 0.02, 0.0); a += (1.0 - smoothstep(0.0, w * 1.2, fx)) * step(0.4, abs(sin(atan(p.y, p.x) * 2.0))) * 0.45; ALBEDO = vec3(1.0, 0.22, 0.01) * 1.5; ALPHA = clamp(a, 0.0, 1.0) * 0.92; }"
+	sight.material_override = sm; sight.position = Vector3(0, 0.884, -0.0935); sight.rotation.x = deg_to_rad(31.0); cockpit.add_child(sight); cockpit.visible = false
+	for k in _ck: if k.begins_with("n_"): needles[k.trim_prefix("n_")] = _ck[k]
+
+func set_inside(on: bool) -> void:
+	inside = on; if cockpit: cockpit.visible = on
+	for p in HIDE_INSIDE: if parts.has(p): parts[p].visible = not on
+	glass_mat.set_shader_parameter("inside", 1.0 if on else 0.0); disc_mat.set_shader_parameter("alpha", 0.62 if on else 1.0)
+
+func turn(p: String, a: float) -> void:
+	var n: Node3D = parts.get(p); if n and n.has_meta("axis"): n.basis = Basis(n.get_meta("axis"), a)
+
+func pose(sf: PackedFloat32Array, dt: float, speed := 0.0) -> void: ## aileron, elevator, rudder, flap, gear, rpm
+	turn("ailL", sf[0] * 0.26); turn("ailR", -sf[0] * 0.26); for f in ["flapL", "flapR"]: turn(f, sf[3] * 0.82)
+	var e := -sf[1] * (0.52 if sf[1] > 0 else 0.35); turn("elevL", e); turn("elevR", e); turn("rudder", sf[2] * 0.5)
+	var g := (1.0 - sf[4]) * 1.55; turn("gearL", -g); turn("gearR", -g); turn("gearT", (1.0 - sf[4]) * 1.5); for p in ["gearL", "gearR", "gearT"]: parts[p].visible = sf[4] > 0.02 and not broken.has(p)
+	for p in ["bays", "baydoors", "gearTdoors"]: if parts.has(p): parts[p].visible = sf[4] > 0.02
+	spin = fposmod(spin + sf[5] * 0.479 / 60.0 * TAU * dt, TAU * 100.0); var blur := sf[5] > 480.0; turn("spin", -spin); parts["blades"].visible = not blur; parts["disc"].visible = blur; if not blur: turn("blades", -spin)
+	disc_mat.set_shader_parameter("spin", -spin * 0.21); if speed > 0.0: for w in ["wheelL", "wheelR"]: var n: Node3D = parts[w]; n.basis = Basis(Vector3.RIGHT, -fposmod(Time.get_ticks_msec() / 1000.0 * speed / 0.343, TAU))
+
+## skin state from the simulation: 14 wing, 4 tailplane, 2 fin sections; -1 means torn off
+func damage(sc: PackedFloat32Array, soot: float) -> void:
+	for i in 20:
+		var p := ("wingL%d" % i) if i < 7 else ("wingR%d" % (i - 7)) if i < 14 else ("tail%s%d" % ["L" if i < 16 else "R", i % 2]) if i < 18 else "fin%d" % (i - 18); var n: Node3D = parts.get(p); if n == null: continue
+		if sc[i] < 0: if n.visible: n.visible = false; broken[p] = true
+		else: n.visible = true; (n as MeshInstance3D).set_instance_shader_parameter("hurt", 1.0 - sc[i]); (n as MeshInstance3D).set_instance_shader_parameter("soot", soot if i % 7 < 3 and i < 14 else 0.0)
+	for s in ["L", "R"]: parts["ail" + s].visible = not broken.has("wing%s5" % s); parts["flap" + s].visible = not broken.has("wing%s2" % s); parts["elev" + s].visible = not broken.has("tail%s0" % s); if broken.has("wing%s2" % s): broken["gear" + s] = true
+	parts["rudder"].visible = not broken.has("fin0")
+
+func restore() -> void:
+	broken.clear(); for p in parts: parts[p].visible = true
+	set_inside(inside)
+
+## a loose copy of the parts that just came off
+func debris(kind: int, side: int, from: int) -> Node3D:
+	var o := Node3D.new(); var names := []; var s := "L" if side < 0 else "R"
+	var root: String = ["wing" + s, "tail" + s, "fin"][kind]
+	for i in range(from, 7 if kind == 0 else 2): names.append("%s%d" % [root, i])
+	if kind == 0 and from <= 5: names.append("ail" + s)
+	if kind == 0 and from <= 2: names.append("flap" + s)
+	if kind == 1 and from == 0: names.append("elev" + s)
+	if kind == 2 and from == 0: names.append("rudder")
+	for n in names:
+		if not broken.has(n): var c: Node3D = parts[n].duplicate(); c.visible = true; o.add_child(c)
+	return o
+
+func needle(n: String, v: float) -> void: var r = needles.get(n); if r != null: turn("n_" + n, deg_to_rad(r.a0 + (clampf(v, r.v0, r.v1) - r.v0) / (r.v1 - r.v0) * (r.a1 - r.a0)))
+
+func instruments(r: Dictionary, d: Dictionary, st: Dictionary, dt: float) -> void:
+	if not inside: return
+	var ft: float = r.alt / 0.3048; needle("ias", r.ias / 0.44704); needle("alt100", fposmod(ft / 100.0, 10.0)); needle("alt1k", fposmod(ft / 1000.0, 10.0)); needle("alt10k", fposmod(ft / 10000.0, 10.0)); needle("vsi", r.climb / 0.3048 * 60.0 / 1000.0); needle("map", r.map); needle("rpm", r.rpm); needle("coolant", r.coolant); needle("carb", 18.0 + r.map * 0.35); needle("gmeter", r.g); needle("suction", 5.0 if r.rpm > 900 else r.rpm / 180.0); needle("fuel", minf(r.fuel_l, r.fuel_r) / 2.72); needle("oxy", 400); needle("oilt", r.oil); needle("oilp", 0.0 if r.rpm < 200 else 75.0 * d.oil + r.rpm / 300.0); needle("fuelp", 15.0 if r.fuel_l + r.fuel_r > 1 else 0.0)
+	var tr: float = 9.81 * tan(clampf(r.roll, -1.3, 1.3)) / maxf(r.tas, 30.0) if r.tas > 25 else 0.0; needle("turn", clampf(tr / 0.0524, -1.6, 1.6)); var b: Node3D = parts["ball"]; b.position.x = b.get_meta("rest").x + clampf(-r.gside * 0.09, -0.020, 0.020)
+	var t := Time.get_time_dict_from_system(); needle("hour", fposmod(t.hour + t.minute / 60.0, 12.0)); needle("minute", t.minute / 5.0); needle("sec", t.second / 5.0)
+	gyro_mats[0].set_shader_parameter("pitch", r.pitch); gyro_mats[0].set_shader_parameter("roll", r.roll); gyro_mats[1].set_shader_parameter("heading", r.heading)
+	turn("l_throttle", 0.55 - st.throttle * 1.1); turn("l_prop", 0.5 - (st.rpm - 1600.0) / 1400.0); turn("l_mix", -0.2); turn("l_flap", 0.5 - st.flap * 1.1); turn("l_gear", 0.0 if st.gear else 0.7); var sk: Node3D = parts["stick"]; sk.basis = Basis(Vector3.RIGHT, st.stick.y * 0.28) * Basis(Vector3.BACK, -st.stick.x * 0.25); parts["pedalL"].position.z = st.stick.z * 0.07; parts["pedalR"].position.z = -st.stick.z * 0.07

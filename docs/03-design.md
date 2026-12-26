@@ -14,3 +14,23 @@ app/assist.js ◄ app/input.js  ▼
 **How the physics work.** The wings are 14 sections, the tailplane 4 and the fin 2. Each has its own airspeed, angle, lift, drag and stall. Propeller wash, torque, gyroscopic effect, compressibility and ground effect are included. `section.health` scales a section's force and is the hook for milestone 3.
 
 **Known simplifications.** Spins are not validated. Roll rate was tuned by judgement, because no readable figure from the NACA roll charts was found. There is no engine overheating, wind or turbulence. Trees and buildings do not collide. The body shape is a stand-in.
+
+# Native version (0.2.0)
+
+```
+data/p51d.js ─► tools/gen_data.js ─► native/core/p51d_data.hpp
+native/core (C++17, no engine code): aircraft, assist, combat, ai, synth, fields
+        ▼
+native/gd/sim.cpp  FlightSim: the only file that knows both sides (axes and types)
+        ▼
+game/scripts: main ─ world, scenery, aircraft, effects, sound, hud, menu, controls, settings
+```
+
+- **native/core** is now the master for flight; the browser version stays as the reference it is compared with.
+- **Models, land and textures are generated** by tools/models and tools/world. Change the script and rebuild; never edit the result.
+- **Map samples sit at texel centres.** Height and cover are 20 m apart, roads and rivers 10 m. Shaders must add the half step or the drawn land slides away from the physical land (found and fixed in 0.2.0).
+- **Hedges and fields** use the same hash in fields.hpp and fields.gdshaderinc. Change both together.
+- **Floating origin:** the simulation uses 64-bit positions; `GameWorld.origin` keeps what is drawn close to zero.
+- **Settings** have a schema number and ordered migrations in settings.gd.
+
+**Known simplifications.** Trees, buildings and parked aircraft cannot be hit. Spins are not validated. Roll rate and AI are tuned by judgement. Every aircraft is a P-51D. The AI has no blackout.

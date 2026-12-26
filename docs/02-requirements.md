@@ -14,3 +14,18 @@
 | UP-1 | Settings from every older version keep working | Must | tests/app.test.js |
 | UP-2 | Works without any third-party library | Must | index.html |
 | UP-3 | Current Chrome, Edge and Firefox with WebGL 2 | Must | MAINTENANCE.md |
+
+# Phase 2: Requirements for 0.2.0 (milestones 3 to 5)
+
+| Id | Requirement | Priority | Checked by |
+|---|---|---|---|
+| FR-7 | C++ physics gives the same flight as the measured JavaScript model | Must | native/tests/parity.cpp |
+| FR-8 | Bullets have real travel time and drop; each round damages the part it hits | Must | native/tests |
+| FR-9 | Damaged or lost sections change lift, drag and control through the normal physics | Must | native/tests |
+| FR-10 | AI pilots only move the stick, rudder and throttle, with four skill levels | Must | native/tests |
+| FR-11 | Any joystick axis or button can be assigned; several devices at once | Must | settings test; hardware by Landon |
+| FR-12 | Working cockpit instruments, gunsight, four views | Must | tools/shoot.sh pictures |
+| FR-13 | Flight log with frame times | Must | tools/test_game.sh |
+| NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Landon, not yet measured |
+| UP-4 | Old settings files are migrated, newer ones still load, the old file is backed up | Must | game/tools/test_settings.gd |
+| UP-5 | Each version runs from its own folder, so going back is running the old one | Must | docs/PLAYER.txt |

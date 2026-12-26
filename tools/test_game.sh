@@ -1,0 +1,9 @@
+#!/bin/sh
+# The whole game without a screen: settings, then a flight in every mode. GODOT=path to Godot 4.8
+cd "$(dirname "$0")/.."; G=${GODOT:-godot}; bad=0
+$G --headless --path game -s res://tools/test_settings.gd 2>&1 | grep -E "ok  |FAIL|failed|SCRIPT" ; $G --headless --path game -s res://tools/test_settings.gd >/dev/null 2>&1 || bad=1
+out=$($G --headless --path game --fixed-fps 60 -- "seq=mode=menu page=main frames=60 / mode=menu page=sticks frames=30 / mode=menu page=options frames=30 / mode=menu page=fight frames=30 / mode=menu page=keys frames=30 / mode=runway throttle=1 frames=2100 / mode=free frames=600 / mode=fight auto=0.9 enemies=0 allies=0 skill=0 frames=7200 / mode=fight auto=0.9 enemies=4 allies=3 frames=3600 / mode=free break=0,0,1,1 view=1 frames=2400" 2>&1)
+echo "$out" | grep -E "TEST|SCRIPT|at: .*gd|^ERROR" | uniq -c
+echo "$out" | grep -qE "SCRIPT ERROR|^ERROR" && bad=1; [ "$(echo "$out" | grep -c TEST)" = 10 ] || bad=1
+echo "$out" | grep "mode=runway" | grep -q "crashed=0" || bad=1; echo "$out" | grep "mode=free" | tail -1 | grep -q "crashed=[1-9]" || bad=1
+[ $bad = 0 ] && echo "GAME TESTS PASS" || { echo "GAME TESTS FAIL"; exit 1; }

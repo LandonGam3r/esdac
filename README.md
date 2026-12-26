@@ -1,4 +1,8 @@
-# WW2 flight simulator: P-51D first flight
+# WW2 flight simulator
+
+**Native version (0.2.0, main line):** open `game/project.godot` in Godot 4.8, or build a release with `tools/release.sh`. Tests: `tools/test_native.sh`, `tools/test_game.sh`. See docs/MAINTENANCE.md.
+
+# Browser version (0.1.0, physics reference)
 
 Open `index.html` in Chrome, Edge or Firefox. Nothing needs installing. Joysticks work best this way.
 

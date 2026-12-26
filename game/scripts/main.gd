@@ -1,0 +1,303 @@
+extends Node3D
+## The game: start modes, cameras, events from the simulation, and everything the player sees.
+const VERSION := "0.2.0"
+const SKILL := [0.15, 0.45, 0.75, 1.0]
+const VIEWS := ["Cockpit", "Chase", "Fly-by", "Target"]
+var sim := FlightSim.new()
+var world := GameWorld.new()
+var scenery := Scenery.new()
+var fx := Effects.new()
+var snd := Sound.new()
+var hud := Hud.new()
+var menu := Menu.new()
+var cfg := Settings.new()
+var controls := Controls.new()
+var cam := Camera3D.new()
+var vision: ShaderMaterial
+var planes := [] ## id, team, model, dead, gone, t (trail memory)
+var flying := false
+var paused := false
+var mode := "demo"
+var view := 0
+var r := {}
+var gear := false
+var flap := 0.0
+var wep := false
+var autopilot := false
+var photo := false
+var target_id := -1
+var enemies_left := -1
+var kills := 0
+var my_hits := 0
+var my_shots := 0
+var chase := Basis()
+var chase_d := 15.0
+var fly_at := Vector3.ZERO
+var head := Vector3.ZERO
+var g_load := 0.0
+var fov := 74.0
+var over := 0.0
+var gun_t := 0.0
+var eyes := Vector2.ZERO
+var slow := 0.0
+var fast := 0.0
+var frames := PackedFloat32Array()
+var log_t := 0.0
+var scale3d := 1.0
+var rng := RandomNumberGenerator.new()
+var test := {}
+var was_ground := false
+const CRASH := ["", "You hit the ground.", "The nose hit the ground.", "A wing hit the ground.", "The landing was too hard.", "You went into the sea.", "The aircraft exploded.", "Mid-air collision.", "The simulation lost its footing. Please send me the flight log."]
+
+func _ready() -> void:
+	if OS.get_cmdline_user_args() and OS.get_cmdline_user_args()[0].begins_with("seq="): test = {"mode": ""}
+	if test: cfg.path = "user://settings-test.json"
+	cfg.load_file(); add_child(world); world.setup(sim); add_child(scenery); scenery.setup(world); add_child(fx); fx.setup(world); controls.cfg = cfg; add_child(controls); controls.action.connect(act); add_child(snd); snd.setup(sim)
+	cam.near = 0.06; cam.far = 150000; cam.fov = fov; add_child(cam); cam.make_current()
+	var l0 := CanvasLayer.new(); l0.layer = 1; add_child(l0); var vr := ColorRect.new(); vr.set_anchors_preset(Control.PRESET_FULL_RECT); vr.mouse_filter = Control.MOUSE_FILTER_IGNORE; vision = ShaderMaterial.new(); vision.shader = load("res://shaders/vision.gdshader"); vr.material = vision; l0.add_child(vr)
+	var l := CanvasLayer.new(); l.layer = 2; add_child(l); hud.game = self; l.add_child(hud); menu.game = self; menu.cfg = cfg; l.add_child(menu); Input.joy_connection_changed.connect(func(_d: int, _c: bool) -> void: if menu.visible and menu.page in ["main", "sticks"]: menu.open(menu.page))
+	apply(); setup_scene("demo"); menu.open("main"); note("start %s | Godot %s | %s | %s" % [VERSION, Engine.get_version_info().string, RenderingServer.get_video_adapter_name(), OS.get_name()])
+	if test.has("mode"): run_test()
+
+func quit() -> void: cfg.save_file(); write_log(); get_tree().quit()
+func _notification(w: int) -> void:
+	if w == NOTIFICATION_WM_CLOSE_REQUEST: quit()
+	elif w == NOTIFICATION_APPLICATION_FOCUS_OUT and flying and not paused and test.is_empty(): act("menu")
+
+func apply() -> void: ## put the settings into effect
+	var q: int = clampi(cfg.d.quality, 0, 3); var vp := get_viewport(); vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q < 2 else Viewport.SCREEN_SPACE_AA_DISABLED; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; scale3d = [0.77, 1.0, 1.0, 1.0][q]; vp.scaling_3d_scale = scale3d
+	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true); world.sun.directional_shadow_max_distance = [140.0, 220.0, 380.0, 600.0][q]; world.sun.shadow_blur = 0.7; world.env.ssao_enabled = q >= 2; world.cloud_scale = [0.25, 0.34, 0.5, 0.6][q]; world.march.set_shader_parameter("steps", [30, 40, 56, 72][q]); scenery.tree_range = [2600.0, 3800.0, 5200.0, 7500.0][q]; scenery.layers[1].r = scenery.tree_range
+	world.set_weather([0.0, 0.33, 0.45, 0.60][clampi(cfg.d.clouds, 0, 3)]); sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)]); sim.set_unlimited_ammo(cfg.d.unlimited); snd.master(cfg.d.volume)
+	if DisplayServer.get_name() != "headless": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if cfg.d.fullscreen else DisplayServer.WINDOW_MODE_MAXIMIZED if test.is_empty() else DisplayServer.WINDOW_MODE_WINDOWED)
+	cfg.save_file()
+
+func add(team: int, player: bool, x: float, alt: float, z: float, tas: float, hdg: float, ai: float) -> void:
+	var id := sim.add_plane(team); sim.place(id, x, alt, z, tas, hdg, 0.0, false); sim.settle(id, 4.0); var m := AircraftModel.new(); add_child(m); m.setup(player, Color(1, 1, 1) if team == 0 else Color(0.62, 0.05, 0.03)); if ai >= 0: sim.set_ai(id, true, ai)
+	planes.append({"id": id, "team": team, "model": m, "dead": false, "gone": false, "t": {}, "burn": 0.0, "wreck": false})
+
+func setup_scene(m: String) -> void:
+	for p in planes: p.model.queue_free()
+	planes.clear(); sim.reset(); fx.clear(); mode = m; over = 0; kills = 0; my_hits = 0; my_shots = 0; enemies_left = -1; target_id = -1; autopilot = false; wep = false; flap = 0; gear = false; g_load = 0; head = Vector3.ZERO; hud.msgs.clear(); was_ground = false; sim.take_events(); sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)])
+	var g: float = world.places.field_h
+	match m:
+		"runway":
+			var id := sim.add_plane(0); sim.place(id, 0, g + 1.98, 860, 0, 0, 0.207, true); var a := AircraftModel.new(); add_child(a); a.setup(true); planes.append({"id": id, "team": 0, "model": a, "dead": false, "gone": false, "t": {}, "burn": 0.0, "wreck": false}); gear = true; flap = 0.3; controls.reset(0.0); hud.say("Runway 36. Full throttle, a little right rudder, let the tail come up, lift off near 110 mph.", 10)
+		"free": add(0, true, -3000, 1981, 5000, 150, 0.6, -1); controls.reset(0.75)
+		"fight":
+			add(0, true, 0, 3000, 5200, 155, 0, -1); controls.reset(0.95); var na: int = cfg.d.allies; var ne: int = [1, 2, 3, 4, 6][cfg.d.enemies]
+			for i in na: add(0, false, (i + 1) * 90.0 * (1 if i % 2 else -1), 3000 + 40 * i, 5260 + 60 * i, 155, 0, 0.6)
+			for i in ne: add(1, false, 500 + i * 130.0, 3100 + 60 * i, -700 - 90 * i, 155, PI, SKILL[cfg.d.skill])
+			enemies_left = ne; hud.say("%d %s ahead, coming at you." % [ne, "enemy" if ne == 1 else "enemies"], 5); next_target()
+		"demo":
+			add(0, true, 300, 760, 3300, 140, 0, 0.8); add(1, false, 260, 800, 2700, 135, 0.2, 0.5); controls.reset(0.75)
+	view = 2 if m == "demo" else 0; fly_at = Vector3.ZERO; chase = sim.basis(0); set_view(view)
+
+func start(m: String) -> void: setup_scene(m); flying = true; paused = false; menu.visible = false; if not hud.show_help and m != "runway": hud.say("F1 shows the keys", 5)
+func resume() -> void: paused = false; menu.visible = false
+func set_view(v: int) -> void: view = v; planes[0].model.set_inside(v == 0); fly_at = Vector3.ZERO; cam.near = 0.06 if v == 0 else 0.3
+func next_target() -> void:
+	var c := planes.filter(func(p: Dictionary) -> bool: return p.team != 0 and not p.dead); target_id = -1
+	if c.is_empty(): return
+	var at: Vector3 = planes[0].model.global_position; c.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.model.global_position.distance_squared_to(at) < b.model.global_position.distance_squared_to(at)); target_id = c[0].id
+
+func act(n: String) -> void:
+	if n == "assigned": menu.open("sticks"); return
+	if n == "fullscreen": cfg.d.fullscreen = not cfg.d.fullscreen; apply(); return
+	if n == "photo": photo = true; hud.visible = false; await RenderingServer.frame_post_draw; var f := "user://picture-%s.png" % Time.get_datetime_string_from_system().replace(":", "-"); get_viewport().get_texture().get_image().save_png(f); hud.visible = true; photo = false; hud.say("Picture saved in the log folder."); return
+	if n == "menu":
+		if menu.visible and controls.listening: menu.open("sticks")
+		elif menu.visible and menu.page != "main": menu.open("main")
+		elif menu.visible and flying: resume()
+		elif flying: paused = true; menu.open("main")
+		return
+	if not flying: return
+	if n == "help": hud.show_help = not hud.show_help; return
+	if n == "restart": start(mode); return
+	if paused: return
+	match n:
+		"gear": gear = not gear; hud.say("Gear down" if gear else "Gear up", 2)
+		"flap_down": flap = minf(1, flap + 0.2)
+		"flap_up": flap = maxf(0, flap - 0.2)
+		"wep": wep = not wep; hud.say("War emergency power on" if wep else "War emergency power off", 2)
+		"autopilot": autopilot = not autopilot; sim.set_autopilot(0, autopilot); hud.say("Autopilot holds this height" if autopilot else "Autopilot off", 2)
+		"assist": cfg.d.assist = not cfg.d.assist; cfg.save_file(); hud.say("Flight help on" if cfg.d.assist else "Flight help off: the bare aircraft", 3)
+		"trim": controls.trim = sim.trim_now(0); hud.say("Trimmed", 2)
+		"pause": paused = true; menu.open("main")
+		"view": set_view((view + 1) % (4 if target_id > 0 else 3)); hud.say(VIEWS[view], 1.5)
+		"view1": set_view(0)
+		"view2": set_view(1)
+		"view3": set_view(2)
+		"view4": if target_id > 0: set_view(3)
+		"next_target":
+			var ids := planes.filter(func(p: Dictionary) -> bool: return p.team != 0 and not p.dead).map(func(p: Dictionary) -> int: return p.id)
+			if ids: target_id = ids[(ids.find(target_id) + 1) % ids.size()]
+		"closer": chase_d = maxf(9, chase_d * 0.9)
+		"further": chase_d = minf(60, chase_d * 1.1)
+		"units": cfg.d.units = "metric" if cfg.d.units == "imperial" else "imperial"; cfg.save_file()
+		"markers": cfg.d.markers = not cfg.d.markers; cfg.save_file()
+		"lead": cfg.d.lead = not cfg.d.lead; cfg.save_file()
+		"mute": snd.silent = not snd.silent
+
+func _process(dt: float) -> void:
+	var real := dt; dt = minf(dt, 0.1); var run := not paused
+	if flying and run:
+		controls.update(dt); var c := controls
+		if not autopilot and planes[0].get("auto") == null: sim.set_controls(0, c.roll, c.pitch, c.yaw, cfg.d.assist)
+		sim.set_levers(0, c.throttle, wep, flap, gear, c.brake, c.fire, c.rpm); if not autopilot: sim.set_trim(0, c.trim.x, c.trim.y, c.trim.z)
+		if autopilot and (absf(c.roll) > 0.3 or absf(c.pitch) > 0.3): act("autopilot")
+	if run: sim.advance(dt)
+	r = sim.readings(0); events(); camera(dt if run else 0.0); draw_planes(dt if run else 0.0); fx.update(dt if run else 0.0, sim.velocity(0) if view != 2 else Vector3.ZERO)
+	if run: rules(dt); senses(dt)
+	if planes.size() > 0:
+		var order := planes.filter(func(p: Dictionary) -> bool: return p.id != 0 and not p.gone).map(func(p: Dictionary) -> Array: return [p.id, p.model.global_position.distance_to(cam.global_position), false]); order.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1]); order.push_front([0, 0.0 if view == 0 else planes[0].model.global_position.distance_to(cam.global_position), view == 0]); snd.update(order.slice(0, 2), run)
+	performance(real); hud.tick(dt)
+
+func rules(dt: float) -> void:
+	var me: Dictionary = planes[0]; var s := sim.score(0); my_shots = int(s.y); my_hits = int(s.z); kills = int(s.x)
+	if mode == "demo":
+		over += dt; if me.dead or planes[1].dead or over > 150: over += dt * 12; if over > 170: setup_scene("demo")
+		return
+	if me.dead and over == 0: over = 0.01; hud.say("Backspace starts again, Esc opens the menu.", 30)
+	if mode == "fight" and flying:
+		var left := 0
+		for p in planes: if p.team != 0 and not p.dead: left += 1
+		if left < enemies_left and left == 0 and not me.dead: hud.say("All enemies are down. Fly home, or press Backspace for another round.", 14)
+		enemies_left = left; if target_id > 0 and planes[target_id].dead: next_target(); if target_id < 0 and view == 3: set_view(1)
+	if r.on_ground and not was_ground and r.tas > 25 and r.crashed == 0:
+		var p := sim.position(0); for i in 6: fx.puff(Vector3(p[0], p[1] - 1.8, p[2]) + fx.rv(0.8), sim.velocity(0) * 0.15 + Vector3.UP, 0.5, 2.6, 1.4, Color(0.6, 0.6, 0.6, 0.35))
+	was_ground = r.on_ground
+
+## what the pilot's body does: g dims the sight, wounds redden it
+func senses(dt: float) -> void:
+	var over_g: float = r.g - 4.3; g_load = clampf(g_load + (over_g * 0.085 if over_g > 0 else -0.45) * dt, 0, 1.25); var red := clampf((-r.g - 1.8) * 0.5, 0, 1); var on: bool = cfg.d.blackout and flying and not planes[0].dead; var hurt: float = 1.0 - sim.damage(0).pilot
+	vision.set_shader_parameter("grey", smoothstep(0.15, 0.7, g_load) if on else 0.0); vision.set_shader_parameter("dark", smoothstep(0.35, 1.15, g_load) if on else 0.0); vision.set_shader_parameter("red", red if on else 0.0); vision.set_shader_parameter("hurt", hurt * 0.7 if on else 0.0)
+
+func camera(dt: float) -> void:
+	var who: int = planes[0].get("watch", 0); var p := sim.position(who); var b := sim.basis(who); var v := sim.velocity(who); var cx := p[0]; var cy := p[1]; var cz := p[2]; var want := fov * (0.45 if controls.zoom else 1.0); var up := Vector3.UP; var dead: bool = planes[0].dead
+	if view == 0 and dead: set_view(1)
+	var tv := Vector3.ZERO
+	if target_id > 0: var q := sim.position(target_id); tv = Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2])
+	match view:
+		0:
+			var tgt := controls.look
+			if controls.target and target_id > 0: var l := b.inverse() * tv.normalized(); tgt = Vector2(clampf(atan2(-l.x, -l.z), -2.6, 2.6), clampf(asin(clampf(l.y, -1, 1)), -0.9, 1.4))
+			eyes = eyes.lerp(tgt, 1.0 - exp(-9.0 * dt)); var g: float = clampf(r.g, -3, 8); head = head.lerp(Vector3(clampf(-r.gside * 0.012, -0.03, 0.03), -(g - 1) * 0.0045, 0), 1.0 - exp(-7.0 * dt)); var sh: float = r.buffet * 0.0035 + (0.0016 if r.firing else 0.0) + (0.0008 if r.on_ground and r.tas > 5 else 0.0); var look := Basis(Vector3.UP, eyes.x) * Basis(Vector3.RIGHT, eyes.y)
+			var eye := Vector3(0, 0.888, 0.56) + head * (1.0 if absf(eyes.x) < 0.3 else 0.5) + Vector3(-sin(eyes.x) * 0.09 - signf(eyes.x) * 0.10 * smoothstep(1.7, 2.5, absf(eyes.x)), 0.02 * absf(eyes.x), -0.05 * (1.0 - cos(eyes.x))) + Vector3(rng.randfn(), rng.randfn(), 0) * sh; cam.global_basis = b * look * Basis(Vector3.RIGHT, rng.randfn() * sh * 0.6); var o := b * eye; cx += o.x; cy += o.y; cz += o.z
+			if controls.zoom: want = 34
+		1, 3:
+			if dt > 0: chase = Basis(chase.get_rotation_quaternion().slerp(b.get_rotation_quaternion(), 1.0 - exp(-4.5 * dt)))
+			var f := chase; if view == 3 and target_id > 0: f = Basis.looking_at(tv.normalized(), up)
+			f = f * Basis(Vector3.UP, controls.look.x) * Basis(Vector3.RIGHT, controls.look.y - 0.13); var o := f * Vector3(0, 0, chase_d) + chase.y * 0.9; cx += o.x; cy += o.y; cz += o.z; cam.global_basis = f; want = minf(want, 62)
+		2:
+			var me := Vector3(cx, cy, cz)
+			if fly_at == Vector3.ZERO or fly_at.distance_to(me) > (330 if v.length() > 5 else 60): var side := b.x * (1 if rng.randf() < 0.5 else -1); side.y = 0; fly_at = me + v * 1.55 + side.normalized() * rng.randf_range(12, 30) + Vector3(0, rng.randf_range(-6, 5), 0) + (Vector3(14, 2, 8) if v.length() < 5 else Vector3.ZERO)
+			fly_at.y = maxf(fly_at.y, sim.ground(fly_at.x, fly_at.z) + 1.7); var d := me - fly_at; cx = fly_at.x; cy = fly_at.y; cz = fly_at.z
+			if d.length() > 0.5: cam.global_basis = Basis.looking_at(d.normalized(), up)
+			want = clampf(rad_to_deg(2 * atan(13.0 / maxf(d.length(), 10))), 9, 62)
+	cy = maxf(cy, sim.ground(cx, cz) + 0.8); cam.fov = lerpf(cam.fov, want, 1.0 - exp(-8.0 * dt)) if view != 2 else want; var moved := world.follow(cam, cx, cy, cz, dt); cam.global_position = world.local(cx, cy, cz); scenery.follow(cx, cz, moved, 3)
+
+func draw_planes(dt: float) -> void:
+	for a in planes:
+		var id: int = a.id; var m: AircraftModel = a.model; var p := sim.position(id); m.basis = sim.basis(id); m.position = world.local(p[0], p[1], p[2]); if a.gone: continue
+		var rd := r if id == 0 else sim.readings(id); m.pose(sim.surfaces(id), dt, rd.tas if rd.on_ground else 0.0); var dm := sim.damage(id)
+		if dm.hits > 0: m.damage(sim.sections(id), clampf(dm.fire * 0.6, 0, 1))
+		if id == 0: m.instruments(rd, dm, {"throttle": controls.throttle, "rpm": controls.rpm, "flap": flap, "gear": gear, "stick": Vector3(sim.surfaces(0)[0], sim.surfaces(0)[1], sim.surfaces(0)[2]).clampf(-1, 1)}, dt)
+		if dt <= 0: continue
+		var at := Vector3(p[0], p[1], p[2]); var v := sim.velocity(id)
+		if a.wreck:
+			a.burn -= dt; if a.burn < 0 and world.sim.ground(at.x, at.z) > 0.01: a.burn = 0.32; fx.burn(at, 1.0)
+			continue
+		var bs := m.basis; var T: Dictionary = a.t
+		if dm.coolant_leak > 0 and dm.coolant > 0: fx.trail(T, "c", at + bs * Vector3(0, -0.8, 1.2), v * 0.25, 5.0, func(q: Vector3, u: Vector3) -> void: fx.puff(q, u, 0.35, 2.6, 2.6, Color(0.85, 0.87, 0.9, 0.34)))
+		if dm.oil_leak > 0 and dm.oil > 0 or dm.engine < 0.6 and rd.rpm > 400: fx.trail(T, "o", at + bs * Vector3(0, -0.2, -1.5), v * 0.25, 4.5, func(q: Vector3, u: Vector3) -> void: fx.puff(q, u, 0.4, 3.6, 4.2, Color(0.05, 0.047, 0.045, 0.42)))
+		for s in 2: if dm[["fuel_leak_l", "fuel_leak_r"][s]] > 0 and rd[["fuel_l", "fuel_r"][s]] > 0: fx.trail(T, "f%d" % s, at + bs * Vector3(-1.3 if s == 0 else 1.3, -0.3, 1.0), v * 0.3, 5.0, func(q: Vector3, u: Vector3) -> void: fx.puff(q, u, 0.15, 1.7, 1.5, Color(0.9, 0.92, 0.95, 0.22)))
+		if dm.fire > 0: fx.trail(T, "b", at + bs * Vector3(0, 0.1, 0.3), v * 0.45, 2.6, func(q: Vector3, u: Vector3) -> void: fx.puff(q, u, 0.7, 2.4, 0.5, Color(0.12, 0.09, 0.07, 0.7), 8.0); fx.puff(q, u * 0.6, 1.0, 7.0, 6.5, Color(0.03, 0.028, 0.027, 0.62), 0.0, 1.0))
+		if rd.g > 5.2 and rd.tas > 90 and rd.alt < 4500: for s in [-1, 1]: if sim.sections(id)[6 if s < 0 else 13] >= 0: fx.trail(T, "v%d" % s, at + bs * Vector3(5.6 * s, 0.05, 0.4), v * 0.05, 1.6, func(q: Vector3, u: Vector3) -> void: fx.puff(q, u, 0.05, 0.22, 0.55, Color(0.95, 0.97, 1, 0.4 * clampf((rd.g - 5.2) / 2, 0.2, 1))))
+
+func find(id: int) -> Dictionary: return planes[id] if id >= 0 and id < planes.size() else {}
+
+func events() -> void:
+	var e := sim.take_events(); var me := cam.global_position; var bang := 0
+	for i in range(0, e.size(), 8):
+		var id := int(e[i + 1]); var at := Vector3(e[i + 4], e[i + 5], e[i + 6]); var by := int(e[i + 7]); var dist := world.local(at.x, at.y, at.z).distance_to(me); var a := find(id)
+		match int(e[i]):
+			0:
+				if dist < 2500: fx.flash(at, sim.velocity(id))
+				if id == 0 and int(e[i + 2]) % 2 == 0: snd.own_gun(view == 0)
+				elif id != 0 and dist < 1200 and int(e[i + 2]) == 0: snd.other_gun(dist)
+			1:
+				fx.hit(at, sim.velocity(id)); if id == 0: snd.struck(); vision.set_shader_parameter("hurt", 0.4)
+			2:
+				var sd := 1 if e[i + 3] >= 0 else -1; var fr := absi(int(e[i + 3])) - 100; if fr < 0: fr = 0
+				var m: AircraftModel = a.model; var d := m.debris(int(e[i + 2]), sd, fr); fx.throw(d, m.basis, at, sim.velocity(id), true); for k in 6: fx.puff(at + fx.rv(1), sim.velocity(id) * 0.7 + fx.rv(6), 0.3, 2.2, 1.0, Color(0.3, 0.3, 0.29, 0.5))
+				m.damage(sim.sections(id), 0); if id == 0: hud.say(["A wing broke off!", "Part of the tailplane is gone!", "The fin is gone!"][int(e[i + 2])], 5)
+			3: if id == 0: hud.say("You are on fire! Dive to try to blow it out.", 6)
+			4: if id == 0: hud.say("The fire is out.", 4)
+			5: if id == 0: hud.say("The engine has stopped. Find a field.", 7)
+			6: if id == 0: hud.say("You have been hit.", 5)
+			7:
+				var kind := int(e[i + 2]); var sea := world.sim.ground(at.x, at.z) <= 0.01; if id == 0: hud.say(CRASH[kind], 12)
+				if kind != 4 or sea: fx.explode(at, sim.velocity(id) * (1.0 if kind in [6, 7] else 0.1), 1.3, sea); snd.bang(dist); a.model.visible = not (sea or kind in [6, 7]); a.gone = sea or kind in [6, 7]; a.wreck = not sea
+				if kind in [6, 7]: for k in 5: fx.throw(a.model.debris(0, 1 if k % 2 else -1, k + 1), a.model.basis, at, sim.velocity(id) * 0.8 + fx.rv(14), true)
+			8: if dist < 3500 and rng.randf() < 0.6: fx.strike(at, int(e[i + 2]) == 1)
+	for a in planes:
+		if a.dead or sim.alive(a.id): continue
+		a.dead = true; var by := -1
+		if a.id != 0 and flying: hud.say("%s is going down." % ("An enemy" if a.team else "A friend"), 4)
+
+## frame times go to a small log, and the picture is drawn a little coarser when it falls behind
+func performance(real: float) -> void:
+	hud.frame_ms = lerpf(hud.frame_ms, real * 1000, 0.08); if not flying or paused: return
+	frames.append(real * 1000); log_t += real; if log_t > 20: write_log()
+	if not cfg.d.auto_res or test: return
+	if hud.frame_ms > 17.8: slow += real; fast = 0
+	elif hud.frame_ms < 17.0: fast += real; slow = maxf(0, slow - real)
+	var vp := get_viewport(); var s := vp.scaling_3d_scale
+	if slow > 1.5 and s > 0.6: vp.scaling_3d_scale = maxf(0.6, s - 0.07); slow = 0
+	elif fast > 25 and s < scale3d: vp.scaling_3d_scale = minf(scale3d, s + 0.07); fast = 0
+
+func write_log() -> void:
+	if frames.size() < 30: return
+	var a := frames.duplicate(); a.sort(); var sum := 0.0; for x in a: sum += x
+	note("%s view %d quality %d scale %.2f window %s | average %.1f ms, middle %.1f, slowest 1%% %.1f, worst %.1f | height %d m, aircraft %d, sound gaps %d" % [mode, view, cfg.d.quality, get_viewport().scaling_3d_scale, get_window().size, sum / a.size(), a[a.size() / 2], a[int(a.size() * 0.99)], a[-1], roundi(r.agl), planes.size(), snd.starved]); frames.clear(); log_t = 0
+
+func note(s: String) -> void:
+	var p := "user://flight-log.txt"; var f := FileAccess.open(p, FileAccess.READ_WRITE) if FileAccess.file_exists(p) else FileAccess.open(p, FileAccess.WRITE)
+	if f == null: return
+	if f.get_length() > 400000: f.close(); f = FileAccess.open(p, FileAccess.WRITE)
+	f.seek_end(); f.store_line(Time.get_datetime_string_from_system() + " " + s)
+
+## automatic runs, used by tools/shoot.sh and tools/test_game.sh. Several scenes are separated by "/":
+## seq="mode=fight skip=20 view=1 shot=/tmp/a.jpg / mode=runway throttle=1 frames=600"
+func run_test() -> void:
+	var seq: PackedStringArray = OS.get_cmdline_user_args()[0].trim_prefix("seq=").split("/ ")
+	for part in seq:
+		test = {}
+		for a in part.strip_edges().split(" ", false): var kv := a.split("=", true, 1); test[kv[0]] = kv[1] if kv.size() > 1 else "1"
+		await one_test()
+	get_tree().quit()
+
+func one_test() -> void:
+	for k in ["enemies", "allies", "skill", "quality", "clouds"]: if test.has(k): cfg.d[k] = int(test[k])
+	apply(); fov = float(test.get("fov", "74"))
+	if test.mode == "menu": flying = false; paused = false; setup_scene("demo"); menu.open(test.get("page", "main"))
+	else: start(test.mode)
+	if test.has("auto"): sim.set_ai(0, true, float(test.auto)); planes[0]["auto"] = 1
+	if test.has("throttle"): controls.throttle = float(test.throttle)
+	if test.has("view"): set_view(int(test.view))
+	if test.has("look"): var q: PackedStringArray = test.look.split(","); controls.look = Vector2(float(q[0]), float(q[1])); eyes = controls.look
+	if test.has("at"): var q: PackedStringArray = test.at.split(","); sim.place(0, float(q[0]), float(q[1]), float(q[2]), float(q[3]), float(q[4]), 0, false); sim.settle(0, 4)
+	Input.parse_input_event(_key(KEY_SPACE, test.has("fire"))); Input.parse_input_event(_key(KEY_F, test.has("target")))
+	var skip := float(test.get("skip", "0")); var stop: String = test.get("until", "")
+	while skip > 0:
+		skip -= 0.05; sim.advance(0.05)
+		if stop == "fire" and planes.any(func(a: Dictionary) -> bool: return sim.damage(a.id).fire > 0 and a.id != 0): break
+		if stop == "firing" and planes.any(func(a: Dictionary) -> bool: return sim.readings(a.id).firing): break
+	if test.has("break"): var q: PackedStringArray = test["break"].split(","); sim.break_part(int(q[0]), int(q[1]), int(q[2]), int(q[3]))
+	if test.has("watch"): planes[0]["watch"] = int(test.watch)
+	chase = sim.basis(0); fly_at = Vector3.ZERO; cam.fov = fov; var n := int(test.get("frames", "12")); var draw := test.has("shot"); var late := int(test.get("draw", "3"))
+	for i in n: RenderingServer.render_loop_enabled = not draw or i >= n - late; await get_tree().process_frame # only the last frames are drawn; every effect here runs on game time
+	if draw: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg(test.shot, 0.93)
+	print("TEST mode=%s alt=%.0f agl=%.1f ias=%.1f g=%.2f crashed=%d kills=%d hits=%d/%d left=%d planes=%d wreck=%d" % [mode, r.alt, r.agl, r.ias, r.g, r.crashed, kills, my_hits, my_shots, enemies_left, planes.size(), fx.wreck.size()])
+
+func _key(k: Key, on: bool) -> InputEventKey: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = on; return e

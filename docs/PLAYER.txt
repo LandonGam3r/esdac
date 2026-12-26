@@ -1,0 +1,23 @@
+WW2 FLIGHT TEST BED 0.2.0
+
+START
+Unzip the whole folder and run WW2FlightTestBed.exe.
+Windows may show "Windows protected your PC", because the program is not signed. Choose More info, then Run anyway.
+Needs 64-bit Windows and a graphics card with an up-to-date Vulkan driver.
+The first start takes longer while the graphics card prepares the shaders.
+
+JOYSTICK
+Plug it in, open "Joystick and controls", press Set beside each line and move that axis or press that button.
+Roll and pitch are guessed for you. Twist, throttle and buttons need setting once.
+
+KEYS
+F1 in flight shows them all.
+
+IF SOMETHING GOES WRONG
+Settings > Open the log folder. Send flight-log.txt and the newest file in the logs folder.
+If it does not start at all, run WW2FlightTestBed.console.exe and copy what it prints.
+
+UPDATING OR GOING BACK
+Each version has its own folder. Settings are kept separately, carried forward automatically,
+and backed up when their format changes. To go back, run the older folder.
+To remove the program, delete its folder and %APPDATA%\Godot\app_userdata\WW2 Flight Test Bed.
