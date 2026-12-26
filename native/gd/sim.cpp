@@ -11,6 +11,7 @@
 #include <godot_cpp/variant/packed_vector3_array.hpp>
 #include <cstring>
 #include <memory>
+#include "sticks.hpp"
 #include "../core/ai.hpp"
 #include "../core/p51d_data.hpp"
 #include "../core/fields.hpp"
@@ -30,7 +31,7 @@ protected:
 #undef B
   }
 public:
-  String version() const { return "0.2.0"; }
+  String version() const { return "0.2.1"; }
   int count() const { return int(w.planes.size()); }
   void reset() { w.planes.clear(); w.bullets.clear(); w.events.clear(); ai.clear(); pilot.clear(); cmd.clear(); ap.clear(); apAlt.clear(); syn.clear(); acc = 0; w.ground = [this](double n, double e) { return height(n, e); }; }
   void set_heightmap(const PackedFloat32Array &h, int n, double c) { hm = h; N = n; cell = c; half = (n - 1) * c / 2; reset(); }
@@ -88,6 +89,6 @@ public:
   PackedVector2Array engine_audio(int id, int n, double rate, bool inside) { PackedVector2Array o; o.resize(n); if (!ok(id)) return o; const auto &a = *w.planes[id].a; syn[id]->render(reinterpret_cast<float *>(o.ptrw()), n, rate, a.crashed != Crash::None ? 0 : a.rpm, a.out.map, a.out.ias, a.out.buffet, a.gear, a.flap, a.dmg.engineDead ? 0 : a.dmg.engine, inside, a.onGround ? a.out.V : 0); return o; }
   PackedVector2Array shot_noise(int seed, int n, double rate) { PackedVector2Array o; o.resize(n); renderShot(reinterpret_cast<float *>(o.ptrw()), n, rate, seed); return o; }
 };
-static void init_mod(ModuleInitializationLevel l) { if (l == MODULE_INITIALIZATION_LEVEL_SCENE) GDREGISTER_CLASS(FlightSim); }
+static void init_mod(ModuleInitializationLevel l) { if (l == MODULE_INITIALIZATION_LEVEL_SCENE) { GDREGISTER_CLASS(FlightSim); GDREGISTER_CLASS(FlightSticks); } }
 static void exit_mod(ModuleInitializationLevel) {}
 extern "C" GDExtensionBool GDE_EXPORT ww2_init(GDExtensionInterfaceGetProcAddress p, GDExtensionClassLibraryPtr l, GDExtensionInitialization *r) { godot::GDExtensionBinding::InitObject o(p, l, r); o.register_initializer(init_mod); o.register_terminator(exit_mod); o.set_minimum_library_initialization_level(MODULE_INITIALIZATION_LEVEL_SCENE); return o.init(); }

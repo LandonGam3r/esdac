@@ -1,4 +1,4 @@
-WW2 FLIGHT TEST BED 0.2.0
+WW2 FLIGHT TEST BED 0.2.1
 
 START
 Unzip the whole folder and run WW2FlightTestBed.exe.
@@ -7,8 +7,8 @@ Needs 64-bit Windows and a graphics card with an up-to-date Vulkan driver.
 The first start takes longer while the graphics card prepares the shaders.
 
 JOYSTICK
-Plug it in, open "Joystick and controls", press Set beside each line and move that axis or press that button.
-Roll and pitch are guessed for you. Twist, throttle and buttons need setting once.
+Plug it in and open "Joystick and controls". Stick, pedals and throttle are guessed for you.
+If a bar does not follow your hand, press Set and move the right axis all the way. Buttons need setting once.
 
 KEYS
 F1 in flight shows them all.

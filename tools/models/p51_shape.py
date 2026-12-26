@@ -42,7 +42,10 @@ def build():
     for sd in (1, -1):
         P = rows * [sd, 1, 1]; uv = np.stack([(P[..., 2] + 3.35) * FPX / FW, (arc + (.03 if sd > 0 else 2.33)) * FPX / FH], -1); cut = np.argmax(rows[len(rows) // 3][:, 0] > .335)
         k0 = np.argmax(open_); k1 = len(open_) - np.argmax(open_[::-1]) - 1
-        for a, b, c in ((0, k0 + 1, 0), (k0, k1 + 1, cut), (k1, len(rows), 0)): M.grid('body', 'fus', P[a:b, c:], uv[a:b, c:], flip=sd > 0)
+        for a, b, c in ((0, k0 + 1, 0), (k0, k1 + 1, cut), (k1, len(rows), 0)): M.grid('body', 'fus', P[a:b, c:], uv[a:b, c:], flip=sd < 0)
+        # lining of the cockpit for outside views, so the open top never shows the ground
+        Q = P[k0:k1 + 1, cut:] * [.965, .985, 1]; M.grid('pilot', 'bay', Q, Q[..., [2, 1]], flip=sd > 0)
+        for r in (Q[0], Q[-1]): [M.tri('pilot', 'dark', (0, r[0, 1], r[0, 2]), r[i], r[i + 1], [[0, 0]] * 3) for i in range(len(r) - 1)]
         ed = P[k0:k1 + 1, cut]; M.tube('body', 'dark', ed, .012, 6)
     f = lambda z0, z1, w0, w1, t0, t1, b0, b1, ex=3.: None
     def loft(part, mat, rows, seg=28, uvf=None, ex=2.6, a0=0, a1=2 * np.pi, k=4, flip=True):
@@ -78,7 +81,7 @@ def build():
             F = []
             for c in np.r_[CS(0, .9, 12), .97, 1.0]:
                 a, b = wing_pt(wing(s, .128), np.array(c), up), wing_pt(wing(s, .088), np.array(c), up); k = (.16 if up > 0 else .10) * (.35 + .65 * np.sin(np.pi * min(1, .15 + c * .8))); y = b[1] + up * k; q = np.array([s * fus_x(b[2], y), y, b[2] + (.10 if c > .9 else 0)]); t = np.linspace(0, 1, 6)[:, None]; F.append((1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * q)
-            F = np.array(F); M.grid('body', 'fus', F, fu(F), flip=(s * up < 0))
+            F = np.array(F); M.grid('body', 'fus', F, fu(F), flip=(s * up > 0))
         for e in (.372, .411, .450): w = wing(s, e); p = wing_pt(w, np.array(.02), 0.); M.tube(f'wing{N}2' if e < 3 / 7 else f'wing{N}3', 'gun', [p + [0, .01, -.075], p + [0, .01, .06]], .021, 12); M.tube(f'wing{N}2' if e < 3 / 7 else f'wing{N}3', 'dark', [p + [0, .01, -.078], p + [0, .01, -.04]], .012, 8)
     w = wing(1, .80); p = wing_pt(w, np.array(.25), -1); M.tube('wingR5', 'steel', [p, p + [0, -.17, .0], p + [0, -.17, -.42]], .013, 8); M.tube('wingR5', 'steel', [p + [0, -.17, -.40], p + [0, -.17, -.62]], .008, 6)
     # ---- tail
@@ -98,7 +101,7 @@ def build():
     vert('fin0', np.linspace(0, .5, 4), 0, .60); vert('fin1', np.linspace(.5, .97, 4), 0, .60); vert('rudder', np.linspace(-.12, .97, 8), .612, 1); rig['rudder'] = dict(p=[0, .33, fin(0)['le'] + .62 * 1.6], a=[0, 1, -.06])
     w = fin(.97); P = []
     for q in np.linspace(0, 1, 5): a = q * np.pi / 2; c = CS(0, 1, 9); ch = (w['te'] - w['le']) * .62 - .08 * (1 - np.cos(a)); P.append(np.r_[[(thick(x) * .085 * ch * 1.3 * np.cos(a), w['h'] + .05 * np.sin(a), w['le'] + .05 * (1 - np.cos(a)) + x * ch) for x in c], [(-thick(x) * .085 * ch * 1.3 * np.cos(a), w['h'] + .05 * np.sin(a), w['le'] + .05 * (1 - np.cos(a)) + x * ch) for x in c[::-1]]])
-    P = np.array(P); M.grid('fin1', 'wing', P, fin_uv(P, 1), flip=True)
+    P = np.array(P); M.grid('fin1', 'wing', P, fin_uv(P, 1), flip=False)
     F = [] # dorsal fin fillet
     for z in np.linspace(2.75, 5.15, 11): t = (z - 2.75) / 2.4; top = np.interp(z, FZ[:, 0], FZ[:, 2]); h = top + .60 * max(0, t) ** 1.9; b = .015 + .07 * t; F.append([(b * 1.6, top - .035, z), (b * .8, lerp(top, h, .45), z), (0.004, h, z), (-b * .8, lerp(top, h, .45), z), (-b * 1.6, top - .035, z)])
     F = np.array(F); M.grid('body', 'wing', F, fin_uv(F, 1), flip=True)
@@ -130,7 +133,7 @@ def build():
         M.grid('blades', 'blade', np.array(P), np.array(U), closed=True, flip=False)
     rig['blades'] = rig['spin'] = rig['disc'] = dict(p=[0, 0, -2.86], a=[0, 0, 1]); an = np.linspace(0, 2 * np.pi, 49); P = np.array([[(r * np.cos(a), r * np.sin(a), -2.86) for a in an] for r in (.2, .9, 1.706)]); M.grid('disc', 'disc', P, np.stack([P[..., 0], P[..., 1]], -1) / 1.706, flip=True)
     # ---- pilot for the outside view
-    def ball(part, mat, c, r, sy=1., n=12): a = np.linspace(0, np.pi, n); b = np.linspace(0, 2 * np.pi, n * 2); P = np.array([[np.array(c) + np.array([r * np.sin(p) * np.cos(t), r * sy * np.cos(p), r * np.sin(p) * np.sin(t)]) for t in b] for p in a]); M.grid(part, mat, P, np.zeros((n, n * 2, 2)), flip=False)
+    def ball(part, mat, c, r, sy=1., n=12): a = np.linspace(0, np.pi, n); b = np.linspace(0, 2 * np.pi, n * 2); P = np.array([[np.array(c) + np.array([r * np.sin(p) * np.cos(t), r * sy * np.cos(p), r * np.sin(p) * np.sin(t)]) for t in b] for p in a]); M.grid(part, mat, P, np.zeros((n, n * 2, 2)), flip=True)
     ball('head', 'leather', (0, .90, .52), .118, 1.15); ball('head', 'skin', (0, .875, .478), .092, 1.15); ball('head', 'dark', (0, .905, .435), .052, .62); ball('head', 'mask', (0, .84, .43), .052, 1.1); rig['head'] = dict(p=[0, .80, .55], a=[0, 1, 0]); ball('pilot', 'jacket', (0, .56, .57), .225, .95); [ball('pilot', 'jacket', (s * .19, .58, .50), .105, 1.3) for s in (1, -1)]; M.tube('pilot', 'mask', [(0, .80, .40), (.10, .62, .36), (.14, .45, .42)], .018, 7)
     M.box('pilot', 'bay', (-.17, .30, .80), (.17, .80, .815)); M.box('pilot', 'leather', (-.10, .82, .745), (.10, .965, .80)); M.box('pilot', 'bay', (-.085, .78, .80), (.085, .97, .812))
     # simple shape for far away and for parked aircraft shadows is made by Godot's own simplifier

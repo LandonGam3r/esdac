@@ -1,6 +1,6 @@
 extends Node3D
 ## The game: start modes, cameras, events from the simulation, and everything the player sees.
-const VERSION := "0.2.0"
+const VERSION := "0.2.1"
 const SKILL := [0.15, 0.45, 0.75, 1.0]
 const VIEWS := ["Cockpit", "Chase", "Fly-by", "Target"]
 var sim := FlightSim.new()
@@ -55,8 +55,9 @@ func _ready() -> void:
 	cfg.load_file(); add_child(world); world.setup(sim); add_child(scenery); scenery.setup(world); add_child(fx); fx.setup(world); controls.cfg = cfg; add_child(controls); controls.action.connect(act); add_child(snd); snd.setup(sim)
 	cam.near = 0.06; cam.far = 150000; cam.fov = fov; add_child(cam); cam.make_current()
 	var l0 := CanvasLayer.new(); l0.layer = 1; add_child(l0); var vr := ColorRect.new(); vr.set_anchors_preset(Control.PRESET_FULL_RECT); vr.mouse_filter = Control.MOUSE_FILTER_IGNORE; vision = ShaderMaterial.new(); vision.shader = load("res://shaders/vision.gdshader"); vr.material = vision; l0.add_child(vr)
-	var l := CanvasLayer.new(); l.layer = 2; add_child(l); hud.game = self; l.add_child(hud); menu.game = self; menu.cfg = cfg; l.add_child(menu); Input.joy_connection_changed.connect(func(_d: int, _c: bool) -> void: if menu.visible and menu.page in ["main", "sticks"]: menu.open(menu.page))
-	apply(); setup_scene("demo"); menu.open("main"); note("start %s | Godot %s | %s | %s" % [VERSION, Engine.get_version_info().string, RenderingServer.get_video_adapter_name(), OS.get_name()])
+	var l := CanvasLayer.new(); l.layer = 2; add_child(l); hud.game = self; l.add_child(hud); menu.game = self; menu.cfg = cfg; l.add_child(menu); Input.joy_connection_changed.connect(func(_d: int, _c: bool) -> void: find_sticks(); if menu.visible and menu.page in ["main", "sticks"]: menu.open(menu.page))
+	apply(); setup_scene("demo"); controls.scan(); menu.open("main"); note("start %s | Godot %s | %s | %s" % [VERSION, Engine.get_version_info().string, RenderingServer.get_video_adapter_name(), OS.get_name()])
+	find_sticks()
 	if test.has("mode"): run_test()
 
 func quit() -> void: cfg.save_file(); write_log(); get_tree().quit()
@@ -261,6 +262,10 @@ func write_log() -> void:
 	var a := frames.duplicate(); a.sort(); var sum := 0.0; for x in a: sum += x
 	note("%s view %d quality %d scale %.2f window %s | average %.1f ms, middle %.1f, slowest 1%% %.1f, worst %.1f | height %d m, aircraft %d, sound gaps %d" % [mode, view, cfg.d.quality, get_viewport().scaling_3d_scale, get_window().size, sum / a.size(), a[a.size() / 2], a[int(a.size() * 0.99)], a[-1], roundi(r.agl), planes.size(), snd.starved]); frames.clear(); log_t = 0
 
+func find_sticks() -> void:
+	controls.scan(); for d in controls.devs: note("device %s | axes %s | %d buttons" % [d.name, ", ".join(d.axes), d.buttons.size()])
+	for a in Controls.AXES: note("  %s = %s" % [a, controls.label(controls.axis_for(a))])
+
 func note(s: String) -> void:
 	var p := "user://flight-log.txt"; var f := FileAccess.open(p, FileAccess.READ_WRITE) if FileAccess.file_exists(p) else FileAccess.open(p, FileAccess.WRITE)
 	if f == null: return
@@ -279,7 +284,8 @@ func run_test() -> void:
 
 func one_test() -> void:
 	for k in ["enemies", "allies", "skill", "quality", "clouds"]: if test.has(k): cfg.d[k] = int(test[k])
-	apply(); fov = float(test.get("fov", "74"))
+	apply(); fov = float(test.get("fov", "74")); if test.has("scale"): get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; get_viewport().scaling_3d_scale = float(test.scale) # the software renderer cannot run FSR
+	if test.has("fake"): controls.fake = [{"id": "P", "name": "Rudder pedals", "axes": PackedStringArray(["X", "Y", "Rz"]), "values": PackedFloat32Array([-1, -1, 0.3]), "buttons": PackedByteArray(), "hat": Vector2.ZERO}, {"id": "S", "name": "Flight stick", "axes": PackedStringArray(["X", "Y", "Rz", "Slider"]), "values": PackedFloat32Array([0.4, -0.2, 0, -0.6]), "buttons": PackedByteArray([0, 0, 0, 0]), "hat": Vector2.ZERO}]; controls.scan()
 	if test.mode == "menu": flying = false; paused = false; setup_scene("demo"); menu.open(test.get("page", "main"))
 	else: start(test.mode)
 	if test.has("auto"): sim.set_ai(0, true, float(test.auto)); planes[0]["auto"] = 1

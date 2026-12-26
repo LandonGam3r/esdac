@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 (2026-12-27)
+- Fixed: the fuselage and pilot were inside out, so you could look through the aircraft. Every build is now checked for this.
+- Fixed: rudder pedals also moved roll and pitch. Each control now follows exactly one axis.
+- New: joysticks are read directly from Windows, so sliders and every other axis appear by name. Stick, pedals and throttle are recognised by themselves.
+- New controls page with live bars for every axis. Connected devices are written to the flight log.
+- Changed settings: joystick axes and buttons are recognised again once; dead zone and softness are kept.
+
 ## 0.2.0 (2026-12-26)
 - New native Windows version in Godot 4.8 with the flight physics moved to C++.
 - Guns, ballistics, damage by section, leaks, fire and structural failure.

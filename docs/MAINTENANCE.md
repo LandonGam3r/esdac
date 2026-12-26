@@ -19,6 +19,8 @@
 | Windows | 10 and 11, 64-bit, Vulkan driver | Driver support for older cards such as the GTX 970; new versions of Windows |
 | llvm-mingw (Windows library) | 20261215 | Only needed to rebuild |
 
+**Joysticks:** native/gd/sticks.hpp reads DirectInput 8, which Microsoft keeps for compatibility but no longer develops. If a future Windows drops it, Controls.poll() falls back to Godot's own support by itself.
+
 **Signals that something is wrong:** the "simulation broke" screen, a failed flight test, or frame time in the copied flight log above 17 ms.
 
 **Rhythm:** before each release, plus a check twice a year.
