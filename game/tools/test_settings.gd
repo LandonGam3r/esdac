@@ -24,6 +24,7 @@ func _init() -> void:
 			seen[c] = 1
 	ok(twice == 0, "no key does two things"); ok(k.set_key("gear", 0, KEY_V) == "flap_down" and k._map[KEY_V] == "gear" and not k._map.has(KEY_G) and k.keys_for("flap_down").is_empty(), "a changed key leaves its old action")
 	var c2 := Settings.new(); c2.path = k.cfg.path; c2.load_file(); ok(c2.d.keys.get("gear", []) == [KEY_V], "changed keys are kept"); ok(Settings._keys({"nonsense": [5], "gear": ["x", 71.0, 0]}) == {"gear": [71]}, "damaged keys are left out"); k.free()
+	var js := Settings.upgrade({"schema": 3, "buttons": {"gear": ["S", 4.0], "view": ["", -1.0]}, "keys": {"zoom": [90.0]}, "pilots": 2.0}); ok(js.keys.gear == [KEY_G, "joy|S|4"] and js.keys.zoom == [90] and not js.keys.has("view") and js.pilots == 1, "joystick buttons from 0.5.0 are kept")
 	var old := Settings.upgrade({"schema": 3, "units": "metric"}); ok(old.discord == true and old.discord_id == "" and old.units == "metric", "settings from 0.3.0 gain the Discord choice")
 	print("settings: %d failed" % bad); quit(1 if bad else 0)
 
@@ -38,5 +39,7 @@ func _hardware() -> void:
 	st.values[3] = -1.0; c.update(0.02); ok(c.throttle == 1.0, "slider forward gives full throttle"); st.values[3] = 1.0; c.update(0.02); ok(c.throttle == 0.0, "slider back gives idle")
 	c.listen("axis:yaw"); st.values[2] = 0.9; c._process(0.02); ok(c.axis_for("yaw") == ["S", 2, false] and c.listening == "", "Set picks the axis that moved")
 	c.listen("axis:roll"); st.values[1] = 1.0; c._process(0.02); ok(c.axis_for("roll") == ["S", 1, false] and c.axis_for("pitch").is_empty(), "one axis never moves two controls")
-	var got := []; c.action.connect(func(n: String) -> void: got.append(n)); c.listen("button:gear"); st.buttons[4] = 1; c._process(0.02); got.clear(); c._process(0.02); st.buttons[4] = 0; c._process(0.02); st.buttons[4] = 1; c._process(0.02); c._process(0.02); ok(got == ["gear"], "a button acts once per press")
+	var got := []; c.action.connect(func(n: String) -> void: got.append(n)); c.listen("key:gear:2"); st.buttons[4] = 1; c._process(0.02); ok(c.keys_for("gear") == [KEY_G, "joy|S|4"], "a joystick button joins the keys of an action"); got.clear(); c._process(0.02); st.buttons[4] = 0; c._process(0.02); st.buttons[4] = 1; c._process(0.02); c._process(0.02); ok(got == ["gear"], "a button acts once per press")
+	c.listen("key:zoom:2"); st.hat = Vector2(0, 1); c._process(0.02); ok(c.keys_for("zoom")[-1] == "joy|S|up" and c.down("zoom"), "a direction of the hat can do something"); c.look = Vector2.ZERO; c.hats(0.1); ok(c.look == Vector2.ZERO, "and then no longer looks around"); st.hat = Vector2.ZERO
+	st.buttons[0] = 1; ok(c.down("fire"), "the trigger fires by itself"); st.buttons[0] = 0; c.set_key("view", 2, "joy|S|0"); st.buttons[0] = 1; ok(not c.down("fire"), "but not when it was given another job"); st.buttons[0] = 0
 	c.fake = [ped]; c.scan(); ok(is_nan(c.axis("roll")), "unplugging the stick leaves the keyboard in charge"); DirAccess.remove_absolute(ProjectSettings.globalize_path("user://t2.json"))

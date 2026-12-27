@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 (2026-12-27)
+- New name: Load Path. Settings and logs stay where they were.
+- For the crash after alt-tab: Direct3D 12 is now the usual graphics driver, nothing is drawn while another window is in front of the full screen, and after a crash the next start uses the other driver by itself.
+- Joystick buttons and the hat can do every action, under Keys. Old choices are kept.
+- Engine, propeller, wheels and flows are shown at their real speed, with the blur a camera would see. Slow motion makes them sharp.
+- Learning pilots: a squadron of 24 with names, records and skills of their own. Every dogfight picks them at random, and each decides how hard to fly. They train inside the game; the separate training program is gone.
+- Discord: pages about the pilot you fight and the squadron, the version, news without waiting, and pictures from the project's GitHub page, with 216 attitudes drawn in advance.
+- The logo is drawn from the model for every version.
+
 ## 0.5.0 (2026-12-27)
 - Every key and mouse button can be changed under Keys. F1 shows your own keys.
 - Slow motion, down to 1000 times slower, with - and =. From 1/30 on, the engine view shows the crank at its true angle, and the engine sound slows down with it.

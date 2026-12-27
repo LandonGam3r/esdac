@@ -5,6 +5,7 @@
 #include "../core/p51d_data.hpp"
 #include "../core/ai.hpp"
 #include "../core/moves.hpp"
+#include "../core/squadron.hpp"
 #include <functional>
 using namespace ww2;
 static int bad = 0, good = 0; static bool verbose = false;
@@ -91,4 +92,11 @@ static void again() { World w; w.ground = [](double, double) { return 0.0; }; Ai
 // a pilot full of zeros is the written rules
 static void brains() { Brain zero; V3 at[2]; for (int k = 0; k < 2; k++) { World w; w.ground = [](double, double) { return 0.0; }; AiPilot ai[2]; for (int i = 0; i < 2; i++) { w.add(D, i); w.planes[i].a->place(i ? 1500 : 0, 0, 2500, 150, i ? PI : 0); ai[i].skill = 0.9; ai[i].homeAlt = 2500; if (k) ai[i].brain = &zero; } for (int j = 0; j < 20 / DT; j++) { for (int i = 0; i < 2; i++) ai[i].fly(w, i, DT); w.step(DT); w.events.clear(); } at[k] = w.planes[0].a->pos; } CHECK((at[0] - at[1]).len() < 0.001, "%g m apart", (at[0] - at[1]).len()); }
 
-int main(int c, char **v) { verbose = c > 1; merlin(); pipes(); metal(); performance(); ballistics(); convergence(); rate(); damage(); hits(); heat(); moves(); again(); brains(); fights(c > 1 ? atoi(v[1]) : 12); printf("%d passed, %d failed\n", good, bad); return bad != 0; }
+// the squadron: kept exactly, refuses damaged files, trains and stops, and a fight is the same fight every time
+static void squadron() { Squadron a(D), b(D); a.found(Brain{}); const std::string t = a.save(); CHECK(b.load(t) && b.save() == t, "the squadron changes when saved and read back"); CHECK(!b.load(t.substr(0, t.size() / 2)) && b.save() == t, "half a file was accepted"); CHECK(!b.load("squadron 9 177 24 1 0 0 0 0 0 0"), "a file of another version was accepted");
+  std::vector<std::string> n; for (auto &f : a.all) n.push_back(f.name); std::sort(n.begin(), n.end()); CHECK(std::unique(n.begin(), n.end()) == n.end(), "two pilots share a name");
+  const Flyer x = a.all[0], y = a.all[1]; const Duel p = duel(D, &x.brain, &y.brain, x.body(), y.body(), 77, 0.7), q = duel(D, &x.brain, &y.brain, x.body(), y.body(), 77, 0.7); CHECK(p.score == q.score && p.secs == q.secs, "the same fight ended differently");
+  a.train(2); std::this_thread::sleep_for(std::chrono::seconds(6)); const auto t0 = std::chrono::steady_clock::now(); a.train(0); const double w = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); CHECK(w < 0.5, "stopping took %.2f s", w); CHECK(a.flown > 0, "nobody trained");
+  a.met(x.id, 1, 9, 2); Flyer z; a.get(x.id, z); CHECK(z.beat == 1 && z.last == 1, "a fight with the player was not written down"); }
+
+int main(int c, char **v) { verbose = c > 1; merlin(); pipes(); metal(); performance(); ballistics(); convergence(); rate(); damage(); hits(); heat(); moves(); again(); brains(); squadron(); fights(c > 1 ? atoi(v[1]) : 12); printf("%d passed, %d failed\n", good, bad); return bad != 0; }

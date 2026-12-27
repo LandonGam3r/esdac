@@ -1,15 +1,26 @@
-# WW2 flight simulator
+# Load Path
 
-**Native version (0.2.0, main line):** open `game/project.godot` in Godot 4.8, or build a release with `tools/release.sh`. Tests: `tools/test_native.sh`, `tools/test_game.sh`. See docs/MAINTENANCE.md.
+![Logo](media/logo.png)
 
-# Browser version (0.1.0, physics reference)
+A WW2 combat flight simulator that works from the inside out. The name is an engineering term: the way a force travels through a structure. Here it runs from the gas in the cylinders, through crankshaft and propeller, into the spars and rivets of a P-51D.
 
-Open `index.html` in Chrome, Edge or Firefox. Nothing needs installing. Joysticks work best this way.
+- **Engine:** gas pressure and temperature in 12 cylinders by crank angle, shown at its real speed or up to 1000 times slower.
+- **Circuits:** coolant, oil, fuel, hydraulics and oxygen with pumps, valves and leaks.
+- **Structure:** stress in 540 elements; parts fail one by one.
+- **Damage:** every bullet goes through skin and parts.
+- **Pilots:** a squadron with names and records that learns by fighting itself, inside the game.
+- **Replay:** the same flight again through the same physics.
 
-| Command (needs Node 22) | What it does |
+Everything here is our own work, based on wartime documents. Nothing comes from other games. Built with Claude; directed and test-flown by LandonGam3r.
+
+| Folder | What |
 |---|---|
-| `node --test tests/*.test.js` | Runs all tests |
-| `node tools/bench.js` | Flies the P-51D through its flight tests |
-| `node tools/bench.js --write` | Also refreshes the saved results |
+| `native/core` | Physics, damage, pilots, learning (C++17, no engine code) |
+| `native/gd` | Link to Godot 4.8, joysticks, Discord |
+| `game` | The game |
+| `core`, `app` | The first browser version, kept as a reference |
+| `data`, `tools` | Aircraft data, model generators, tests, release script |
+| `media` | Logo of every version and the Discord pictures |
+| `docs` | Plan, requirements, design, sources, maintenance |
 
-Start with `docs/01-plan.md`. Flight-test results are in `docs/PERFORMANCE.md`.
+Building and testing: [docs/MAINTENANCE.md](docs/MAINTENANCE.md). Changes: [CHANGELOG.md](CHANGELOG.md).

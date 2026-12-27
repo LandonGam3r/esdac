@@ -25,6 +25,12 @@ app/assist.js ◄ app/input.js  ▼
 
 **Keys (0.5.0).** `Controls.ACTIONS` is the only list of keys: the menu, the F1 panel and the input all read it. Settings hold only what the player changed.
 
+**Real speed (0.6.0).** moving.gdshader draws each moving engine part at up to 12 moments of one picture, and each pixel picks one of those moments: true shutter blur without sorting or extra passes. disc.gdshader computes the same for the propeller. Both follow from the angle turned in that picture, so slow motion needs no special case.
+
+**Squadron (0.6.0).** native/core/squadron.hpp trains on its own low-priority threads and shares nothing with the running flight: a flight gets a copy of a pilot (`set_flyer`), so later learning cannot change a flight or its replay. The file is user://squadron.txt, written to a second file first. docs/06-learning.md explains the learning.
+
+**Graphics driver (0.6.0).** See adr/005.
+
 # Native version (0.2.0)
 
 ```

@@ -1,6 +1,7 @@
 extends Node3D
 ## The game: start modes, cameras, events from the simulation, and everything the player sees.
-const VERSION := "0.5.0"
+const VERSION := Presence.VERSION
+const TITLE := Presence.TITLE
 const TEMPOS := [1.0, 0.5, 0.25, 0.1, 1 / 30.0, 0.01, 1 / 300.0, 0.001]
 const SKILL := [0.15, 0.45, 0.75, 1.0]
 const VIEWS := ["Cockpit", "Chase", "Fly-by", "Target"]
@@ -60,7 +61,13 @@ var told := {}
 var tempo := 1.0 ## how fast time runs
 var halted := false ## a replay standing still
 var bar := ReplayBar.new()
-var trained := false ## a trained pilot was found and loaded
+var squad := PilotSquadron.new() ## the learning pilots
+var has_squad := false
+var crew := {} ## aircraft -> who flies it: the pilot as he was at the start, how he chose to fly, whether the player met him
+var hunter := -1 ## who hit the player last
+var duel := {} ## the last result against a learning pilot, for the presence
+var squad_t := 0.0
+var away := false
 var dmg := {}
 const CRASH := ["", "You hit the ground.", "The nose hit the ground.", "A wing hit the ground.", "The landing was too hard.", "You went into the sea.", "The aircraft exploded.", "Mid-air collision.", "The simulation lost its footing. Please send me the flight log."]
 
@@ -68,27 +75,71 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args() and OS.get_cmdline_user_args()[0].begins_with("seq="): test = {"mode": ""}
 	if test: cfg.path = "user://settings-test.json"
 	cfg.load_file(); add_child(world); world.setup(sim); add_child(scenery); scenery.setup(world); add_child(fx); fx.setup(world); controls.cfg = cfg; add_child(controls); controls.action.connect(act); add_child(snd); snd.setup(sim)
+	if switch_driver(): return
 	cam.near = 0.06; cam.far = 150000; cam.fov = fov; add_child(cam); cam.make_current()
 	var l0 := CanvasLayer.new(); l0.layer = 1; add_child(l0); var vr := ColorRect.new(); vr.set_anchors_preset(Control.PRESET_FULL_RECT); vr.mouse_filter = Control.MOUSE_FILTER_IGNORE; vision = ShaderMaterial.new(); vision.shader = load("res://shaders/vision.gdshader"); vr.material = vision; l0.add_child(vr)
 	var l := CanvasLayer.new(); l.layer = 2; add_child(l); hud.game = self; l.add_child(hud); menu.game = self; menu.cfg = cfg; l.add_child(menu); Input.joy_connection_changed.connect(func(_d: int, _c: bool) -> void: find_sticks(); if menu.visible and menu.page in ["main", "sticks"]: menu.open(menu.page))
 	var fell := FileAccess.get_file_as_string("user://running.txt") if FileAccess.file_exists("user://running.txt") else ""
 	safe = "starting" in fell and test.is_empty(); mark(true, "starting"); RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	bar.game = self; l.add_child(bar)
-	for p in ["user://trained.txt", "res://pilots/trained.txt"]: # your own training first
-		if trained or not FileAccess.file_exists(p): continue
-		var w := FileAccess.get_file_as_string(p).replace("\n", " ").replace("\r", " ").split(" ", false); if w.size() < 3 or w[0] != "ww2pilot1": note("not a pilot file: " + p); continue
-		var q := PackedFloat32Array(); for x in w.slice(2): q.append(float(x))
-		trained = sim.set_brain(q); note("trained pilot from %s: %s" % [p, "ok" if trained else "wrong size"])
+	for p in (["user://squadron.txt"] if test.is_empty() else []) + ["res://pilots/squadron.txt"]: # your own squadron first; it keeps learning between versions
+		if has_squad or not FileAccess.file_exists(p): continue
+		has_squad = squad.load(FileAccess.get_file_as_string(p)); note("squadron from %s: %s" % [p, "ok" if has_squad else "not readable, left alone"])
+		if not has_squad and p.begins_with("user"): DirAccess.copy_absolute(ProjectSettings.globalize_path(p), ProjectSettings.globalize_path("user://squadron-old.txt"))
 	apply(); setup_scene("demo"); controls.scan(); menu.open("main"); if fell and test.is_empty(): note("the last session stopped without closing. Its last mark: " + fell)
 	if safe: note("safe start: simple graphics for this session"); menu.warning = "The last start failed, so this session uses simple graphics. Your own settings are kept."; menu.open("main")
-	note("start %s | Godot %s | %s | %s" % [VERSION, Engine.get_version_info().string, RenderingServer.get_video_adapter_name(), OS.get_name()])
-	find_sticks()
+	note("start %s | %s | Godot %s | %s | %s" % [VERSION, driver(), Engine.get_version_info().string, RenderingServer.get_video_adapter_name(), OS.get_name()])
+	find_sticks(); if test.is_empty(): presence.look(self)
 	if test.has("mode"): run_test()
 
-func quit() -> void: cfg.save_file(); write_log(); mark(false); presence.stop(); get_tree().quit()
+## ---- the learning pilots
+static func temper(b: float) -> String: return "Careful today" if b < -0.33 else "Flies boldly today" if b > 0.33 else "Calm today"
+func introduce(c: Dictionary) -> String:
+	var w: Dictionary = c.who; var past := "" if w.beat + w.fell == 0 else ". Against you: %d won, %d lost" % [w.beat, w.fell]; return "%s, %d of %d fights won, rated %d%s. %s." % [w.name, w.won, w.fights, roundi(w.elo), past, temper(c.bold)]
+## write down what happened between the player and a pilot. -1: the player himself went down
+func settle(id: int) -> void:
+	if not flying or mode != "fight": return
+	if id < 0:
+		if crew.has(hunter) and crew[hunter].team == 1: result(hunter, 1)
+	elif crew.has(id) and crew[id].team == 1 and sim.score(0).x > crew.values().filter(func(c: Dictionary) -> bool: return c.told and c.get("res", 0) < 0).size(): result(id, -1)
+func result(id: int, res: int) -> void:
+	var c: Dictionary = crew[id]; if c.told: return
+	c.told = true; c["res"] = res; var s := sim.score(id); squad.met(c.who.id, res, int(s.z), int(sim.damage(id).hits)); var now := squad.pilot(c.who.id); if now.is_empty(): return
+	duel = {"name": now.name, "res": res, "elo": now.elo, "beat": now.beat, "fell": now.fell, "at": Time.get_ticks_msec()}; hud.say("%s: %s. You %d, %s %d." % [now.name, ["beaten", "undecided", "shot you down"][res + 1], now.fell, now.name.split(" ")[0], now.beat], 8); save_squad()
+func settle_duels() -> void: ## leaving a fight that wasn't decided
+	if mode != "fight" or not flying or sim.replay_on(): return
+	for id in crew: if crew[id].team == 1 and not crew[id].told and sim.damage(id).hits > 0 and sim.alive(id): result(id, 0)
+func save_squad() -> void:
+	if not has_squad or not test.is_empty(): return
+	var f := FileAccess.open("user://squadron.new", FileAccess.WRITE); if f == null: return
+	f.store_string(squad.save()); f.close(); DirAccess.rename_absolute(ProjectSettings.globalize_path("user://squadron.new"), ProjectSettings.globalize_path("user://squadron.txt"))
+## training runs on processor cores the game doesn't need, with the lowest priority
+func training(dt: float) -> void:
+	if not has_squad or not test.is_empty(): return
+	var busy := flying and not paused; var n := 0; if cfg.d.train == 2 and busy: n = 1
+	elif cfg.d.train > 0 and not busy: n = clampi(OS.get_processor_count() - 2, 1, 6)
+	if squad.stats().threads != n: squad.train(n)
+	squad_t += dt; if squad_t > 120 and n > 0: squad_t = 0; save_squad()
+
+## ---- the graphics driver. Direct3D 12 is the usual one; after a crash the next start uses the other one
+func driver() -> String: return RenderingServer.get_current_rendering_driver_name()
+func switch_driver() -> bool:
+	if OS.get_name() != "Windows" or test or "switched" in OS.get_cmdline_user_args(): return false
+	var want: String = cfg.d.driver; var memo := "user://driver.txt"
+	if FileAccess.file_exists("user://running.txt"):
+		var fell := FileAccess.get_file_as_string("user://running.txt"); var bad := "d3d12" if "d3d12" in fell else "vulkan"; var f := FileAccess.open(memo, FileAccess.WRITE); if f: f.store_string("vulkan" if bad == "d3d12" else "d3d12")
+	if want == "auto": want = FileAccess.get_file_as_string(memo).strip_edges() if FileAccess.file_exists(memo) else "d3d12"
+	if not want in ["vulkan", "d3d12"] or want == driver(): return false
+	note("graphics driver: %s instead of %s" % [want, driver()]); return OS.create_process(OS.get_executable_path(), ["--rendering-driver", want, "--", "switched"]) > 0 and leave()
+func leave() -> bool: set_process(false); get_tree().quit(); return true
+
+func quit() -> void: settle_duels(); squad.train(0); save_squad(); cfg.save_file(); write_log(); mark(false); presence.stop(); get_tree().quit()
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_CLOSE_REQUEST: quit()
-	elif w == NOTIFICATION_APPLICATION_FOCUS_OUT and flying and not paused and test.is_empty(): act("menu")
+	elif w == NOTIFICATION_APPLICATION_FOCUS_OUT and test.is_empty():
+		if flying and not paused: act("menu")
+		if cfg.d.fullscreen: away = true; RenderingServer.render_loop_enabled = false # draw nothing while another window is in front: that switch is where the graphics driver crashed
+	elif w == NOTIFICATION_APPLICATION_FOCUS_IN and away: away = false; await get_tree().create_timer(0.4).timeout; if not away: RenderingServer.render_loop_enabled = true
 
 func apply() -> void: ## put the settings into effect
 	var q: int = 0 if safe else clampi(cfg.d.quality, 0, 3); var vp := get_viewport(); vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q < 2 else Viewport.SCREEN_SPACE_AA_DISABLED; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; scale3d = [0.77, 1.0, 1.0, 1.0][q]; vp.scaling_3d_scale = scale3d; relief = 0
@@ -99,10 +150,13 @@ func apply() -> void: ## put the settings into effect
 
 func add(team: int, player: bool, x: float, alt: float, z: float, tas: float, hdg: float, ai: float) -> void:
 	var id := sim.add_plane(team); sim.place(id, x, alt, z, tas, hdg, 0.0, false); sim.settle(id, 4.0); var m := AircraftModel.new(); add_child(m); m.setup(player, Color(1, 1, 1) if team == 0 else Color(0.62, 0.05, 0.03)); if ai >= 0: sim.set_ai(id, true, ai)
-	if team == 1 and trained and mode == "fight": sim.set_trained(id, cfg.d.pilots == 1 or cfg.d.pilots == 2 and id % 2 == 0)
+	if ai >= 0 and has_squad and mode == "fight" and cfg.d.pilots == 1:
+		var who := squad.pick(PackedInt32Array(crew.values().map(func(c: Dictionary) -> int: return c.who.id))); var b := squad.decide(who)
+		if sim.set_flyer(id, squad, who, b): crew[id] = {"who": squad.pilot(who), "bold": b, "team": team, "told": false}
 	planes.append({"id": id, "team": team, "model": m, "dead": false, "gone": false, "t": {}, "burn": 0.0, "wreck": false})
 
 func setup_scene(m: String) -> void:
+	settle_duels(); crew.clear(); hunter = -1
 	for p in planes: p.model.queue_free()
 	planes.clear(); sim.reset(); fx.clear(); mode = m; over = 0; kills = 0; my_hits = 0; my_shots = 0; enemies_left = -1; target_id = -1; autopilot = false; wep = false; flap = 0; gear = false; g_load = 0; cutaway = 0; told.clear(); tempo = 1.0; halted = false; bar.visible = false; bar.marks.clear(); head = Vector3.ZERO; hud.msgs.clear(); was_ground = false; sim.take_events(); sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)])
 	var g: float = world.places.field_h
@@ -115,6 +169,7 @@ func setup_scene(m: String) -> void:
 			for i in na: add(0, false, (i + 1) * 90.0 * (1 if i % 2 else -1), 3000 + 40 * i, 5260 + 60 * i, 155, 0, 0.6)
 			for i in ne: add(1, false, 500 + i * 130.0, 3100 + 60 * i, -700 - 90 * i, 155, PI, SKILL[cfg.d.skill])
 			enemies_left = ne; hud.say("%d %s ahead, coming at you." % [ne, "enemy" if ne == 1 else "enemies"], 5); next_target()
+			for c in crew.values(): if c.team == 1: hud.say(introduce(c), 9)
 		"demo":
 			add(0, true, 300, 760, 3300, 140, 0, 0.8); add(1, false, 260, 800, 2700, 135, 0.2, 0.5); controls.reset(0.75)
 	sim.set_detail(0, m != "demo"); view = 2 if m == "demo" else 0; fly_at = Vector3.ZERO; chase = sim.basis(0); set_view(view)
@@ -175,7 +230,7 @@ func act(n: String) -> void:
 		"lead": cfg.d.lead = not cfg.d.lead; cfg.save_file()
 		"cutaway":
 			cutaway = (cutaway + 1) % 4; planes[0].model.cutaway(cutaway); if cutaway and view != 1: set_view(1)
-			if cutaway: hud.msgs.clear(); hud.say(["", "Systems: what flows and how fast", "Stress: how hard the metal works", "Engine: every cylinder, slowed down"][cutaway], 3)
+			if cutaway: hud.msgs.clear(); hud.say(["", "Systems: what flows and how fast", "Stress: how hard the metal works", "Engine: every cylinder, at its real speed"][cutaway], 3)
 		"mute": snd.silent = not snd.silent
 
 func open_replay() -> void:
@@ -307,6 +362,7 @@ func events() -> void:
 				if id == 0 and int(e[i + 2]) % 2 == 0: snd.own_gun(view == 0)
 				elif id != 0 and dist < 1200 and int(e[i + 2]) == 0: snd.other_gun(dist)
 			1:
+				if id == 0: hunter = by
 				fx.hit(at, sim.velocity(id)); if id == 0: snd.struck(); vision.set_shader_parameter("hurt", 0.4)
 			2:
 				var sd := 1 if e[i + 3] >= 0 else -1; var fr := absi(int(e[i + 3])) - 100; if fr < 0: fr = 0
@@ -329,14 +385,15 @@ func events() -> void:
 	for a in planes:
 		if a.dead or sim.alive(a.id): continue
 		a.dead = true; var by := -1
-		if a.id != 0 and flying: hud.say("%s is going down." % ("An enemy" if a.team else "A friend"), 4)
+		if a.id != 0 and flying: hud.say("%s is going down." % (crew[a.id].who.name if crew.has(a.id) else "An enemy" if a.team else "A friend"), 4)
+		if not again: settle(a.id if a.id else -1)
 
 ## frame times go to a small log, and the picture is drawn a little coarser when it falls behind
 func performance(real: float) -> void:
 	drawn += 1; if drawn in [1, 3, 10, 60, 300]: mark(true, "starting, %d frames drawn" % drawn if drawn < 300 else "")
 	mark_t += real; if mark_t > 5 and drawn > 300: mark_t = 0; mark(true)
 	var vr := get_viewport().get_viewport_rid(); gpu = maxf(gpu * 0.995, RenderingServer.viewport_get_measured_render_time_gpu(vr)); cpu = maxf(cpu * 0.995, RenderingServer.viewport_get_measured_render_time_cpu(vr) + RenderingServer.get_frame_setup_time_cpu())
-	presence.tick(real, self)
+	presence.tick(real, self); training(real)
 	hud.frame_ms = lerpf(hud.frame_ms, real * 1000, 0.08); if not flying or paused: return
 	frames.append(real * 1000); log_t += real; if log_t > 20: write_log()
 	if not cfg.d.auto_res or test: return
@@ -362,7 +419,7 @@ func vram() -> int: return int(RenderingServer.get_rendering_info(RenderingServe
 func mark(on: bool, stage := "") -> void:
 	if not test.is_empty(): return
 	if not on: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://running.txt")); return
-	var f := FileAccess.open("user://running.txt", FileAccess.WRITE); if f: f.store_string("%s, version %s, %s%s, view %d, inside %d, graphics %d, %d MB graphics memory, %d aircraft" % [Time.get_datetime_string_from_system(), VERSION, mode if flying else "menu", " (%s)" % stage if stage else "", view, cutaway, cfg.d.quality, vram(), planes.size()])
+	var f := FileAccess.open("user://running.txt", FileAccess.WRITE); if f: f.store_string("%s, version %s, " % [Time.get_datetime_string_from_system(), VERSION] + "%s, %s%s, view %d, inside %d, graphics %d, %d MB graphics memory, %d aircraft" % [driver(), mode if flying else "menu", " (%s)" % stage if stage else "", view, cutaway, cfg.d.quality, vram(), planes.size()])
 
 ## what the gauges would make a pilot worry about, each said once
 func warn(s: Dictionary) -> void:

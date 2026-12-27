@@ -34,7 +34,11 @@
 4. Build both libraries, then `tools/release.sh outdir`. Keep the previous zip: that is the rollback.
 5. `tools/shoot.sh` makes pictures of any scene; compare them with the last release.
 
-**Trained pilots:** game/pilots/trained.txt starts with `ww2pilot1` and the number of values. Changing `Brain` or the inputs in ai.hpp makes old pilots wrong: raise the name to `ww2pilot2`, train again, and let the game refuse the old file. After any change to flight or damage, run `train_pilots test game/pilots/trained.txt 400`: a pilot is only as good as the physics it learned in.
+**Squadron:** the first line of squadron.txt holds the version and the number of values in a brain. Changing `Brain` or its inputs: raise `Squadron::VERSION` and write a conversion, or old squadrons are refused and kept as squadron-old.txt. A release never replaces a player's squadron. After changes to flight or damage, run `train_pilots rank game/pilots/squadron.txt 200`.
+
+**GitHub:** Discord pictures are read from `media/` on the main branch (`Presence.MEDIA`). Renaming the repository or folder breaks them in released versions. GitHub keeps copies for minutes, so it suits fixed pictures, not a live feed.
+
+**Logo:** `tools/logo.sh` draws the logo of the version; release.sh runs it. Then push, so that Discord shows it.
 
 **Discord:** the presence uses Discord's local pipe. Keep an eye on the length limit of 128 characters a line, the limit of one update in 15 seconds, and the names in tools/cards.py, which must match `Presence.PICTURE`.
 

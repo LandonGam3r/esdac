@@ -18,6 +18,7 @@
 #include <string>
 #include <cstring>
 #include <memory>
+#include <godot_cpp/classes/ref.hpp>
 #include "sticks.hpp"
 #include "discord.hpp"
 #include "../core/ai.hpp"
@@ -25,7 +26,29 @@
 #include "../core/fields.hpp"
 #include "../core/synth.hpp"
 #include "../core/moves.hpp"
+#include "../core/squadron.hpp"
+#include <deque>
 using namespace godot; using namespace ww2;
+
+// the learning pilots, training on their own threads
+class PilotSquadron : public RefCounted {
+  GDCLASS(PilotSquadron, RefCounted)
+  ww2::Squadron q{p51d()};
+  static Dictionary tell(const Flyer &f) { Dictionary d; d["id"] = f.id; d["name"] = String::utf8(f.name.c_str()); d["elo"] = f.elo; d["fights"] = f.fights; d["won"] = f.won; d["lost"] = f.lost; d["hits"] = f.hits; d["taken"] = f.taken; d["lessons"] = f.lessons; d["kept"] = f.kept; d["beat"] = f.beat; d["fell"] = f.fell; d["last"] = f.last; const Body b = f.body(); d["quick"] = b.quick; d["steady"] = b.steady; d["tough"] = b.tough; return d; }
+protected:
+  static void _bind_methods() { ClassDB::bind_method(D_METHOD("load", "text"), &PilotSquadron::load); ClassDB::bind_method(D_METHOD("save"), &PilotSquadron::save); ClassDB::bind_method(D_METHOD("train", "threads"), &PilotSquadron::train); ClassDB::bind_method(D_METHOD("pilots"), &PilotSquadron::pilots); ClassDB::bind_method(D_METHOD("pilot", "id"), &PilotSquadron::pilot); ClassDB::bind_method(D_METHOD("pick", "without"), &PilotSquadron::pick); ClassDB::bind_method(D_METHOD("decide", "id"), &PilotSquadron::decide); ClassDB::bind_method(D_METHOD("met", "id", "result", "hits", "taken"), &PilotSquadron::met); ClassDB::bind_method(D_METHOD("stats"), &PilotSquadron::stats); }
+public:
+  bool load(const String &s) { const int n = q.threads(); q.train(0); const bool ok = q.load(s.utf8().get_data()); if (ok) q.train(n); return ok; }
+  String save() { return String::utf8(q.save().c_str()); }
+  void train(int n) { if (q.all.size() > 1) q.train(n); }
+  Array pilots() { Array a; for (auto &f : q.list()) a.push_back(tell(f)); return a; }
+  Dictionary pilot(int id) { Flyer f; return q.get(id, f) ? tell(f) : Dictionary(); }
+  int pick(const PackedInt32Array &w) { std::vector<int> v; for (int i = 0; i < w.size(); i++) v.push_back(w[i]); return q.pick(v); }
+  double decide(int id) { Flyer f; return q.get(id, f) ? q.decide(f) : 0; }
+  void met(int id, int result, int hits, int taken) { q.met(id, result, hits, taken); }
+  Dictionary stats() { Dictionary d; d["threads"] = q.threads(); d["fights"] = int64_t(q.flown); d["lessons"] = int64_t(q.tried); d["kept"] = int64_t(q.kept); d["retired"] = int64_t(q.retired); d["minutes"] = q.minutes; return d; }
+  bool flyer(int id, Flyer &f) { return q.get(id, f); }
+};
 
 class FlightSim : public RefCounted {
   GDCLASS(FlightSim, RefCounted)
@@ -35,7 +58,7 @@ class FlightSim : public RefCounted {
   // flies on with the same controls, so everything happens again exactly, inside the engine too.
   struct Step { uint8_t pilot, wep, gear, fire; Cmd c; double thr, rpm, flap, brake, tp, ty, tr; };
   struct Key { size_t at = 0; bool must = false; World::Snap w; std::vector<AiPilot> ai; std::vector<int> pilot; std::vector<Cmd> cmd; std::vector<AutoPilot> ap; std::vector<double> apAlt; Moves mv; };
-  std::deque<Step> steps; std::deque<Key> keys; size_t first = 0, head = 0; bool rec = false, replaying = false; Key live; Moves mv; int moveCount[Moves::N] = {}; Brain brain; bool haveBrain = false;
+  std::deque<Step> steps; std::deque<Key> keys; size_t first = 0, head = 0; bool rec = false, replaying = false; Key live; Moves mv; int moveCount[Moves::N] = {}; std::deque<Brain> crew; // the brains of the pilots in this flight
   static constexpr size_t LONGEST = 240 * 60 * 20, EVERY = 480;
   Key snap(bool must) const { return {head, must, w.save(), ai, pilot, cmd, ap, apAlt, mv}; }
   void put(const Key &k) { w.load(k.w); for (auto &e : w.planes) e.a->ground = w.ground; ai = k.ai; pilot = k.pilot; cmd = k.cmd; ap = k.ap; apAlt = k.apAlt; mv = k.mv; head = k.at; }
@@ -46,21 +69,21 @@ class FlightSim : public RefCounted {
     run(w, ai, pilot, cmd, ap, apAlt, DT); if (!w.planes.empty()) { const double was = mv.at; mv.step(*w.planes[0].a, DT); if (!replaying && mv.last && mv.at != was) moveCount[mv.last]++; } head++; return true; }
   static void run(World &w, std::vector<AiPilot> &ai, std::vector<int> &pilot, std::vector<Cmd> &cmd, std::vector<AutoPilot> &ap, std::vector<double> &apAlt, double dt) { for (int i = 0; i < int(w.planes.size()); i++) { auto &a = *w.planes[i].a; switch (pilot[i]) { case 1: ai[i].fly(w, i, dt); break; case 2: w.planes[i].assist.apply(a, dt, cmd[i]); break; case 3: ap[i].fly(a, dt, 0, apAlt[i]); break; default: a.ctl.roll = cmd[i].roll; a.ctl.pitch = cmd[i].pitch; a.ctl.yaw = cmd[i].yaw; } } w.step(dt); }
   // ---- looking ahead: a copy of the fight flies on by itself on another thread
-  std::thread ahead; std::atomic<int> aheadState{0}; struct Ahead { double t = 0, alt = 0, ias = 0, hd = 0, g = 0, fuel = 0, x = 0, z = 0; bool alive = true; int left = 0; } guess;
+  std::thread ahead; std::atomic<int> aheadState{0}; struct Ahead { double t = 0, alt = 0, ias = 0, hd = 0, g = 0, fuel = 0, x = 0, z = 0, pitch = 0, roll = 0; bool alive = true; int left = 0; } guess;
   void wait() { if (ahead.joinable()) ahead.join(); }
   double height(double n, double e) const { if (!N || !std::isfinite(n + e)) return 0; const float *h = hm.ptr(); double x = clampd((e + half) / cell, 0, N - 1.001), y = clampd((half - n) / cell, 0, N - 1.001); int i = int(x), j = int(y); double u = x - i, v = y - j; int64_t k = int64_t(j) * N + i; return std::max(0.0, (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + N] * (1 - u) + h[k + N + 1] * u) * v); }
   bool ok(int i) const { return i >= 0 && i < int(w.planes.size()); }
 protected:
   static void _bind_methods() {
 #define B(n, ...) ClassDB::bind_method(D_METHOD(#n, ##__VA_ARGS__), &FlightSim::n)
-    B(version); B(reset); B(set_heightmap, "heights", "n", "cell"); B(ground, "x", "z"); B(add_plane, "team"); B(place, "id", "x", "alt", "z", "tas", "heading", "pitch", "parked"); B(settle, "id", "seconds"); B(set_ai, "id", "on", "skill"); B(set_station, "id", "x", "alt", "z"); B(set_controls, "id", "roll", "pitch", "yaw", "help"); B(set_levers, "id", "throttle", "wep", "flap", "gear", "brake", "fire", "rpm"); B(set_trim, "id", "pitch", "yaw", "roll"); B(trim_now, "id"); B(set_autopilot, "id", "on"); B(advance, "delta"); B(basis, "id"); B(position, "id"); B(velocity, "id"); B(readings, "id"); B(surfaces, "id"); B(sections, "id"); B(damage, "id"); B(bullets, "tracers_only"); B(take_events); B(ammo, "id"); B(rearm, "id"); B(repair, "id"); B(alive, "id"); B(score, "id"); B(ai_mode, "id"); B(set_weather, "x", "z", "turbulence"); B(set_unlimited_ammo, "on"); B(lead_point, "id", "target"); B(engine_audio, "id", "frames", "rate", "inside"); B(shot_noise, "seed", "frames", "rate"); B(break_part, "id", "kind", "side", "from"); B(count); B(set_cover, "cover", "lines", "n", "big"); B(scatter, "x", "z", "size", "spacing", "kind"); B(field_probe, "x", "z"); B(hedges, "x", "z", "size"); B(test_hits, "id", "n"); B(set_detail, "id", "on"); B(systems, "id"); B(cylinders, "id"); B(traces, "id"); B(stress, "id"); B(torn, "id"); B(hurt_element, "id", "element", "amount"); B(hurt_system, "id", "what", "amount"); B(record, "on"); B(replay_length); B(replay_time); B(replay_on); B(replay_begin); B(replay_seek, "time"); B(replay_end); B(predict, "seconds"); B(prediction); B(moves); B(set_brain, "numbers"); B(set_trained, "id", "on");
+    B(version); B(reset); B(set_heightmap, "heights", "n", "cell"); B(ground, "x", "z"); B(add_plane, "team"); B(place, "id", "x", "alt", "z", "tas", "heading", "pitch", "parked"); B(settle, "id", "seconds"); B(set_ai, "id", "on", "skill"); B(set_station, "id", "x", "alt", "z"); B(set_controls, "id", "roll", "pitch", "yaw", "help"); B(set_levers, "id", "throttle", "wep", "flap", "gear", "brake", "fire", "rpm"); B(set_trim, "id", "pitch", "yaw", "roll"); B(trim_now, "id"); B(set_autopilot, "id", "on"); B(advance, "delta"); B(basis, "id"); B(position, "id"); B(velocity, "id"); B(readings, "id"); B(surfaces, "id"); B(sections, "id"); B(damage, "id"); B(bullets, "tracers_only"); B(take_events); B(ammo, "id"); B(rearm, "id"); B(repair, "id"); B(alive, "id"); B(score, "id"); B(ai_mode, "id"); B(set_weather, "x", "z", "turbulence"); B(set_unlimited_ammo, "on"); B(lead_point, "id", "target"); B(engine_audio, "id", "frames", "rate", "inside"); B(shot_noise, "seed", "frames", "rate"); B(break_part, "id", "kind", "side", "from"); B(count); B(set_cover, "cover", "lines", "n", "big"); B(scatter, "x", "z", "size", "spacing", "kind"); B(field_probe, "x", "z"); B(hedges, "x", "z", "size"); B(test_hits, "id", "n"); B(set_detail, "id", "on"); B(systems, "id"); B(cylinders, "id"); B(traces, "id"); B(stress, "id"); B(torn, "id"); B(hurt_element, "id", "element", "amount"); B(hurt_system, "id", "what", "amount"); B(record, "on"); B(replay_length); B(replay_time); B(replay_on); B(replay_begin); B(replay_seek, "time"); B(replay_end); B(predict, "seconds"); B(prediction); B(moves); B(set_flyer, "id", "squadron", "who", "bold"); 
 #undef B
   }
 public:
-  String version() const { return "0.5.0"; }
+  String version() const { return "0.6.0"; }
   int count() const { return int(w.planes.size()); }
   ~FlightSim() { wait(); }
-  void reset() { wait(); aheadState = 0; replaying = false; steps.clear(); keys.clear(); first = head = 0; mv = Moves(); for (int &v : moveCount) v = 0; w.planes.clear(); w.bullets.clear(); w.events.clear(); ai.clear(); pilot.clear(); cmd.clear(); ap.clear(); apAlt.clear(); syn.clear(); acc = 0; w.ground = [this](double n, double e) { return height(n, e); }; }
+  void reset() { wait(); aheadState = 0; replaying = false; steps.clear(); keys.clear(); first = head = 0; mv = Moves(); for (int &v : moveCount) v = 0; w.planes.clear(); w.bullets.clear(); w.events.clear(); ai.clear(); pilot.clear(); cmd.clear(); ap.clear(); apAlt.clear(); syn.clear(); crew.clear(); acc = 0; w.ground = [this](double n, double e) { return height(n, e); }; }
   void set_heightmap(const PackedFloat32Array &h, int n, double c) { hm = h; N = n; cell = c; half = (n - 1) * c / 2; reset(); }
   double ground(double x, double z) const { return height(-z, x); }
   int add_plane(int team) { int id = w.add(data, team); ai.emplace_back(); ai.back().rng.s = 991 * (id + 1) + 17; pilot.push_back(0); cmd.push_back({}); ap.emplace_back(); apAlt.push_back(0); syn.push_back(std::make_unique<EngineSynth>(id)); return id; }
@@ -82,11 +105,11 @@ public:
   // back to the moment the replay was opened. Returns how far the replay's end lies from the real one, in metres (0 = exact)
   double replay_end() { if (!replaying) return -1; double off = -1; if (head == live.at) { off = 0; for (size_t i = 0; i < w.planes.size(); i++) off = std::max(off, (w.planes[i].a->pos - live.w.planes[i].a->pos).len()); } put(live); replaying = false; w.events.clear(); acc = 0; return off; }
   void predict(double secs) { if (aheadState == 1 || w.planes.empty()) return; wait(); aheadState = 1; auto c = std::make_shared<Key>(snap(false)); c->w.planes[0].a->sys.detail = false; ahead = std::thread([this, c, secs] { World q; q.ground = [this](double n, double e) { return height(n, e); }; q.load(c->w); for (auto &e : q.planes) e.a->ground = q.ground; q.gun = w.gun; if (c->pilot[0] == 0 || c->pilot[0] == 2) { q.planes[0].assist.sync(*q.planes[0].a); c->pilot[0] = 2; } const Cmd c0 = c->cmd[0]; const int n = int(secs * 120); for (int i = 0; i < n; i++) { const double k = std::exp(-i / 120.0 / 1.5); c->cmd[0] = {c0.roll * k, c0.pitch * k, c0.yaw * k}; run(q, c->ai, c->pilot, c->cmd, c->ap, c->apAlt, 1.0 / 120); q.events.clear(); }
-      const auto &a = *q.planes[0].a; Ahead g; g.t = secs; g.alt = a.out.alt; g.ias = a.out.ias; g.hd = a.out.heading; g.g = a.out.gLoad; g.fuel = a.fuelTotal(); g.x = a.pos.y; g.z = -a.pos.x; g.alive = q.alive(0); for (size_t i = 1; i < q.planes.size(); i++) g.left += q.planes[i].team != 0 && q.alive(int(i)) && !World::wingless(*q.planes[i].a); guess = g; aheadState = 2; }); }
-  Dictionary prediction() { Dictionary d; if (aheadState != 2) return d; wait(); aheadState = 0; d["after"] = guess.t; d["alt"] = guess.alt; d["ias"] = guess.ias; d["heading"] = guess.hd; d["g"] = guess.g; d["fuel"] = guess.fuel; d["x"] = guess.x; d["z"] = guess.z; d["alive"] = guess.alive; d["left"] = guess.left; return d; }
+      const auto &a = *q.planes[0].a; Ahead g; g.t = secs; g.alt = a.out.alt; g.ias = a.out.ias; g.hd = a.out.heading; g.g = a.out.gLoad; g.fuel = a.fuelTotal(); g.pitch = a.out.pitch; g.roll = a.out.roll; g.x = a.pos.y; g.z = -a.pos.x; g.alive = q.alive(0); for (size_t i = 1; i < q.planes.size(); i++) g.left += q.planes[i].team != 0 && q.alive(int(i)) && !World::wingless(*q.planes[i].a); guess = g; aheadState = 2; }); }
+  Dictionary prediction() { Dictionary d; if (aheadState != 2) return d; wait(); aheadState = 0; d["after"] = guess.t; d["alt"] = guess.alt; d["ias"] = guess.ias; d["heading"] = guess.hd; d["g"] = guess.g; d["fuel"] = guess.fuel; d["pitch"] = guess.pitch; d["roll"] = guess.roll; d["x"] = guess.x; d["z"] = guess.z; d["alive"] = guess.alive; d["left"] = guess.left; return d; }
   Dictionary moves() const { Dictionary d; d["name"] = Moves::name(mv.last); d["kind"] = mv.last; d["age"] = mv.age(); d["g"] = mv.peak; d["height"] = mv.change; PackedInt32Array n; for (int v : moveCount) n.push_back(v); d["count"] = n; return d; }
-  bool set_brain(const PackedFloat32Array &p) { haveBrain = p.size() == Brain::N; if (haveBrain) for (int i = 0; i < Brain::N; i++) brain.p[i] = p[i]; return haveBrain; }
-  void set_trained(int id, bool on) { if (ok(id)) ai[id].brain = on && haveBrain ? &brain : nullptr; }
+  // a learning pilot takes this aircraft, as he is now. What he learns later does not change a flight or its replay
+  bool set_flyer(int id, const Ref<PilotSquadron> &s, int who, double bold) { Flyer f; if (!ok(id) || s.is_null() || !s->flyer(who, f)) return false; crew.push_back(f.brain); auto &p = ai[id]; p.brain = &crew.back(); const Body b = f.body(bold); p.quick = b.quick; p.steady = b.steady; p.tough = b.tough; p.bold = b.bold; p.skill = 0.8; pilot[id] = 1; return true; }
   Basis basis(int id) const { if (!ok(id)) return {}; const auto &a = *w.planes[id].a; const V3 r = a.w * (a.crashed == Crash::None ? acc : 0); auto g = [&](const V3 &e) { const V3 v = a.R.out((e + r.cross(e)).norm()); return Vector3(v.y, -v.z, -v.x); }; return Basis(g({0, 1, 0}), -g({0, 0, 1}), -g({1, 0, 0})).orthonormalized(); }
   PackedFloat64Array position(int id) const { PackedFloat64Array o; o.resize(3); if (!ok(id)) return o; const auto &a = *w.planes[id].a; const bool mv = a.crashed == Crash::None; const V3 p = a.pos + a.vel * (mv ? acc : 0); o[0] = p.y; o[1] = -p.z; o[2] = -p.x; return o; }
   Vector3 velocity(int id) const { if (!ok(id)) return {}; const V3 &v = w.planes[id].a->vel; return Vector3(v.y, -v.z, -v.x); }
@@ -145,7 +168,7 @@ public:
   PackedVector2Array engine_audio(int id, int n, double rate, bool inside) { PackedVector2Array o; o.resize(n); if (!ok(id)) return o; const auto &a = *w.planes[id].a; syn[id]->render(reinterpret_cast<float *>(o.ptrw()), n, rate, a.crashed != Crash::None ? 0 : a.rpm, a.out.map, a.out.ias, a.out.buffet, a.gear, a.flap, a.dmg.engineDead ? 0 : a.dmg.engine, bangs(a, id).data(), inside, a.onGround ? a.out.V : 0); return o; }
   PackedVector2Array shot_noise(int seed, int n, double rate) { PackedVector2Array o; o.resize(n); renderShot(reinterpret_cast<float *>(o.ptrw()), n, rate, seed); return o; }
 };
-static void init_mod(ModuleInitializationLevel l) { if (l == MODULE_INITIALIZATION_LEVEL_SCENE) { GDREGISTER_CLASS(FlightSim); GDREGISTER_CLASS(FlightSticks); GDREGISTER_CLASS(DiscordPresence); } }
+static void init_mod(ModuleInitializationLevel l) { if (l == MODULE_INITIALIZATION_LEVEL_SCENE) { GDREGISTER_CLASS(PilotSquadron); GDREGISTER_CLASS(FlightSim); GDREGISTER_CLASS(FlightSticks); GDREGISTER_CLASS(DiscordPresence); } }
 static void exit_mod(ModuleInitializationLevel) {}
 // Screen recorders (OBS, Bandicam) and overlays hook themselves into the graphics driver of every Vulkan program. All four
 // crashes seen so far had two of them loaded. The library is loaded before the graphics start, so they can be asked to stay out here.

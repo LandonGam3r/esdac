@@ -4,11 +4,11 @@
 |---|---|---|---|
 | FR-1 | Speed within 3%, climb within 10%, stall within 5% of published figures | Must | tests/core.test.js |
 | FR-2 | Take off, fly, stall and land under one set of physics | Must | tests/assist.test.js |
-| FR-3 | Keyboard, mouse, touch and joystick control | Must | browser test; joystick by Landon |
+| FR-3 | Keyboard, mouse, touch and joystick control | Must | browser test; joystick by LandonGam3r |
 | FR-4 | Flight help that can be switched off | Must | tests/assist.test.js |
 | FR-5 | Cockpit, chase and fly-by views | Should | browser test |
 | FR-6 | Flight log that can be copied and sent to Claude | Must | browser test |
-| NFR-1 | 60 frames a second at 1080p on a GTX 970 | Should | Landon, not yet measured |
+| NFR-1 | 60 frames a second at 1080p on a GTX 970 | Should | LandonGam3r, not yet measured |
 | NFR-2 | Physics always run at 240 steps a second, whatever the frame rate | Must | app/main.js |
 | NFR-3 | No accounts, no data leaves the computer | Must | no network calls except the web font |
 | UP-1 | Settings from every older version keep working | Must | tests/app.test.js |
@@ -23,7 +23,7 @@
 | FR-8 | Bullets have real travel time and drop; each round damages the part it hits | Must | native/tests |
 | FR-9 | Damaged or lost sections change lift, drag and control through the normal physics | Must | native/tests |
 | FR-10 | AI pilots only move the stick, rudder and throttle, with four skill levels | Must | native/tests |
-| FR-11 | Any joystick axis or button can be assigned; several devices at once | Must | settings test; hardware by Landon |
+| FR-11 | Any joystick axis or button can be assigned; several devices at once | Must | settings test; hardware by LandonGam3r |
 | FR-12 | Working cockpit instruments, gunsight, four views | Must | tools/shoot.sh pictures |
 | FR-13 | Flight log with frame times | Must | tools/test_game.sh |
 | FR-14 | Engine, fluids and airframe are simulated from their own physics and checked against measured figures | Must | native/tests, docs/05-inside.md |
@@ -34,6 +34,11 @@
 | FR-19 | A replay is the same flight again, to the last bit, and can be inspected with every view | Must | game/tools/test_replay.gd |
 | FR-20 | Discord shows pages of telemetry, named manoeuvres and looked-ahead numbers; the game measures how good looking ahead is | Should | game/tools/test_settings.gd, native/tests |
 | FR-21 | Computer pilots can learn by fighting; the player chooses rules or trained, and can train further | Should | native/tools/train.cpp, docs/06-learning.md |
+| FR-22 | Joystick buttons and hat directions can do every action | Must | game/tools/test_settings.gd |
+| FR-23 | Moving parts are shown at their real speed; slow motion gives a sharp picture | Must | game/tools/test_play.gd, studio pictures |
+| FR-24 | Learning pilots have a name, record and own skill; they train inside the game without costing frame rate | Must | native/tests, flight log |
+| FR-25 | Discord shows the version, the opposing pilot and the squadron | Should | game/tools/test_settings.gd |
+| FR-26 | After a graphics crash the next start uses the other driver | Must | by reading; to be confirmed on the PC |
 | NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground |
 | NFR-5 | All physics under 1 ms a frame with ten aircraft | Must | measured 0.34 ms on the build machine |
 | UP-4 | Old settings files are migrated, newer ones still load, the old file is backed up | Must | game/tools/test_settings.gd |

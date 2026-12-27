@@ -25,16 +25,16 @@ func head(t: String, size := 34) -> void: var l := Label.new(); l.text = t; l.ad
 func note(t: String) -> Label: var l := Label.new(); l.text = t; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.add_theme_font_size_override("font_size", 17); l.modulate.a = 0.78; box.add_child(l); return l
 func btn(t: String, f: Callable, par: Node = null) -> Button: var b := Button.new(); b.text = t; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.pressed.connect(f); (par if par else box).add_child(b); return b
 func gap(h := 10) -> void: var c := Control.new(); c.custom_minimum_size.y = h; box.add_child(c)
-func row(t: String) -> HBoxContainer: var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); var l := Label.new(); l.text = t; l.custom_minimum_size.x = 230; h.add_child(l); box.add_child(h); return h
-func pick(t: String, key: String, opts: Array, vals: Array = []) -> void:
+func row(t: String) -> HBoxContainer: var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); var l := Label.new(); l.text = t; l.custom_minimum_size.x = 218; h.add_child(l); box.add_child(h); return h
+func pick(t: String, key: String, opts: Array, vals: Array = [], again := false) -> void:
 	var o := OptionButton.new(); o.size_flags_horizontal = SIZE_EXPAND_FILL
 	for s in opts: o.add_item(s)
-	o.select(cfg.d[key] if vals.is_empty() else maxi(0, vals.find(cfg.d[key]))); o.item_selected.connect(func(i: int) -> void: cfg.d[key] = i if vals.is_empty() else vals[i]; game.apply()); row(t).add_child(o)
+	o.select(cfg.d[key] if vals.is_empty() else maxi(0, vals.find(cfg.d[key]))); o.item_selected.connect(func(i: int) -> void: cfg.d[key] = i if vals.is_empty() else vals[i]; game.apply(); if again: open(page)); row(t).add_child(o)
 func check(t: String, key: String) -> void: var c := CheckButton.new(); c.button_pressed = cfg.d[key]; c.toggled.connect(func(b: bool) -> void: cfg.d[key] = b; game.apply()); row(t).add_child(c)
 func slide(t: String, a: float, b: float, get_v: Callable, set_v: Callable) -> void: var s := HSlider.new(); s.min_value = a; s.max_value = b; s.step = (b - a) / 100.0; s.value = get_v.call(); s.size_flags_horizontal = SIZE_EXPAND_FILL; s.size_flags_vertical = SIZE_SHRINK_CENTER; s.value_changed.connect(func(v: float) -> void: set_v.call(v); game.apply()); row(t).add_child(s)
 
 func _main() -> void:
-	head("WW2 Flight Test Bed", 40); note("P-51D-20 Mustang  ·  version %s" % ProjectSettings.get_setting("application/config/version")); if warning: note(warning).modulate = Color(1, 0.85, 0.5)
+	head(game.TITLE, 40); note("A WW2 aircraft, simulated from the inside  ·  P-51D-20  ·  version %s" % ProjectSettings.get_setting("application/config/version")); if warning: note(warning).modulate = Color(1, 0.85, 0.5)
 	gap()
 	if game.flying: btn("Continue", game.resume); btn("Replay of this flight", func() -> void: game.resume(); game.open_replay()); gap(4)
 	btn("Take off from the airfield", game.start.bind("runway")); btn("Free flight at 6,500 ft", game.start.bind("free")); btn("Dogfight", open.bind("fight")); gap()
@@ -42,28 +42,40 @@ func _main() -> void:
 	var ds: Array = game.controls.devs; note("Connected: " + ", ".join(ds.map(func(d: Dictionary) -> String: return d.name)) + ". Check them under Joystick and controls before your first flight." if ds else "No joystick found. Plug it in and it appears by itself.")
 
 func _fight() -> void:
-	head("Dogfight"); note("Everyone flies a P-51D and obeys the same physics as you, enemies included."); pick("Enemy skill", "skill", ["Rookie", "Regular", "Veteran", "Ace"]); if game.trained: pick("Enemy pilots", "pilots", ["Written rules", "Trained", "Half and half"]); note("Trained pilots learned by fighting themselves thousands of times. Same aircraft, same controls. This first one beats the rules at the lower skills, not yet at the highest.")
+	head("Dogfight"); note("Everyone flies a P-51D and obeys the same physics as you.")
+	if game.has_squad: pick("Pilots", "pilots", ["Written rules", "Learning pilots"], [], true)
+	if cfg.d.pilots == 1 and game.has_squad: note("Each fight picks pilots at random from the squadron. They have a name, a record and a skill of their own, and choose for themselves how hard to fly."); btn("Look at the squadron", open.bind("squadron"))
+	else: pick("Skill", "skill", ["Rookie", "Regular", "Veteran", "Ace"]); note("These pilots decide by rules that don't change.")
 	pick("Enemies", "enemies", ["1", "2", "3", "4", "6"]); pick("Friends with you", "allies", ["None", "1", "2", "3"]); check("Unlimited ammunition", "unlimited"); gap(); btn("Start", game.start.bind("fight")); btn("Back", open.bind("main"))
 
+var ticking: Label
+func _squadron() -> void:
+	head("Squadron"); pick("Training", "train", ["Off", "In the menus", "In the menus and while you fly"]); note("They fight each other in the background, without pictures and much faster than real time, on processor cores the game doesn't use. A pilot tries a small change in how they fly, on the same fights as before, and keeps it only when it clearly helps. The weakest retires now and then; a newcomer learns from two better ones.")
+	ticking = note(""); gap(4); var g := GridContainer.new(); g.columns = 6; g.add_theme_constant_override("h_separation", 16); box.add_child(g)
+	var cell := func(t: String, dim := false) -> void: var l := Label.new(); l.text = t; l.add_theme_font_size_override("font_size", 17); l.modulate.a = 0.6 if dim else 1.0; g.add_child(l)
+	for t in ["Pilot", "Rating", "Won", "Fights", "Lessons kept", "You - them"]: cell.call(t, true)
+	for p in game.squad.pilots(): for t in [p.name, str(roundi(p.elo)), str(p.won), str(p.fights), "%d of %d" % [p.kept, p.lessons], "%d - %d" % [p.fell, p.beat] if p.fell + p.beat else "-"]: cell.call(t)
+	gap(); btn("Refresh", open.bind("squadron")); btn("Back", open.bind("fight"))
+
 func _options() -> void:
-	head("Settings"); pick("Graphics", "quality", ["Low", "Medium", "High", "Ultra"]); check("Keep 60 fps by itself", "auto_res"); note("Lowers the drawing resolution a little when the picture falls behind."); check("Full screen", "fullscreen"); check("Let recorders hook in", "recorders"); note("For OBS game capture or Bandicam. They were loaded in every crash so far, so they are kept out by default. OBS window or display capture always works. Takes effect at the next start."); gap(4)
+	head("Settings"); pick("Graphics", "quality", ["Low", "Medium", "High", "Ultra"]); check("Keep 60 fps by itself", "auto_res"); note("Lowers the drawing resolution a little when the picture falls behind."); check("Full screen", "fullscreen"); check("Let recorders hook in", "recorders"); note("For OBS game capture or Bandicam with Vulkan. Kept out by default. OBS window or display capture always works. Takes effect at the next start."); pick("Graphics driver", "driver", ["Automatic", "Direct3D 12", "Vulkan"], ["auto", "d3d12", "vulkan"]); note("Now: %s. Automatic changes to the other one after a crash. Your choice takes effect at the next start." % {"d3d12": "Direct3D 12", "vulkan": "Vulkan"}.get(game.driver(), game.driver())); gap(4)
 	pick("Clouds", "clouds", ["Clear", "Few", "Scattered", "Heavy"]); pick("Rough air", "turbulence", ["None", "Light", "Moderate", "Strong"]); gap(4)
 	pick("Units", "units", ["Imperial", "Metric"], ["imperial", "metric"]); check("Flight help", "assist"); note("Holds your attitude and keeps you from stalling. Turn it off to feel the bare aircraft."); check("Aircraft markers", "markers"); check("Show where to aim", "lead"); check("Blackout in hard turns", "blackout"); slide("Volume", 0, 1, func() -> float: return cfg.d.volume, func(v: float) -> void: cfg.d.volume = v); gap(4); gap(); btn("Open the log folder", func() -> void: OS.shell_open(ProjectSettings.globalize_path("user://"))); btn("Back", open.bind("main"))
 
 var taken := "" ## the action that just lost its key
 func _keys() -> void:
-	var c: Controls = game.controls; head("Keys"); note("Choose a key to change it, then press the new one. Mouse buttons work too. Esc cancels." if not c.listening.begins_with("key:") else "Press the new key or mouse button now. Esc cancels.")
+	var c: Controls = game.controls; head("Keys"); note("Choose a key to change it, then press the new one. Mouse buttons, joystick buttons and the hat work too. Esc cancels." if not c.listening.begins_with("key:") else "Press the new key, mouse button or joystick button now. Esc cancels.")
 	if taken: for q in Controls.ACTIONS: if q[1] == taken: note("That key belonged to \"%s\". It has %s left." % [q[2], c.names_for(taken) if c.keys_for(taken) else "no key"]).modulate = Color(1, 0.85, 0.5)
 	taken = ""; var group := ""
 	for q in Controls.ACTIONS:
 		if q[0] != group: group = q[0]; gap(4); head(group, 24)
 		var h := row(q[2]); var ks := c.keys_for(q[1])
-		for slot in 2:
-			var b := btn(Controls.key_name(ks[slot]) if slot < ks.size() else "-", _listen_key.bind(q[1], slot), h); b.custom_minimum_size.x = 125; b.clip_text = true
+		for slot in Controls.SLOTS:
+			var b := btn(c.key_name(ks[slot]) if slot < ks.size() else "-", _listen_key.bind(q[1], slot), h); b.custom_minimum_size.x = 104; b.add_theme_font_size_override("font_size", 17); b.clip_text = true
 			if c.listening == "key:%s:%d" % [q[1], slot]: b.text = "..."; b.modulate = Color(1, 0.8, 0.3)
-		if ks: btn("Clear", func() -> void: c.set_key(q[1], ks.size() - 1, 0); open("keys"), h)
+		if ks: btn("x", func() -> void: c.set_key(q[1], ks.size() - 1, 0); open("keys"), h)
 	gap(); btn("Back to the usual keys", func() -> void: cfg.d.keys = {}; cfg.save_file(); c.rebuild(); open("keys")); btn("Back", open.bind("main"))
-func _listen_key(a: String, slot: int) -> void: var at := sc.scroll_vertical; open("keys", "key:%s:%d" % [a, slot]); await get_tree().process_frame; sc.scroll_vertical = at
+func _listen_key(a: String, slot: int) -> void: var at := sc.scroll_vertical; open("keys"); game.controls.listen("key:%s:%d" % [a, slot]); open("keys", "key:%s:%d" % [a, slot]); await get_tree().process_frame; sc.scroll_vertical = at
 
 func _sticks() -> void:
 	var c: Controls = game.controls; head("Joystick and controls")
@@ -73,8 +85,7 @@ func _sticks() -> void:
 		var m := c.axis_for(a[0]); var h := row(a[1]); h.add_child(_bar(a[0])); btn("Set", _listen.bind("axis:" + a[0]), h); var fl := CheckBox.new(); fl.text = "Flip"; fl.button_pressed = m[2] if m else false; fl.disabled = m.is_empty(); fl.toggled.connect(func(b: bool) -> void: c.flip(a[0], b)); h.add_child(fl)
 		btn("Clear", func() -> void: cfg.d.axes[a[0]] = ["", -1, false]; cfg.save_file(); open("sticks"), h); note("      " + c.label(m))
 	slide("Dead zone", 0, 0.25, func() -> float: return cfg.d.deadzone, func(v: float) -> void: cfg.d.deadzone = v); slide("Softness in the middle", 0, 1, func() -> float: return cfg.d.curve, func(v: float) -> void: cfg.d.curve = v); gap(4)
-	for b in [["fire", "Fire"], ["target", "Eyes on the enemy"], ["view", "Next view"], ["gear", "Landing gear"], ["flap_down", "Flaps down"], ["flap_up", "Flaps up"], ["brake", "Brakes"], ["wep", "Emergency power"]]: btn(c.label(c.button_for(b[0]), true), _listen.bind("button:" + b[0]), row(b[1]))
-	note("The hat switch looks around."); btn("Forget my choices and guess again", func() -> void: cfg.d.axes = {}; cfg.d.buttons = {}; cfg.save_file(); c.scan(); open("sticks"))
+	note("The hat looks around and the trigger fires by themselves."); btn("Buttons and hat: choose what they do", open.bind("keys")); btn("Forget my axes and guess again", func() -> void: cfg.d.axes = {}; cfg.save_file(); c.scan(); open("sticks"))
 	for d in c.devs:
 		gap(4); head(d.name, 22)
 		for i in d.axes.size(): row(d.axes[i] + " axis").add_child(_bar([d.id, i]))
@@ -84,13 +95,15 @@ func _bar(what: Variant) -> ProgressBar: var b := ProgressBar.new(); b.min_value
 
 func _listen(what: String) -> void: open("sticks"); game.controls.listen(what); var t := note("Waiting for " + ("an axis" if what.begins_with("axis") else "a button") + ". Press Esc to stop."); t.modulate = Color(1, 0.85, 0.5); box.move_child(t, 1)
 func _process(_dt: float) -> void:
+	if page == "squadron" and visible and is_instance_valid(ticking): var s: Dictionary = game.squad.stats(); ticking.text = "%s fights flown. %d lessons tried, %d kept. %d pilots retired. %s." % [String.num_int64(s.fights), s.lessons, s.kept, s.retired, "Training now on %d %s" % [s.threads, "core" if s.threads == 1 else "cores"] if s.threads else "Not training now"]
 	for l in live:
 		if l[1] is String: var v: float = game.controls.axis(l[1]); l[0].value = 0.0 if is_nan(v) else v
 		else: var d: Dictionary = game.controls.dev(l[1][0]); l[0].value = d.values[l[1][1]] if d and l[1][1] < d.values.size() else 0.0
 
 ## what Discord gets, next to what the game knows: the place to try presence ideas
 func _discord() -> void:
-	var p: Presence = game.presence; head("Discord lab"); check("Show on Discord", "discord"); pick("Update every", "discord_every", ["15 seconds", "10 seconds", "5 seconds"], [15, 10, 5]); check("The picture pack is uploaded to Discord", "discord_pack"); note("Discord may skip updates faster than one in 15 seconds."); note("Status: %s. Sent this session: %d." % [p.status(), p.count]); gap(4)
-	var card := PresenceCard.new(); card.presence = p; card.game = game; card.custom_minimum_size = Vector2(560, 300); box.add_child(card); note("Above: the card as Discord shows it, and a live drawing made by the game. Discord can only show a drawing that has a public web address, so for now it stays here.")
+	var p: Presence = game.presence; head("Discord lab"); check("Show on Discord", "discord"); pick("Update every", "discord_every", ["15 seconds", "10 seconds", "5 seconds"], [15, 10, 5]); note("Discord on this PC takes at most 5 updates in 20 seconds. News, such as a kill, goes out at once. What friends see can lag behind."); note("%s. Sent %d, accepted %d, refused %d." % [p.status(), p.count, p.pipe.accepted(), p.pipe.rejected()]); note("Pictures come from the project's GitHub page." if p.online else "The pictures on GitHub can't be reached, so only the uploaded logo is used."); if not p.online: check("The picture pack is uploaded to Discord", "discord_pack")
+	gap(4)
+	var card := PresenceCard.new(); card.presence = p; card.game = game; card.custom_minimum_size = Vector2(560, 300); box.add_child(card); note("Above: the card as Discord shows it, and a live drawing made by the game. Discord gets the closest of 216 pictures drawn in advance.")
 	head("Looking ahead", 22); note(p.report(cfg.d.units == "metric")); head("Pages", 22); note("They take turns: " + ", ".join(p.pages(game).map(func(x: Dictionary) -> String: return x.id)) + ". News, such as a kill or a loop, goes first.")
 	gap(4); var ln := LineEdit.new(); ln.placeholder_text = "Built in. Fill in your own to replace it"; ln.text = cfg.d.discord_id; ln.max_length = 24; ln.size_flags_horizontal = SIZE_EXPAND_FILL; ln.text_submitted.connect(func(x: String) -> void: cfg.d.discord_id = x.strip_edges(); game.apply(); open("discord")); row("Application ID").add_child(ln); gap(); btn("Back", open.bind("main"))

@@ -80,13 +80,16 @@ func set_inside(on: bool) -> void:
 func turn(p: String, a: float) -> void:
 	var n: Node3D = parts.get(p); if n and n.has_meta("axis"): n.basis = Basis(n.get_meta("axis"), a)
 
+var last_sweep := 0.0
+var roll := 0.0
 func pose(sf: PackedFloat32Array, dt: float, speed := 0.0, tempo := 1.0) -> void: ## aileron, elevator, rudder, flap, gear, rpm
 	turn("ailL", sf[0] * 0.26); turn("ailR", -sf[0] * 0.26); for f in ["flapL", "flapR"]: turn(f, sf[3] * 0.82)
 	var e := -sf[1] * (0.52 if sf[1] > 0 else 0.35); turn("elevL", e); turn("elevR", e); turn("rudder", sf[2] * 0.5)
 	var g := (1.0 - sf[4]) * 1.55; turn("gearL", -g); turn("gearR", -g); turn("gearT", (1.0 - sf[4]) * 1.5); for p in ["gearL", "gearR", "gearT"]: parts[p].visible = sf[4] > 0.02 and not broken.has(p)
 	for p in ["bays", "baydoors", "gearTdoors"]: if parts.has(p): parts[p].visible = sf[4] > 0.02
-	spin = fposmod(spin + sf[5] * 0.479 / 60.0 * TAU * dt, TAU * 100.0); var blur := sf[5] * tempo > 480.0; turn("spin", -spin); parts["blades"].visible = not blur; parts["disc"].visible = blur; if not blur: turn("blades", -spin)
-	disc_mat.set_shader_parameter("spin", -spin * 0.21); if speed > 0.0: for w in ["wheelL", "wheelR"]: var n: Node3D = parts[w]; n.basis = Basis(Vector3.RIGHT, -fposmod(Time.get_ticks_msec() / 1000.0 * speed / 0.343, TAU))
+	spin = fposmod(spin + sf[5] * 0.479 / 60.0 * TAU * dt, TAU * 100.0); var sweep := sf[5] * 0.479 / 60.0 * TAU * dt; if dt <= 0.0: sweep = last_sweep
+	last_sweep = sweep; var blur := sweep > 0.03; turn("spin", -spin); parts["blades"].visible = not blur; parts["disc"].visible = blur; if not blur: turn("blades", -spin)
+	disc_mat.set_shader_parameter("spin", -spin); disc_mat.set_shader_parameter("sweep", sweep); if speed > 0.0: for w in ["wheelL", "wheelR"]: roll = fposmod(roll + speed / 0.343 * dt * 0.5, TAU); parts[w].basis = Basis(Vector3.RIGHT, -roll)
 
 ## skin state from the simulation: 14 wing, 4 tailplane, 2 fin sections; -1 means torn off
 func damage(sc: PackedFloat32Array, soot: float) -> void:

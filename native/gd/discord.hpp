@@ -19,7 +19,7 @@
 #endif
 class DiscordPresence : public godot::RefCounted {
   GDCLASS(DiscordPresence, godot::RefCounted)
-  std::thread th; std::mutex mx; std::condition_variable cv; std::string id, want, sent; bool quit = false, fresh = false; std::atomic<int> state{0}; // 0 off, 1 looking for Discord, 2 connected
+  std::thread th; std::mutex mx; std::condition_variable cv; std::string id, want, sent; bool quit = false, fresh = false; std::atomic<int> state{0}, taken{0}, refused{0}; // 0 off, 1 looking for Discord, 2 connected
 #ifdef _WIN32
   HANDLE h = INVALID_HANDLE_VALUE; bool isOpen() const { return h != INVALID_HANDLE_VALUE; }
   void shut() { if (isOpen()) CloseHandle(h); h = INVALID_HANDLE_VALUE; }
@@ -40,18 +40,19 @@ class DiscordPresence : public godot::RefCounted {
   // one message: a number for the kind, the length, then the text, all in one write
   bool message(uint32_t op, const std::string &js) { std::string b(8, '\0'); const uint32_t n = uint32_t(js.size()); for (int i = 0; i < 4; i++) { b[size_t(i)] = char(op >> (8 * i)); b[size_t(4 + i)] = char(n >> (8 * i)); } return put(b + js); }
   // reads what Discord says; false when it hung up
-  bool listen(int ms, bool one, std::string *out = nullptr) { for (int t = 0; t <= ms; t += 25) { int n; while ((n = waiting()) >= 8) { unsigned char q[8]; if (!get(reinterpret_cast<char *>(q), 8)) return false; const uint32_t op = q[0], len = q[4] | q[5] << 8 | q[6] << 16 | uint32_t(q[7]) << 24; if (len > 1 << 20) return false; std::string s(len, '\0'); if (len && !get(&s[0], int(len))) return false; if (op == 2) return false; if (op == 3) message(4, s); if (out) *out = s; if (one) return true; } if (n < 0) return false; if (t < ms) std::this_thread::sleep_for(std::chrono::milliseconds(25)); } return !one; }
+  bool listen(int ms, bool one, std::string *out = nullptr) { for (int t = 0; t <= ms; t += 25) { int n; while ((n = waiting()) >= 8) { unsigned char q[8]; if (!get(reinterpret_cast<char *>(q), 8)) return false; const uint32_t op = q[0], len = q[4] | q[5] << 8 | q[6] << 16 | uint32_t(q[7]) << 24; if (len > 1 << 20) return false; std::string s(len, '\0'); if (len && !get(&s[0], int(len))) return false; if (op == 2) return false; if (op == 3) message(4, s); if (op == 1 && s.find("\"SET_ACTIVITY\"") != std::string::npos) { (s.find("\"ERROR\"") != std::string::npos ? refused : taken)++; } if (out) *out = s; if (one) return true; } if (n < 0) return false; if (t < ms) std::this_thread::sleep_for(std::chrono::milliseconds(25)); } return !one; }
   bool join(const std::string &app) { for (int n = 0; n < 10; n++) { if (!open(n)) continue; std::string r; if (message(0, "{\"v\":1,\"client_id\":\"" + app + "\"}") && listen(3000, true, &r) && r.find("READY") != std::string::npos) return true; shut(); } return false; }
   void work() { auto last = std::chrono::steady_clock::now() - std::chrono::hours(1); int nonce = 0; std::unique_lock<std::mutex> lk(mx); while (!quit) { const std::string app = id; lk.unlock(); bool ok = isOpen(); if (!ok) { state = 1; ok = join(app); if (ok) { std::lock_guard<std::mutex> g(mx); fresh = true; } } else ok = listen(0, false); if (!ok) shut(); state = ok ? 2 : 1; lk.lock(); if (quit) break;
-      const auto now = std::chrono::steady_clock::now(); if (ok && fresh && !want.empty() && now - last > std::chrono::seconds(5)) { const std::string a = want; fresh = false; last = now; lk.unlock(); if (!message(1, "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":" + std::to_string(self()) + ",\"activity\":" + a + "},\"nonce\":\"" + std::to_string(++nonce) + "\"}")) { shut(); state = 1; } lk.lock(); }
+      const auto now = std::chrono::steady_clock::now(); if (ok && fresh && !want.empty() && now - last > std::chrono::milliseconds(1500)) { const std::string a = want; fresh = false; last = now; lk.unlock(); if (!message(1, "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":" + std::to_string(self()) + ",\"activity\":" + a + "},\"nonce\":\"" + std::to_string(++nonce) + "\"}")) { shut(); state = 1; } lk.lock(); }
       cv.wait_for(lk, ok ? std::chrono::milliseconds(500) : std::chrono::milliseconds(20000), [&] { return quit; }); }
     lk.unlock(); if (isOpen()) { message(1, "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":" + std::to_string(self()) + "},\"nonce\":\"bye\"}"); listen(150, true); } shut(); state = 0; }
 protected:
-  static void _bind_methods() { using namespace godot; ClassDB::bind_method(D_METHOD("start", "app_id"), &DiscordPresence::start); ClassDB::bind_method(D_METHOD("stop"), &DiscordPresence::stop); ClassDB::bind_method(D_METHOD("show", "activity_json"), &DiscordPresence::show); ClassDB::bind_method(D_METHOD("status"), &DiscordPresence::status); }
+  static void _bind_methods() { using namespace godot; ClassDB::bind_method(D_METHOD("start", "app_id"), &DiscordPresence::start); ClassDB::bind_method(D_METHOD("stop"), &DiscordPresence::stop); ClassDB::bind_method(D_METHOD("accepted"), &DiscordPresence::accepted); ClassDB::bind_method(D_METHOD("rejected"), &DiscordPresence::rejected); ClassDB::bind_method(D_METHOD("show", "activity_json"), &DiscordPresence::show); ClassDB::bind_method(D_METHOD("status"), &DiscordPresence::status); }
 public:
   ~DiscordPresence() { stop(); }
   void start(const godot::String &app) { stop(); if (app.length() < 15 || !app.is_valid_int()) return; id = app.utf8().get_data(); quit = false; state = 1; th = std::thread([this] { work(); }); }
   void stop() { { std::lock_guard<std::mutex> g(mx); quit = true; } cv.notify_all(); if (th.joinable()) th.join(); }
   void show(const godot::String &js) { std::lock_guard<std::mutex> g(mx); want = js.utf8().get_data(); fresh = true; }
   int status() const { return state; }
+  int accepted() const { return taken; } int rejected() const { return refused; }
 };

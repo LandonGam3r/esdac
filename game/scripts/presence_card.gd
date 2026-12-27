@@ -5,7 +5,7 @@ var game: Node
 func _process(_d: float) -> void: queue_redraw()
 func _draw() -> void:
 	var F: Font = game.hud.font; var p := presence.shown; draw_rect(Rect2(0, 0, 540, 116), Color(0.17, 0.18, 0.21)); draw_rect(Rect2(14, 14, 88, 88), Color(0.29, 0.31, 0.36)); draw_string(F, Vector2(14, 64), p.get("pic", "logo"), HORIZONTAL_ALIGNMENT_CENTER, 88, 13, Color(1, 1, 1, 0.7))
-	var x := 118.0; draw_string(F, Vector2(x, 34), "WW2 Flight Test Bed", HORIZONTAL_ALIGNMENT_LEFT, 410, 17, Color.WHITE); draw_string(F, Vector2(x, 57), p.get("details", "Nothing sent yet"), HORIZONTAL_ALIGNMENT_LEFT, 410, 15, Color(0.86, 0.87, 0.9)); draw_string(F, Vector2(x, 78), p.get("state", ""), HORIZONTAL_ALIGNMENT_LEFT, 410, 15, Color(0.86, 0.87, 0.9))
+	var x := 118.0; draw_string(F, Vector2(x, 34), "%s %s" % [Presence.TITLE, Presence.VERSION], HORIZONTAL_ALIGNMENT_LEFT, 410, 17, Color.WHITE); draw_string(F, Vector2(x, 57), p.get("details", "Nothing sent yet"), HORIZONTAL_ALIGNMENT_LEFT, 410, 15, Color(0.86, 0.87, 0.9)); draw_string(F, Vector2(x, 78), p.get("state", ""), HORIZONTAL_ALIGNMENT_LEFT, 410, 15, Color(0.86, 0.87, 0.9))
 	var t := int(Time.get_unix_time_from_system()) - presence.since; draw_string(F, Vector2(x, 99), "%02d:%02d:%02d" % [t / 3600, t / 60 % 60, t % 60], HORIZONTAL_ALIGNMENT_LEFT, 200, 14, Color(0.35, 0.78, 0.48))
 	draw_set_transform(Vector2(0, 128)); draw_rect(Rect2(0, 0, 540, 168), Color(0.08, 0.10, 0.09)); var r: Dictionary = game.r; if not game.flying or r.is_empty(): draw_string(F, Vector2(20, 90), "Start a flight to see the live picture.", HORIZONTAL_ALIGNMENT_LEFT, 500, 16, Color(1, 1, 1, 0.6)); return
 	# artificial horizon

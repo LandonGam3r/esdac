@@ -1,0 +1,4 @@
+# 005 Direct3D 12 as the usual driver
+**Context.** Seven crashes on a GTX 970, all in NVIDIA's Vulkan driver (nvoglv64.dll): four at the start (0.3.0, 0.4.0), three around alt-tab (0.5.0). In the last three the engine had just been told the device was lost while presenting a picture, and then crashed asking the driver why. OBS and Bandicam were not loaded in those three, so they are not the cause. Godot itself uses Direct3D 12 for new Windows projects since 4.6.
+**Decision.** Direct3D 12 by default; Vulkan stays available. After a crash the next start takes the other driver (user://driver.txt). In full screen nothing is drawn while another window is in front.
+**Consequences.** Our build machine can only test Vulkan, so every release needs a start on a real Windows PC. If Direct3D 12 also loses the device, the cause is in our own drawing or in the card, and the next step is to switch parts of the picture off one by one.

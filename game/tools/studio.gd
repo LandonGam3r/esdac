@@ -12,8 +12,8 @@ func _ready() -> void:
 		if kv.has("tear"): for e in kv.tear.split(","): sim.hurt_element(0, int(e), 1.0)
 		if kv.has("g"): sim.set_controls(0, 0, float(kv.g), 0, true)
 		for i in int(kv.get("run", "20")): sim.advance(0.05)
-		var m := AircraftModel.new(); add_child(m); m.setup(true); m.pose(sim.surfaces(0), 0.013); m.cutaway(int(a[1])); m.tear(sim.torn(0))
-		if m.works: m.works.ang = float(kv.get("ang", "40")); m.works.update(sim, 0, sim.readings(0), 0.0)
+		var m := AircraftModel.new(); add_child(m); m.setup(true); m.pose(sim.surfaces(0), float(kv.get("dt", "0.001"))); m.cutaway(int(a[1])); m.tear(sim.torn(0))
+		if m.works: for i in 3: m.works.update(sim, 0, sim.readings(0), float(kv.get("dt", "0.00001")))
 		if int(a[1]): m.show_parts(sim.damage(0).parts)
 		cam.fov = float(kv.get("fov", "40")); var off := Basis(Vector3.UP, deg_to_rad(float(a[2]))) * Basis(Vector3.RIGHT, deg_to_rad(float(a[3]))); cam.transform = Transform3D(off, AircraftModel.CG + Vector3(float(a[5]), float(a[6]), float(a[7])) + off * Vector3(0, 0, float(a[4])))
 		for i in 3: await get_tree().process_frame

@@ -2,7 +2,7 @@
 
 **State in 0.4.0:** step 3 is done as our own model of engine, pipes and frame ([05-inside.md](05-inside.md)); its sizes wait for the factory drawings. **State in 0.3.0:** steps 1, 3 and 4 are done; step 2 is done from the manual's drawings (about half an inch reading error), not yet from the factory tables; step 5 is next. In 0.2.1 the belly and tail were up to 9.2 in off, the wing 8.8 in too high, the canopy about 5 in too tall, the width right within 1 in.
 
-**The manual** (519 pages, Landon's copy, revised after 2 February 1945) is a source and is not stored in this repository. Pages below are pages of that scan: 17 to 21 dimensions, stations, tanks; 88 wing; 107 to 113 controls; 116 fuselage; 162 engine; 233 to 240 fuel; 246 oil; 253 cooling; 404 and 409 armour and guns; 410 bore sighting.
+**The manual** (519 pages, LandonGam3r's copy, revised after 2 February 1945) is a source and is not stored in this repository. Pages below are pages of that scan: 17 to 21 dimensions, stations, tanks; 88 wing; 107 to 113 controls; 116 fuselage; 162 engine; 233 to 240 fuel; 246 oil; 253 cooling; 404 and 409 armour and guns; 410 bore sighting.
 
 **Estimates that matter:** height of the centre of gravity (14 in below the reference line, from the main weights), what a .50 round goes through (22 mm of steel close in), strength of each part, and depth and height of parts read by eye from drawings.
 

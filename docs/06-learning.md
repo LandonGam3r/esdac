@@ -1,4 +1,19 @@
-# Learning pilots (0.5.0)
+# Learning pilots
+
+## The squadron (0.6.0)
+**Who.** 24 invented pilots. Each has a brain of 177 numbers (below), and a body: how quickly they see and decide, how steadily they aim, how much g they pull. The body is given at birth and comes out with experience. There is no preset skill: skill is brain, body and experience together, and the rating (Elo, as in chess) shows the result.
+
+**How they learn.** Two kinds of fights run on spare processor cores, without pictures:
+- League: two pilots of about the same rating fight; ratings and records change. After every 150 of these the weakest retires, unless they once fought the player, and a newcomer takes half of their brain from each of two of the best.
+- Practice: a pilot tries a small random change, or moves a little towards a better pilot. The old and new version fly the same fights, up to 24 pairs. The change stays only when it is clearly better.
+
+**Before a dogfight** the game picks pilots at random. Each looks at their record, the rating and how the last fight with you went, and chooses how hard to fly: pull, firing range and when to break off.
+
+**Your fights** count in their records and in who retires. They do not teach a pilot anything directly yet.
+
+RANK_RESULT
+
+## The brain and the first training (0.5.0)
 
 **What it is.** The written pilot (native/core/ai.hpp) decides by rules. A trained pilot is that same pilot with 20 of its choices (distances, aggression, when to break, how far ahead to aim) turned into adjustable numbers, plus a small neural network (14 inputs, 8 nodes, 5 outputs) that nudges where it points and how hard it pulls. That makes 177 numbers. With all of them at zero it is exactly the written pilot, so training starts from something that can already fly. It cannot cheat: it still only moves stick, pedals, throttle and trigger of the same aircraft.
 
