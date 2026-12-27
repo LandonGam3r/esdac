@@ -1,6 +1,6 @@
 extends Node3D
 ## The game: start modes, cameras, events from the simulation, and everything the player sees.
-const VERSION := "0.4.0"
+const VERSION := "0.4.1"
 const SKILL := [0.15, 0.45, 0.75, 1.0]
 const VIEWS := ["Cockpit", "Chase", "Fly-by", "Target"]
 var sim := FlightSim.new()
@@ -51,6 +51,10 @@ var was_ground := false
 var cutaway := 0 ## see Inside: 0 off, 1 systems, 2 stress, 3 engine
 var presence := Presence.new()
 var mark_t := 0.0
+var drawn := 0
+var safe := false ## the last start failed: simple graphics for this session
+var gpu := 0.0
+var cpu := 0.0
 var told := {}
 var dmg := {}
 const CRASH := ["", "You hit the ground.", "The nose hit the ground.", "A wing hit the ground.", "The landing was too hard.", "You went into the sea.", "The aircraft exploded.", "Mid-air collision.", "The simulation lost its footing. Please send me the flight log."]
@@ -63,8 +67,10 @@ func _ready() -> void:
 	var l0 := CanvasLayer.new(); l0.layer = 1; add_child(l0); var vr := ColorRect.new(); vr.set_anchors_preset(Control.PRESET_FULL_RECT); vr.mouse_filter = Control.MOUSE_FILTER_IGNORE; vision = ShaderMaterial.new(); vision.shader = load("res://shaders/vision.gdshader"); vr.material = vision; l0.add_child(vr)
 	var l := CanvasLayer.new(); l.layer = 2; add_child(l); hud.game = self; l.add_child(hud); menu.game = self; menu.cfg = cfg; l.add_child(menu); Input.joy_connection_changed.connect(func(_d: int, _c: bool) -> void: find_sticks(); if menu.visible and menu.page in ["main", "sticks"]: menu.open(menu.page))
 	var fell := FileAccess.get_file_as_string("user://running.txt") if FileAccess.file_exists("user://running.txt") else ""
+	safe = "starting" in fell and test.is_empty(); mark(true, "starting"); get_viewport().set_measure_render_time(true) if test.is_empty() else null
 	apply(); setup_scene("demo"); controls.scan(); menu.open("main"); if fell and test.is_empty(): note("the last session stopped without closing. Its last mark: " + fell)
-	mark(true); note("start %s | Godot %s | %s | %s" % [VERSION, Engine.get_version_info().string, RenderingServer.get_video_adapter_name(), OS.get_name()])
+	if safe: note("safe start: simple graphics for this session"); menu.warning = "The last start failed, so this session uses simple graphics. Your own settings are kept."; menu.open("main")
+	note("start %s | Godot %s | %s | %s" % [VERSION, Engine.get_version_info().string, RenderingServer.get_video_adapter_name(), OS.get_name()])
 	find_sticks()
 	if test.has("mode"): run_test()
 
@@ -74,9 +80,9 @@ func _notification(w: int) -> void:
 	elif w == NOTIFICATION_APPLICATION_FOCUS_OUT and flying and not paused and test.is_empty(): act("menu")
 
 func apply() -> void: ## put the settings into effect
-	var q: int = clampi(cfg.d.quality, 0, 3); var vp := get_viewport(); vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q < 2 else Viewport.SCREEN_SPACE_AA_DISABLED; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; scale3d = [0.77, 1.0, 1.0, 1.0][q]; vp.scaling_3d_scale = scale3d; relief = 0
+	var q: int = 0 if safe else clampi(cfg.d.quality, 0, 3); var vp := get_viewport(); vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q < 2 else Viewport.SCREEN_SPACE_AA_DISABLED; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; scale3d = [0.77, 1.0, 1.0, 1.0][q]; vp.scaling_3d_scale = scale3d; relief = 0
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true); world.sun.directional_shadow_max_distance = [140.0, 220.0, 380.0, 600.0][q]; world.sun.shadow_blur = 0.7; world.cloud_scale = [0.25, 0.34, 0.5, 0.6][q]; world.march.set_shader_parameter("steps", [30, 40, 56, 72][q]); scenery.tree_range = [2600.0, 3800.0, 5200.0, 7500.0][q]; scenery.layers[1].r = scenery.tree_range
-	world.set_weather([0.0, 0.33, 0.45, 0.60][clampi(cfg.d.clouds, 0, 3)]); sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)]); sim.set_unlimited_ammo(cfg.d.unlimited); snd.master(cfg.d.volume)
+	world.set_weather([0.0, 0.33, 0.45, 0.60][0 if safe else clampi(cfg.d.clouds, 0, 3)]); sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)]); sim.set_unlimited_ammo(cfg.d.unlimited); snd.master(cfg.d.volume)
 	if DisplayServer.get_name() != "headless": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if cfg.d.fullscreen else DisplayServer.WINDOW_MODE_MAXIMIZED if test.is_empty() else DisplayServer.WINDOW_MODE_WINDOWED)
 	cfg.save_file(); if test.is_empty(): presence.apply(cfg)
 
@@ -272,7 +278,9 @@ func events() -> void:
 
 ## frame times go to a small log, and the picture is drawn a little coarser when it falls behind
 func performance(real: float) -> void:
-	mark_t += real; if mark_t > 5: mark_t = 0; mark(true)
+	drawn += 1; if drawn in [1, 3, 10, 60, 300]: mark(true, "starting, %d frames drawn" % drawn if drawn < 300 else "")
+	mark_t += real; if mark_t > 5 and drawn > 300: mark_t = 0; mark(true)
+	var vr := get_viewport().get_viewport_rid(); gpu = maxf(gpu * 0.995, RenderingServer.viewport_get_measured_render_time_gpu(vr)); cpu = maxf(cpu * 0.995, RenderingServer.viewport_get_measured_render_time_cpu(vr) + RenderingServer.get_frame_setup_time_cpu())
 	presence.tick(real, {"flying": flying, "mode": mode, "alt": r.get("alt", 0.0), "ias": r.get("ias", 0.0), "metric": cfg.d.units == "metric", "kills": kills, "left": enemies_left, "ground": r.get("on_ground", false), "dead": planes[0].dead})
 	hud.frame_ms = lerpf(hud.frame_ms, real * 1000, 0.08); if not flying or paused: return
 	frames.append(real * 1000); log_t += real; if log_t > 20: write_log()
@@ -291,15 +299,15 @@ func cut_back() -> void:
 func write_log() -> void:
 	if frames.size() < 30: return
 	var a := frames.duplicate(); a.sort(); var sum := 0.0; for x in a: sum += x
-	note("%s view %d quality %d relief %d scale %.2f window %s | average %.1f ms, middle %.1f, slowest 1%% %.1f, worst %.1f | height %d m, aircraft %d, sound gaps %d, graphics memory %d MB" % [mode, view, cfg.d.quality, relief, get_viewport().scaling_3d_scale, get_window().size, sum / a.size(), a[a.size() / 2], a[int(a.size() * 0.99)], a[-1], roundi(r.agl), planes.size(), snd.starved, vram()]); frames.clear(); log_t = 0
+	note("%s view %d quality %d relief %d scale %.2f window %s | average %.1f ms, middle %.1f, slowest 1%% %.1f, worst %.1f | height %d m, aircraft %d, sound gaps %d, graphics memory %d MB, slowest: card %.1f ms, processor %.1f ms" % [mode, view, cfg.d.quality, relief, get_viewport().scaling_3d_scale, get_window().size, sum / a.size(), a[a.size() / 2], a[int(a.size() * 0.99)], a[-1], roundi(r.agl), planes.size(), snd.starved, vram(), gpu, cpu]); frames.clear(); log_t = 0
 
 func vram() -> int: return int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576)
 
 ## a small file that only exists while the game runs. If it is still there at the next start, the game stopped by itself, and it says where
-func mark(on: bool) -> void:
+func mark(on: bool, stage := "") -> void:
 	if not test.is_empty(): return
 	if not on: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://running.txt")); return
-	var f := FileAccess.open("user://running.txt", FileAccess.WRITE); if f: f.store_string("%s, version %s, %s, view %d, inside %d, graphics %d, %d MB graphics memory, %d aircraft" % [Time.get_datetime_string_from_system(), VERSION, mode if flying else "menu", view, cutaway, cfg.d.quality, vram(), planes.size()])
+	var f := FileAccess.open("user://running.txt", FileAccess.WRITE); if f: f.store_string("%s, version %s, %s%s, view %d, inside %d, graphics %d, %d MB graphics memory, %d aircraft" % [Time.get_datetime_string_from_system(), VERSION, mode if flying else "menu", " (%s)" % stage if stage else "", view, cutaway, cfg.d.quality, vram(), planes.size()])
 
 ## what the gauges would make a pilot worry about, each said once
 func warn(s: Dictionary) -> void:

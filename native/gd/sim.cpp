@@ -10,6 +10,9 @@
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
 #include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
 #include <cstring>
 #include <memory>
 #include "sticks.hpp"
@@ -33,7 +36,7 @@ protected:
 #undef B
   }
 public:
-  String version() const { return "0.4.0"; }
+  String version() const { return "0.4.1"; }
   int count() const { return int(w.planes.size()); }
   void reset() { w.planes.clear(); w.bullets.clear(); w.events.clear(); ai.clear(); pilot.clear(); cmd.clear(); ap.clear(); apAlt.clear(); syn.clear(); acc = 0; w.ground = [this](double n, double e) { return height(n, e); }; }
   void set_heightmap(const PackedFloat32Array &h, int n, double c) { hm = h; N = n; cell = c; half = (n - 1) * c / 2; reset(); }
@@ -110,4 +113,14 @@ public:
 };
 static void init_mod(ModuleInitializationLevel l) { if (l == MODULE_INITIALIZATION_LEVEL_SCENE) { GDREGISTER_CLASS(FlightSim); GDREGISTER_CLASS(FlightSticks); GDREGISTER_CLASS(DiscordPresence); } }
 static void exit_mod(ModuleInitializationLevel) {}
-extern "C" GDExtensionBool GDE_EXPORT ww2_init(GDExtensionInterfaceGetProcAddress p, GDExtensionClassLibraryPtr l, GDExtensionInitialization *r) { godot::GDExtensionBinding::InitObject o(p, l, r); o.register_initializer(init_mod); o.register_terminator(exit_mod); o.set_minimum_library_initialization_level(MODULE_INITIALIZATION_LEVEL_SCENE); return o.init(); }
+// Screen recorders (OBS, Bandicam) and overlays hook themselves into the graphics driver of every Vulkan program. All four
+// crashes seen so far had two of them loaded. The library is loaded before the graphics start, so they can be asked to stay out here.
+static void keepHooksOut() {
+#ifdef _WIN32
+  wchar_t dir[MAX_PATH] = {}; if (GetEnvironmentVariableW(L"APPDATA", dir, MAX_PATH)) { std::wstring p = std::wstring(dir) + L"\\Godot\\app_userdata\\WW2 Flight Test Bed\\settings.json"; if (FILE *f = _wfopen(p.c_str(), L"rb")) { std::string s(65536, '\0'); s.resize(fread(&s[0], 1, s.size(), f)); fclose(f); const size_t k = s.find("\"recorders\""); if (k != std::string::npos && s.find("true", k) < s.find_first_of(",}", k)) return; } }
+  SetEnvironmentVariableW(L"VK_LOADER_LAYERS_DISABLE", L"~implicit~"); SetEnvironmentVariableW(L"DISABLE_VULKAN_OBS_CAPTURE", L"1");
+#else
+  setenv("VK_LOADER_LAYERS_DISABLE", "~implicit~", 0); if (getenv("WW2_TRACE")) fprintf(stderr, "hooks kept out\n");
+#endif
+}
+extern "C" GDExtensionBool GDE_EXPORT ww2_init(GDExtensionInterfaceGetProcAddress p, GDExtensionClassLibraryPtr l, GDExtensionInitialization *r) { keepHooksOut(); godot::GDExtensionBinding::InitObject o(p, l, r); o.register_initializer(init_mod); o.register_terminator(exit_mod); o.set_minimum_library_initialization_level(MODULE_INITIALIZATION_LEVEL_SCENE); return o.init(); }

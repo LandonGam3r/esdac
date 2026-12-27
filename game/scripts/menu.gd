@@ -5,6 +5,7 @@ var pages := {}
 var box: VBoxContainer
 var live := []
 var page := ""
+var warning := ""
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); var th := Theme.new(); var f := SystemFont.new(); f.font_names = ["Bahnschrift", "Segoe UI", "DejaVu Sans"]; th.default_font = f; th.default_font_size = 21
@@ -32,7 +33,8 @@ func check(t: String, key: String) -> void: var c := CheckButton.new(); c.button
 func slide(t: String, a: float, b: float, get_v: Callable, set_v: Callable) -> void: var s := HSlider.new(); s.min_value = a; s.max_value = b; s.step = (b - a) / 100.0; s.value = get_v.call(); s.size_flags_horizontal = SIZE_EXPAND_FILL; s.size_flags_vertical = SIZE_SHRINK_CENTER; s.value_changed.connect(func(v: float) -> void: set_v.call(v); game.apply()); row(t).add_child(s)
 
 func _main() -> void:
-	head("WW2 Flight Test Bed", 40); note("P-51D-20 Mustang  ·  version %s" % ProjectSettings.get_setting("application/config/version")); gap()
+	head("WW2 Flight Test Bed", 40); note("P-51D-20 Mustang  ·  version %s" % ProjectSettings.get_setting("application/config/version")); if warning: note(warning).modulate = Color(1, 0.85, 0.5)
+	gap()
 	if game.flying: btn("Continue", game.resume); gap(4)
 	btn("Take off from the airfield", game.start.bind("runway")); btn("Free flight at 6,500 ft", game.start.bind("free")); btn("Dogfight", open.bind("fight")); gap()
 	btn("Joystick and controls", open.bind("sticks")); btn("Settings", open.bind("options")); btn("Keys", open.bind("keys")); gap(); btn("Quit", game.quit); gap()
@@ -42,7 +44,7 @@ func _fight() -> void:
 	head("Dogfight"); note("Everyone flies a P-51D and obeys the same physics as you, enemies included."); pick("Enemy skill", "skill", ["Rookie", "Regular", "Veteran", "Ace"]); pick("Enemies", "enemies", ["1", "2", "3", "4", "6"]); pick("Friends with you", "allies", ["None", "1", "2", "3"]); check("Unlimited ammunition", "unlimited"); gap(); btn("Start", game.start.bind("fight")); btn("Back", open.bind("main"))
 
 func _options() -> void:
-	head("Settings"); pick("Graphics", "quality", ["Low", "Medium", "High", "Ultra"]); check("Keep 60 fps by itself", "auto_res"); note("Lowers the drawing resolution a little when the picture falls behind."); check("Full screen", "fullscreen"); gap(4)
+	head("Settings"); pick("Graphics", "quality", ["Low", "Medium", "High", "Ultra"]); check("Keep 60 fps by itself", "auto_res"); note("Lowers the drawing resolution a little when the picture falls behind."); check("Full screen", "fullscreen"); check("Let recorders hook in", "recorders"); note("For OBS game capture or Bandicam. They were loaded in every crash so far, so they are kept out by default. OBS window or display capture always works. Takes effect at the next start."); gap(4)
 	pick("Clouds", "clouds", ["Clear", "Few", "Scattered", "Heavy"]); pick("Rough air", "turbulence", ["None", "Light", "Moderate", "Strong"]); gap(4)
 	pick("Units", "units", ["Imperial", "Metric"], ["imperial", "metric"]); check("Flight help", "assist"); note("Holds your attitude and keeps you from stalling. Turn it off to feel the bare aircraft."); check("Aircraft markers", "markers"); check("Show where to aim", "lead"); check("Blackout in hard turns", "blackout"); slide("Volume", 0, 1, func() -> float: return cfg.d.volume, func(v: float) -> void: cfg.d.volume = v); gap(4); check("Show on Discord", "discord"); var ln := LineEdit.new(); ln.placeholder_text = "Discord application ID"; ln.text = cfg.d.discord_id; ln.max_length = 24; ln.size_flags_horizontal = SIZE_EXPAND_FILL; ln.text_changed.connect(func(x: String) -> void: cfg.d.discord_id = x.strip_edges(); cfg.save_file()); ln.text_submitted.connect(func(_x: String) -> void: game.apply(); open("options")); row("Application ID").add_child(ln); note("Press Enter after filling it in. Status: %s." % game.presence.status()); gap(); btn("Open the log folder", func() -> void: OS.shell_open(ProjectSettings.globalize_path("user://"))); btn("Back", open.bind("main"))
 

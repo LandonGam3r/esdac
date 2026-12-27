@@ -7,7 +7,7 @@ var path := PATH
 var d := defaults()
 
 static func defaults() -> Dictionary:
-	return {"schema": SCHEMA, "units": "imperial", "quality": 1, "auto_res": true, "fullscreen": false, "markers": true, "lead": false, "assist": true, "unlimited": false, "volume": 0.7, "mouse_look": 0.0025, "clouds": 2, "turbulence": 1, "skill": 1, "allies": 1, "enemies": 2, "blackout": true, "deadzone": 0.04, "curve": 0.3, "discord": true, "discord_id": "", "axes": {}, "buttons": {}}
+	return {"schema": SCHEMA, "units": "imperial", "quality": 1, "auto_res": true, "fullscreen": false, "markers": true, "lead": false, "assist": true, "unlimited": false, "volume": 0.7, "mouse_look": 0.0025, "clouds": 2, "turbulence": 1, "skill": 1, "allies": 1, "enemies": 2, "blackout": true, "deadzone": 0.04, "curve": 0.3, "recorders": false, "discord": true, "discord_id": "", "axes": {}, "buttons": {}}
 
 static func _migrate(s: Dictionary, from: int) -> Dictionary:
 	match from:

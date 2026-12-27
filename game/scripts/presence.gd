@@ -1,6 +1,6 @@
 class_name Presence extends RefCounted
 ## Shows on Discord what you are doing. Off until an application ID is filled in; see docs/MAINTENANCE.md.
-const APP_ID := "" ## built-in Discord application ID; the one in the settings goes first
+const APP_ID := "1586740208001482879" ## built-in Discord application ID; the one in the settings goes first
 var pipe := DiscordPresence.new()
 var id := ""
 var since := int(Time.get_unix_time_from_system())

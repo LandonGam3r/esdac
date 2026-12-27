@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 (2026-12-27)
+- For the crash at start (the graphics card stops responding in the first frames): the graphics cache on disk is no longer used, and screen recorders are kept out of the graphics driver unless you allow them under Settings.
+- After a failed start, the next one uses simple graphics by itself. The log says how far a start got, and how long the graphics card and the processor took.
+- "Start with Direct3D 12.bat" draws the game in a second way.
+- The Discord application ID is built in.
+
 ## 0.4.0 (2026-12-27)
 - The engine is simulated from the inside: gas pressure and temperature in all 12 cylinders by crank angle. A hit damages the cylinder it strikes; you lose its share of power and hear the missing beat.
 - Coolant, aftercooler, oil, fuel, hydraulics and oxygen are real circuits with pumps, valves and pressure. A bullet hole leaks by its size and the pressure behind it. Gauges show the real values.
