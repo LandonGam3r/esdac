@@ -1,0 +1,3 @@
+shader_type canvas_item;
+uniform sampler2D scr : hint_screen_texture, filter_linear; uniform float grey = 0.0; uniform float dark = 0.0; uniform float red = 0.0; uniform float hurt = 0.0;
+void fragment() { vec3 c = texture(scr, SCREEN_UV).rgb; vec2 p = (SCREEN_UV - 0.5) * 2.0; float r = length(p) / 1.414; float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(c, vec3(l), clamp(grey, 0.0, 1.0)); c = mix(c, c * vec3(1.0, 0.25, 0.2), red * 0.8); c *= 1.0 - smoothstep(1.15 - 1.35 * dark, 1.55 - 1.35 * dark, r); c = mix(c, c * vec3(1.0, 0.3, 0.25), hurt * smoothstep(0.3, 1.0, r)); COLOR = vec4(c * (1.0 - 0.10 * r * r), 1.0); }

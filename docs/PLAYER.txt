@@ -1,0 +1,39 @@
+E.S.D.A.C. AI RESEARCH APPLICATION 0.7.0
+
+START
+Unzip the whole folder and run ESDAC.exe.
+Windows may show "Windows protected your PC", because the program is not signed. Choose More info, then Run anyway.
+Needs 64-bit Windows and a graphics card with an up-to-date Direct3D 12 or Vulkan driver.
+The first start takes longer while the graphics card prepares the shaders.
+
+JOYSTICK
+Plug it in and open "Joystick and controls". Stick, pedals and throttle are guessed for you.
+If a bar does not follow your hand, press Set and move the right axis all the way. The trigger fires by itself; all other buttons are set under Keys.
+
+KEYS
+F1 in flight shows them all. Change them in the menu under Keys. F4 looks inside the aircraft: systems, stress, engine. The mouse wheel moves closer.
+
+SLOW MOTION AND REPLAY
+- and = make time slower and faster, down to 1000 times slower. With F4 on Engine you then see the crank at its true angle.
+F5 opens a replay of the flight. P pauses, Left and Right jump 5 seconds, Shift with Left or Right goes one step of 1/240 second.
+Drag the bar to go anywhere. The views and F4 work as in flight. F5 closes it and you fly on from where you were.
+
+PILOTS
+A dogfight picks learning pilots from a squadron of 24. Each has a name, a record and a skill of his own.
+They train in the background on spare processor cores. Dogfight > Look at the squadron shows them and turns training off.
+Your fights count in their records. Your squadron is kept when you update.
+
+DISCORD
+Works by itself when Discord is running. Discord lab in the menu shows what is sent, and turns it off.
+For the first half minute the intro is shown. The pictures come from the project's page on GitHub; the game checks once at the start whether they are there.
+
+IF SOMETHING GOES WRONG
+Settings > Open the log folder. Send flight-log.txt and the newest file in the logs folder.
+If it crashes while starting, just start it again: the second start uses simple graphics by itself.
+If that fails too, try "Start with Vulkan.bat".
+To record: OBS window or display capture works. Game capture needs "Let recorders hook in" under Settings.
+
+UPDATING OR GOING BACK
+Each version has its own folder. Settings are kept separately, carried forward automatically,
+and backed up when their format changes. To go back, run the older folder.
+To remove the program, delete its folder and %APPDATA%\Godot\app_userdata\WW2 Flight Test Bed.

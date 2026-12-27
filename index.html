@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>P-51D first flight</title>
+<meta name="claude:search" content="A WW2 flight simulator prototype in the browser. Take off in a P-51D Mustang from a grass-edged airfield or start in the air over a fictional island, with cockpit and outside views, engine sound, instruments, and keyboard, mouse, touch or joystick control. The physics are compared with 1945 flight test figures.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="app/style.css">
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Flight view"></canvas>
+<div id="load"><h1>P-51D first flight</h1><p id="loadText">Building the island…</p></div>
+<main id="menu" hidden>
+  <section class="card">
+    <h1>P-51D first flight</h1>
+    <p id="menuNote">Prototype 0.1. Fly the Mustang and tell Claude how it feels.</p>
+    <div class="starts"><button id="goAir" class="main">Start in the air</button><button id="goRunway" class="main alt">Take off from the runway</button><button id="goResume" class="main alt" hidden>Continue this flight</button></div>
+    <div class="row"><span id="srcL">Fly with</span><div class="seg" role="group" aria-labelledby="srcL" id="source"><button data-v="keyboard">Keyboard</button><button data-v="mouse">Mouse</button><button data-v="stick">Joystick</button></div></div>
+    <div class="row"><span id="helpL">Flight help</span><div class="seg" role="group" aria-labelledby="helpL" id="help"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
+    <p class="small" id="helpText"></p>
+    <div id="stick" hidden><p class="small" id="padName"></p><div id="axes"></div></div>
+    <div class="row"><span id="unL">Units</span><div class="seg" role="group" aria-labelledby="unL" id="units"><button data-v="imperial">mph, feet</button><button data-v="metric">km/h, metres</button></div></div>
+    <label class="row" for="vol"><span>Sound</span><input id="vol" type="range" min="0" max="1" step="0.05"></label>
+    <h2>Keys</h2>
+    <dl id="keys"></dl>
+    <details id="proof"><summary></summary><p class="small">An autopilot flew these tests in the same physics you are flying.</p><div id="tests"></div></details>
+  </section>
+</main>
+<div id="hud" hidden>
+  <div id="top"><button id="bMenu">Menu</button><button id="bView">View</button><button id="bGear">Gear</button><button id="bFlap">Flaps</button><button id="bLog">Copy flight log</button></div>
+  <p id="msg" role="status"></p>
+  <div id="read"></div>
+  <div id="cross" hidden></div>
+  <div id="touch" hidden><div id="pad"><i></i></div><div id="thr"><i></i></div></div>
+</div>
+<div id="over" hidden><div><h2 id="overT"></h2><p id="overP"></p><button id="again" class="main">Fly again</button><button id="overLog" class="main alt">Copy flight log</button></div></div>
+<script src="core/atmosphere.js"></script>
+<script src="data/p51d.js"></script>
+<script src="data/performance.js"></script>
+<script src="core/flightmodel.js"></script>
+<script src="core/pilot.js"></script>
+<script src="app/settings.js"></script>
+<script src="app/world.js"></script>
+<script src="app/model-p51d.js"></script>
+<script src="app/render.js"></script>
+<script src="app/assist.js"></script>
+<script src="app/input.js"></script>
+<script src="app/gauges.js"></script>
+<script src="app/audio.js"></script>
+<script src="app/main.js"></script>
+</body>
+</html>

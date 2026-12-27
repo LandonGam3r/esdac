@@ -1,0 +1,19 @@
+#!/bin/sh
+# The whole game without a screen: settings, then a flight in every mode. GODOT=path to Godot 4.8
+cd "$(dirname "$0")/.."; G=${GODOT:-godot}; bad=0
+python3 tools/models/check_skin.py | tail -1; python3 tools/models/check_skin.py >/dev/null || bad=1
+$G --headless --path game -s res://tools/test_settings.gd 2>&1 | grep -E "ok  |FAIL|failed|SCRIPT" ; $G --headless --path game -s res://tools/test_settings.gd >/dev/null 2>&1 || bad=1
+timeout 300 $G --headless --path game -s res://tools/test_replay.gd > /tmp/replay-test.txt 2>&1; grep -E "ok  |FAIL|SCRIPT" /tmp/replay-test.txt; grep -qE "FAIL|SCRIPT ERROR" /tmp/replay-test.txt && bad=1; grep -q "ok  " /tmp/replay-test.txt || bad=1
+timeout 400 $G --headless --path game --fixed-fps 60 -s res://tools/test_play.gd > /tmp/play-test.txt 2>&1; grep -E "ok  |FAIL|SCRIPT|Checked" /tmp/play-test.txt; grep -qE "FAIL|SCRIPT ERROR" /tmp/play-test.txt && bad=1; grep -q "play: 0 failed" /tmp/play-test.txt || bad=1
+out=$($G --headless --path game --fixed-fps 60 -- "seq=mode=menu page=main frames=60 / mode=menu page=sticks frames=30 / mode=menu page=options frames=30 / mode=menu page=fight frames=30 / mode=menu page=keys frames=30 / mode=menu page=discord frames=30 / mode=menu page=squadron frames=30 / mode=runway throttle=1 frames=2100 / mode=free frames=600 / mode=fight auto=0.9 enemies=0 allies=0 skill=0 frames=7200 / mode=fight auto=0.9 enemies=4 allies=3 frames=3600 / mode=fight cut=1 auto=0.9 hurt=12 frames=300 / mode=free cut=2 sys=coolant:1,oil:1,cyl3:1 frames=300 / mode=free cut=3 frames=300 / mode=free tear=60,61,258 view=1 frames=60 / mode=free break=0,0,1,1 view=1 frames=2400" 2>&1)
+echo "$out" | grep -E "TEST|SCRIPT|at: .*gd|^ERROR" | uniq -c
+echo "$out" | grep -qE "SCRIPT ERROR|^ERROR" && bad=1; [ "$(echo "$out" | grep -c TEST)" = 16 ] || bad=1
+echo "$out" | grep "mode=runway" | grep -q "crashed=0" || bad=1; echo "$out" | grep "mode=free" | tail -1 | grep -q "crashed=[1-9]" || bad=1
+# a normal start, as a player does it: once clean and once after a failed start. Uses a throw-away home folder
+export HOME=$(mktemp -d) XDG_DATA_HOME= XDG_CONFIG_HOME=; U="$HOME/.local/share/Godot/app_userdata/WW2 Flight Test Bed"; mkdir -p "$U"
+for k in clean after-crash; do
+  [ $k = after-crash ] && echo "earlier, version x, menu (starting, 1 frames drawn), view 2" > "$U/running.txt"
+  timeout 14 $G --headless --path game > "$HOME/$k.txt" 2>&1; if grep -qE "SCRIPT ERROR|^ERROR" "$HOME/$k.txt"; then echo "normal start ($k): FAIL"; grep -E "ERROR|at:" "$HOME/$k.txt" | head -4; bad=1; else echo "normal start ($k): ok"; fi
+done
+grep -q "safe start" "$U/flight-log.txt" || { echo "safe start: FAIL"; bad=1; }
+[ $bad = 0 ] && echo "GAME TESTS PASS" || { echo "GAME TESTS FAIL"; exit 1; }

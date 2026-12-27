@@ -1,0 +1,1 @@
+{ "enabled_classes": ["Object", "RefCounted", "Node", "ClassDB", "OS", "Engine", "ResourceLoader", "FileAccess", "EditorPlugin", "WorkerThreadPool", "XMLParser", "Image"] }

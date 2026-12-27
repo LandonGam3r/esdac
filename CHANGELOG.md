@@ -1,0 +1,85 @@
+# Changelog
+
+## Pictures only (2026-12-27, no new program version)
+- New intro: the aircraft is built up from its real elements (airframe, engine, systems, pilot), the skin closes over it, it fires, and the view runs down to one .50 round at true scale. Only the short name is shown.
+
+## 0.7.0 (2026-12-27)
+- New name: E.S.D.A.C. AI Research Application, E.S.D.A.C. for short in Discord. Settings, logs and the squadron stay where they were. The program is now ESDAC.exe.
+- A moving intro in Discord after the start, made from the aircraft's own model (tools/intro.py). It shows for the first two updates once the project's page on GitHub can be reached.
+- Factory drawings (P-51B, North American Aviation, 1942 to 1944) replace estimates. Fuselage, cowl and belly scoop follow the factory's tables: the cowl was right within 0.1 in, the rear fuselage was up to 1.7 in too narrow on each side, the scoop about 3 in, and its mouth is now raked.
+- The wing has its 17 real rib stations, spar webs of the real thickness and the counted rivets. Stress is followed in 792 elements (was 540).
+- The thrust line points 1 degree 45 minutes down, as on the general arrangement drawing.
+- Ailerons follow wartime measurements: stronger at low speed (72 degrees a second at 150 mph, was 59), weaker at high speed as the wing twists and near Mach 0.75.
+- The squadron trained on with the new flight behaviour.
+
+## 0.6.1 (2026-12-27)
+- Computer pilots no longer dive into the ground. The rule for pulling out of a dive underestimated steep dives and the time to roll upright. In 600 test fights, undamaged crashes went from about 100 to none. LandonGam3r's own training in 0.5.0 brought this to light: that pilot never fired and won by luring others down.
+- The squadron trained again under the new rule, with fresh records.
+- Live Discord picture: a small server can draw the picture of the moment (server/live-card.mjs). Its address goes into the Discord lab.
+- The version is in the presence text too, because Discord may ignore a name sent by a game.
+
+## 0.6.0 (2026-12-27)
+- New name: Load Path. Settings and logs stay where they were.
+- For the crash after alt-tab: Direct3D 12 is now the usual graphics driver, nothing is drawn while another window is in front of the full screen, and after a crash the next start uses the other driver by itself.
+- Joystick buttons and the hat can do every action, under Keys. Old choices are kept.
+- Engine, propeller, wheels and flows are shown at their real speed, with the blur a camera would see. Slow motion makes them sharp.
+- Learning pilots: a squadron of 24 with names, records and skills of their own. Every dogfight picks them at random, and each decides how hard to fly. They train inside the game; the separate training program is gone.
+- Discord: pages about the pilot you fight and the squadron, the version, news without waiting, and pictures from the project's GitHub page, with 216 attitudes drawn in advance.
+- The logo is drawn from the model for every version.
+
+## 0.5.0 (2026-12-27)
+- Every key and mouse button can be changed under Keys. F1 shows your own keys.
+- Slow motion, down to 1000 times slower, with - and =. From 1/30 on, the engine view shows the crank at its true angle, and the engine sound slows down with it.
+- Replay with F5: the whole flight again through the same physics, so engine, circuits and stresses are exactly as they were. Pause, jump, drag the bar, or go step by step (1/240 s).
+- Discord shows pages of telemetry and names your manoeuvres. The numbers are looked ahead 7.5 seconds. Discord lab in the menu shows the card, a live picture and how good looking ahead is.
+- Learning pilots: the computer pilots can train by fighting themselves. The first one (45 minutes, 31,776 fights) beats the written rules at skill 0.45 (72 to 31), is about even at 0.75 (60 to 46), and at full skill is even in wins (52 to 56) but takes far more hits. Written rules stay the usual choice. "Train the enemy pilots.bat" continues the training on your own PC.
+- The menu opens a replay of the flight too.
+
+## 0.4.1 (2026-12-27)
+- For the crash at start (the graphics card stops responding in the first frames): the graphics cache on disk is no longer used, and screen recorders are kept out of the graphics driver unless you allow them under Settings.
+- After a failed start, the next one uses simple graphics by itself. The log says how far a start got, and how long the graphics card and the processor took.
+- "Start with Direct3D 12.bat" draws the game in a second way.
+- The Discord application ID is built in.
+
+## 0.4.0 (2026-12-27)
+- The engine is simulated from the inside: gas pressure and temperature in all 12 cylinders by crank angle. A hit damages the cylinder it strikes; you lose its share of power and hear the missing beat.
+- Coolant, aftercooler, oil, fuel, hydraulics and oxygen are real circuits with pumps, valves and pressure. A bullet hole leaks by its size and the pressure behind it. Gauges show the real values.
+- Stress in 540 parts of the airframe, down to rivet rows. When one gives way its neighbours take the load, so skin can tear off and wings can fail step by step.
+- F4 now has three views: systems, stress and engine. The engine turns in slow motion, and all 12,742 rivets are there.
+- A sound wing now breaks at about 9.2 g at combat weight, like real ones in tests. It was 13 g. Flight help and computer pilots stay within 6.5 g.
+- Wheels and flaps run on hydraulic pressure and take as long as the pump allows.
+- Discord presence, once an application ID is filled in under Settings.
+- Fixed: the fin's lift flipped 120 times a second at high speed. This gave false thrust, so drag was tuned again. Top speeds are within 2.4% and climb within 10% of the 1945 test.
+- Fixed: trees and clouds were never cut back at low level, whatever the frame rate.
+- If the game stops by itself, the next start writes where that happened. The log also shows graphics memory.
+
+## 0.3.0 (2026-12-27)
+- The P-51D is rebuilt from the maintenance manual AN 01-60JE-2 (1945): outline, stations, wing, tail, wheels, canopy. The old shape was up to 9 inches off.
+- Wing, tail and wheel dimensions in the flight model come from the manual too. The centre of gravity and the line of thrust sit at their own heights.
+- 62 internal parts with places, materials and sources (data/p51d_parts.js). Bullets pass through them in order and lose energy in each.
+- Fuel tanks seal themselves until shot to pieces. Control cables, guns, ammunition, armour, longerons, hydraulics, gunsight, instruments and oxygen can each fail.
+- F4 shows the inside of your aircraft and what is damaged.
+- Gun positions and the sight line follow the bore-sighting diagram.
+- High and Ultra: removed a shading effect that made dark smears. Trees and clouds are cut back when a lower resolution is not enough.
+
+## 0.2.1 (2026-12-27)
+- Fixed: the fuselage and pilot were inside out, so you could look through the aircraft. Every build is now checked for this.
+- Fixed: rudder pedals also moved roll and pitch. Each control now follows exactly one axis.
+- New: joysticks are read directly from Windows, so sliders and every other axis appear by name. Stick, pedals and throttle are recognised by themselves.
+- New controls page with live bars for every axis. Connected devices are written to the flight log.
+- Changed settings: joystick axes and buttons are recognised again once; dead zone and softness are kept.
+
+## 0.2.0 (2026-12-26)
+- New native Windows version in Godot 4.8 with the flight physics moved to C++.
+- Guns, ballistics, damage by section, leaks, fire and structural failure.
+- AI pilots flying the same physics, in four skill levels, with friends and up to six enemies.
+- 41 km of land with fields, hedges, woods, villages, rivers, sea, an airfield and volumetric clouds.
+- P-51D with working cockpit, moving parts, breakable sections and bullet holes.
+- Any joystick, several devices at once. Settings, flight log and automatic resolution.
+- The browser version stays in the project as the physics reference.
+
+## 0.1.0 (2026-12-25)
+- P-51D flight model with 21 automated flight tests against published figures.
+- Playable browser version: island, airfield, cockpit, chase and fly-by views, sound.
+- Keyboard, mouse, touch and joystick control, optional flight help, autopilot.
+- Flight log for test-pilot feedback. Versioned settings with migrations.
