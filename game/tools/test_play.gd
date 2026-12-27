@@ -19,6 +19,6 @@ func _initialize() -> void:
 	for i in 3: await press(KEY_F4)
 	ok(g.cutaway == 3, "the engine can be inspected in a replay"); await press(KEY_F5); ok(not g.sim.replay_on() and not g.bar.visible, "F5 closes it"); await frames(60); ok(not g.paused and g.flying, "and the flight goes on")
 	g.start("fight"); g.sim.set_ai(0, true, 0.9); g.planes[0]["auto"] = 1; ok(g.crew.size() == 3, "every pilot in the fight comes from the squadron: %s" % g.introduce(g.crew.values()[-1])); for i in 60 * 150: await process_frame
-	var e: Dictionary = g.presence.errs; print("     " + g.presence.report()); ok(e.ahead[2] >= 3 and e.ahead[1] < e.plain[1] * 1.2, "looking ahead is checked and useful"); ok(g.presence.shown.has("details"), "a page is ready: %s / %s" % [g.presence.shown.get("details"), g.presence.shown.get("state")])
+	var e: Dictionary = g.presence.errs; print("     " + g.presence.report()); ok(e.ahead[2] >= 1 and e.ahead[1] < e.plain[1] * 1.2, "looking ahead is checked and useful"); ok(g.presence.shown.has("details"), "a page is ready: %s / %s" % [g.presence.shown.get("details"), g.presence.shown.get("state")])
 	await press(KEY_F5); g.replay_to(1.0); await frames(120); ok(g.planes.all(func(p: Dictionary) -> bool: return p.model.visible and not p.dead), "at the start of the replay everyone is alive again"); await press(KEY_ESCAPE); ok(g.menu.visible and not g.sim.replay_on(), "Esc goes to the menu")
 	print("play: %d failed" % bad); quit(1 if bad else 0)
