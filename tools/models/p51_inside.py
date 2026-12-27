@@ -6,7 +6,7 @@ import os, sys, json, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from meshlib import Mesh
 from p51_shape import Zs_, IN, HALF, Y0, wing, wing_pt, FZ, ring, thick, GUNS
 HERE = os.path.dirname(os.path.abspath(__file__)); RAW = os.path.join(HERE, '../../game/models/raw/')
-WB, WE, FB, FE = 11, 18, 12, 12; RIB = np.array([0, 13, 27, 44, 61.6, 75, 101, 125, 150, 175, 197, 217.2]) * IN; FRAME = [80, 98, 115, 132, 150, 167, 184, 204.6, 228, 250, 270, 290, 317]
+WB, WE, FB, FE = 18, 18, 12, 12; RIB = np.array([0, 27, 38.5, 50, 61.5, 75, 85.5, 93.5, 100.5, 108.8125, 117.125, 125.5, 135.5, 145.5, 155.5, 166.5, 178.5, 190.4375, 217.2]) * IN; FRAME = [80, 98, 115, 132, 150, 167, 184, 204.6, 228, 250, 270, 290, 317]
 CRANKY, PROPY = -8.2 * IN, -1.7 * IN; ROD, THROW, BORE = 10.5 * IN, 3.0 * IN, 5.4 * IN; CYLZ = [Zs_(9.6 + 6.1 * i) for i in range(6)]
 M = Mesh(); C = lambda *c: np.array([*c, 1.], np.float32); rig = {}
 def T(P, z=0): P = np.asarray(P, float); return P
@@ -139,7 +139,7 @@ def frame():
                 for f in np.linspace(0, 1, max(2, int((y1_ - y0) / .16)))[1:-1]: p, q = a + (bb - a) * f, d + (cc - d) * f; x = np.array([.007, 0, 0]); z = np.array([0, 0, .016]); plate('frame', 'stress', p - x, p + x, q + x, q - x, e); plate('frame', 'stress', p, p + z, q + z, q, e)
             for u, o in ((1, 0), (-1, 3)): # stringers: one hat section every 9 cm between the spars, three in the nose
                 for c in (.07, .13, .19, .31, .37, .43, .49, .55):
-                    if o == 3 and 1 <= b <= 4 and .25 < c < .61: continue # the tank door has its own stiffeners
+                    if o == 3 and b <= 4 and .25 < c < .61: continue # the tank door has its own stiffeners
                     k = 6 + o + (0 if c < .25 else 1 if c < .43 else 2); p, q = wpt(s, y0, c, u, .010), wpt(s, y1_, c, u, .010); z = np.array([0, 0, .010]); y = np.array([0, -u * .018, 0]); e = wel(s, b, k); plate('frame', 'stress', p - z, q - z, q - z * .5 + y, p - z * .5 + y, e); plate('frame', 'stress', p + z, q + z, q + z * .5 + y, p + z * .5 + y, e); plate('frame', 'stress', p - z * .5 + y, q - z * .5 + y, q + z * .5 + y, p + z * .5 + y, e)
                 for k, (c0, c1) in enumerate(((.0, .25), (.25, .43), (.43, .61))): # skin as the stress sees it
                     cs = np.linspace(c0, c1, 5) if k else (np.linspace(0, 1, 7) ** 1.7) * .25; P = np.array([[wpt(s, y, c, u, -.0015) for c in cs] for y in np.linspace(y0, y1_, 3)]); M.grid('skinload', 'stress', P, np.broadcast_to([wel(s, b, 6 + o + k) + .5, 1.], P.shape[:2] + (2,)), flip=s * u > 0)

@@ -17,6 +17,7 @@ func _init() -> void:
 	fa.host = "https://x.workers.dev"; fa.foe = {"name": "Nora Feld", "elo": 1200.0, "won": 1, "fights": 2, "beat": 0, "fell": 0, "temper": "Calm today", "range": 900.0, "hits": 0}; ok(Presence.live(fa) == "https://x.workers.dev/card.png?a=2870&v=131&g=1.0&b=0&p=0&w=0.76&f=50&u=m&k=2.3&n=Nora%20Feld", "the live picture's address"); fa.host = ""; fa.foe = {}; ok(Presence.live(fa) == "" and Presence.clean_host("https://a.b.dev/ ") == "https://a.b.dev" and Presence.clean_host("http://a.b") == "", "no live picture without a proper server")
 	fa.m = {"kind": 1, "name": "Loop", "age": 2.0, "g": 4.0, "height": -120.0, "count": [0, 1]}; ok(Presence.news(fa).details == "Loop" and Presence.news(fa).state == "Up to 4.0 g, height -120 m", "Discord shows a loop at once")
 	fa.tempo = 0.01; ok(Presence.pages(fa)[0].state == "Merlin turning at 27.0 rpm", "Discord shows slow motion"); fa.flying = false; ok(Presence.pages(fa)[0].details == "In the hangar", "Discord lines in the menu")
+	var pr := Presence.new(); pr.online = true; var ac := pr.activity(Presence.INTRO, fa, false); ok(ac.name == "E.S.D.A.C." and ac.assets.large_image.ends_with("media/intro.gif?v=" + Presence.VERSION) and not ac.assets.has("small_image") and FileAccess.file_exists("res://../media/intro.gif"), "the moving intro comes first")
 	var k := Controls.new(); k.cfg = Settings.new(); k.cfg.path = "user://keys-test.json"; k.rebuild(); ok(k._map[KEY_G] == "gear" and k._map[-1] == "fire", "the usual keys")
 	var seen := {}; var twice := 0
 	for q in Controls.ACTIONS:

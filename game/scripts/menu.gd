@@ -34,7 +34,7 @@ func check(t: String, key: String) -> void: var c := CheckButton.new(); c.button
 func slide(t: String, a: float, b: float, get_v: Callable, set_v: Callable) -> void: var s := HSlider.new(); s.min_value = a; s.max_value = b; s.step = (b - a) / 100.0; s.value = get_v.call(); s.size_flags_horizontal = SIZE_EXPAND_FILL; s.size_flags_vertical = SIZE_SHRINK_CENTER; s.value_changed.connect(func(v: float) -> void: set_v.call(v); game.apply()); row(t).add_child(s)
 
 func _main() -> void:
-	head(game.TITLE, 40); note("A WW2 aircraft, simulated from the inside  ·  P-51D-20  ·  version %s" % ProjectSettings.get_setting("application/config/version")); if warning: note(warning).modulate = Color(1, 0.85, 0.5)
+	head(game.TITLE, 40); note("AI Research Application  ·  combat, physics and engineering simulation  ·  version %s" % ProjectSettings.get_setting("application/config/version")); if warning: note(warning).modulate = Color(1, 0.85, 0.5)
 	gap()
 	if game.flying: btn("Continue", game.resume); btn("Replay of this flight", func() -> void: game.resume(); game.open_replay()); gap(4)
 	btn("Take off from the airfield", game.start.bind("runway")); btn("Free flight at 6,500 ft", game.start.bind("free")); btn("Dogfight", open.bind("fight")); gap()

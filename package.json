@@ -1,1 +1,1 @@
-{ "name": "load-path", "version": "0.6.1", "private": true, "engines": { "node": ">=22" }, "scripts": { "test": "node --test tests/*.test.js tests/*.test.mjs", "bench": "node tools/bench.js --write" } }
+{ "name": "esdac", "version": "0.7.0", "private": true, "engines": { "node": ">=22" }, "scripts": { "test": "node --test tests/*.test.js tests/*.test.mjs", "bench": "node tools/bench.js --write" } }

@@ -1,5 +1,26 @@
 # P-51D rebuild from original documents
 
+## Factory drawings received on 2026-12-27
+Microfilm of North American Aviation drawings for the P-51B, 733 frames, supplied by LandonGam3r from a forum. Many sheets are marked for the D too. Only figures are taken from them; the scans stay out of this repository.
+
+| Drawing | Frame | Used for |
+|---|---|---|
+| 102-00001 General arrangement | HG 470 | Thrust line 1 degree 45 minutes down, fin set 1 degree to one side, areas |
+| 102-00005 Main fuselage, 102-00006 forward, 102-00007 scoop | HG 471 to 473 | Outer shape: tools/models/p51_lines.py |
+| 102-00008, -00009 Carburettor intake and lower cowl | HG 474, 475 | Read, not used yet |
+| 102-10001, -10007, -10023 Wing installation, rear fillet, centre bulkhead | HG 514 to 517 | Not used yet |
+| 102-14000 Wing assembly, 102-14001 covered wing | HG 518, 519 | Rib stations, rivets that hold the skin |
+| 102-14003 Centre rib, 102-14004 front spar, 102-14005 rear spar | HG 520 to 522 | Web thickness, flanges, depth at the centreline |
+| About 470 small parts, and 100 of engine mount, coolant, fuel cells and cockpit floor | HG 1 to 469 | Not used yet |
+
+**Still missing:** the skin drawings (102-14030, -14034, -14035, -14038, -14701) for sheet thickness, the fuselage assemblies (102-31...) for frames and longerons, tail surfaces (102-2...), and anything drawn for the D alone (canopy, rear deck, 106- and 109- numbers). The set stops at 102-14005, so a later reel should hold them.
+
+**Measurements used:** R&M 2359 (ailerons on a model Mustang wing: lift per radian of aileron 0.70, half of it lost between Mach 0.71 and 0.78) and NACA's flight tests of new ailerons on the XP-51 (roll helix 0.08 at 17 degrees). **To compare next:** R&M 2317, pedal force and rudder angle against sideslip.
+
+**Known gap:** our fin is set at 0.35 degrees (tuned for the simple slipstream model); the drawing says 1 degree.
+
+---
+
 **State in 0.4.0:** step 3 is done as our own model of engine, pipes and frame ([05-inside.md](05-inside.md)); its sizes wait for the factory drawings. **State in 0.3.0:** steps 1, 3 and 4 are done; step 2 is done from the manual's drawings (about half an inch reading error), not yet from the factory tables; step 5 is next. In 0.2.1 the belly and tail were up to 9.2 in off, the wing 8.8 in too high, the canopy about 5 in too tall, the width right within 1 in.
 
 **The manual** (519 pages, LandonGam3r's copy, revised after 2 February 1945) is a source and is not stored in this repository. Pages below are pages of that scan: 17 to 21 dimensions, stations, tanks; 88 wing; 107 to 113 controls; 116 fuselage; 162 engine; 233 to 240 fuel; 246 oil; 253 cooling; 404 and 409 armour and guns; 410 bore sighting.

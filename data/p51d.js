@@ -20,7 +20,7 @@
       span: 11.286, area: 22.30, rootChord: 2.642, tipChord: 1.256,
       x: 0.09, z: 0.317, dihedral: 5 * D, incRoot: 1.0 * D, incTip: -1.0 * D, sections: 7, oswald: 0.91,
       foil: { a0: 5.95, alpha0: -1.1 * D, clmax: 1.60, clmin: -1.05, cd0: 0.0062, k: 0.0030, clD: 0.25, cm0: -0.035, leftStall: 0.98, soft: 1.15 * D },
-      aileron: { from: 0.61, to: 0.976, eff: 0.29 },
+      aileron: { from: 0.61, to: 0.976, eff: 0.375, qRev: 52000, m0: 0.71, m1: 0.78 }, /* eff: roll helix 0.0048 per degree (NACA ACR on the XP-51), 90% of the wing model in R&M 2359; loss above Mach 0.71: R&M 2359 figure 4; qRev, where wing twist cancels the aileron: estimate */
       flap: { from: 0.10, to: 0.60, eff: 0.52, dClmax: 1.05, dCd: 0.105, max: 47 * D }
     },
     htail: { source: 'manual p.1 and figure 2 (area, span, place); tuned (incidence)', span: 4.016, area: 3.81, x: -4.78, z: -0.699, inc: -1.0 * D,
@@ -41,7 +41,7 @@
       ram: 0.80, altLoss: 0.045, switchUpHp: 40, frictionHp: 95, exhaustN: 0.45
     },
     prop: { source: 'report (type); estimate (losses)', diameter: 3.404, z: -0.313, blades: 4, inertia: 95, profile: 0.885,
-      tipM0: 0.90, tipLoss: 0.62, cpFine: 0.045, jWind: 1.05 },
+      tipM0: 0.90, tipLoss: 0.62, cpFine: 0.045, jWind: 1.05, tilt: 1.75 * D /* thrust line 1 deg 45 min nose down: NAA drawing 102-00001, sheet HG 470 */ },
     gear: { source: 'manual figure 1 (places); estimate (springs)', time: 9,
       wheels: [ { x: 0.72, y: -1.803, z: 1.654, k: 190000, c: 17000, brake: true }, { x: 0.72, y: 1.803, z: 1.654, k: 190000, c: 17000, brake: true },
                 { x: -4.40, y: 0, z: 0.454, k: 90000, c: 8000, tail: true } ],

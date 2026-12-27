@@ -151,7 +151,7 @@
       /* power */
       const hp = engine(dt, Math.max(0, vb[0]), Mach), T = propeller(hp, Math.max(0, vb[0]), air.rho);
       const jet = hp > 0 ? E.exhaustN * hp * Math.pow(1.225 / air.rho, 0.25) * clamp(s.rpm / 3000, 0, 1) : 0;
-      push(T + jet, 0, 0, 2.6, 0, P.z);
+      push(T * Math.cos(P.tilt), 0, T * Math.sin(P.tilt), 2.97, 0, P.z); push(jet, 0, 0, 2.6, 0, P.z);
       const om = Math.max(s.rpm, 100) * E.gear * 2 * Math.PI / 60, tq = hp * HP / om;
       M[0] -= tq;                                             /* propeller turns right, airframe rolls left */
       const H = P.inertia * om; M[1] -= r * H; M[2] += q * H; /* gyroscopic reaction */
@@ -162,12 +162,13 @@
       /* lifting sections */
       let lift = 0, wingArea = 0, minAtt = 1; const W = data.wing, fl = s.flap * W.flap.max, sf = Math.sin(fl);
       const agl = Math.max(0.5, h - ground(s.pos[0], s.pos[1])), hb = agl / W.span, ge = 1 / (1 + 0.065 / (hb * hb));
+      const ailEff = W.aileron.eff * Math.max(0.1, 1 - qbar / W.aileron.qRev) * (1 - 0.5 * clamp((Mach - W.aileron.m0) / (W.aileron.m1 - W.aileron.m0), 0, 1.4));
       const aI = s.alphaI, downwash = 1.62 * aI;
       for (const sec of S) {
         const [x, y, z] = sec.r, wash = sec.wash * vi * (sec.kind === 'wing' ? 1.3 : 1.7);
         const u = vb[0] + q * z - r * y + wash, v = vb[1] + r * x - p * z, w = vb[2] + p * y - q * x;
         if (sec.kind === 'wing') {
-          const dl = sec.ail * -sec.side * dA, d = dl * W.aileron.eff + sec.flap * W.flap.eff * Math.sin(Math.min(fl, 0.55)) * 0.95;
+          const dl = sec.ail * -sec.side * dA, d = dl * ailEff + sec.flap * W.flap.eff * Math.sin(Math.min(fl, 0.55)) * 0.95;
           lift += section(sec, u, v * sec.down[1] + w * sec.down[2], d, sec.flap * W.flap.dClmax * Math.min(1, sf / 0.72) + sec.flap * W.flap.eff * 0, sec.flap * W.flap.dCd * sf * sf + sec.ail * 0.012 * Math.abs(dl), aI, Mach, dt);
           wingArea += sec.area; if (sec.att < minAtt) minAtt = sec.att;
         } else if (sec.kind === 'htail') {

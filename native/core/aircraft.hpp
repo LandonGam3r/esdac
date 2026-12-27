@@ -72,19 +72,20 @@ public:
 
     const double hp = engine(dt, std::max(0.0, vb.x), Mach), T = propeller(hp, std::max(0.0, vb.x), air.rho);
     const double jet = hp > 0 ? data.engine.exhaustN * hp * std::pow(1.225 / air.rho, 0.25) * clampd(rpm / 3000, 0, 1) : 0;
-    push({T + jet, 0, 0}, {2.6, 0, data.prop.z});
+    push({T * std::cos(data.prop.tilt), 0, T * std::sin(data.prop.tilt)}, {2.97, 0, data.prop.z}); push({jet, 0, 0}, {2.6, 0, data.prop.z});
     const double om = std::max(rpm, 100.0) * data.engine.gear * 2 * PI / 60, tq = hp * HP / om; M.x -= tq;
     const double H = data.prop.inertia * om; M.y -= r * H; M.z += qq * H;
     const double aP = clampd(std::atan2(vb.z, std::max(20.0, vb.x)), -0.5, 0.5), bP = clampd(std::atan2(vb.y, std::max(20.0, vb.x)), -0.5, 0.5), pf = std::max(0.0, T) * data.prop.diameter * 0.16; M.z -= pf * aP; M.y -= pf * bP;
     const double propA = PI * data.prop.diameter * data.prop.diameter / 4, vi = out.vi, swirl = hp > 0 ? 0.42 * tq / (air.rho * propA * std::max(25.0, vb.x + vi) * 1.1) : 0;
 
     const auto &W = data.wing; const double fl = flap * W.flapMax, sf = std::sin(fl), gh = ground(pos.x, pos.y), agl = std::max(0.5, h - gh), hb = agl / W.span, ge = 1 / (1 + 0.065 / (hb * hb)), aI = alphaI;
-    double lift = 0, wingArea = 0, minAtt = 1;
+    // ailerons lose strength as the wing twists and when the flow over them breaks down near the speed of sound
+    const double ailEff = W.ailEff * std::max(0.1, 1 - qbar / W.ailRev) * (1 - 0.5 * clampd((Mach - W.ailM0) / (W.ailM1 - W.ailM0), 0, 1.4)); double lift = 0, wingArea = 0, minAtt = 1;
     for (auto &s : sec) {
       if (s.kind == Section::Wing) wingArea += s.area; if (s.gone) { s.cl = s.lift = 0; continue; }
       const double wash = s.wash * vi * (s.kind == Section::Wing ? 1.3 : 1.7), u = vb.x + qq * s.r.z - r * s.r.y + wash, v = vb.y + r * s.r.x - p * s.r.z, ww = vb.z + p * s.r.y - qq * s.r.x;
       if (s.kind == Section::Wing) {
-        const double dl = s.ail * -s.side * dA, d = dl * W.ailEff + s.flap * W.flapEff * std::sin(std::min(fl, 0.55)) * 0.95;
+        const double dl = s.ail * -s.side * dA, d = dl * ailEff + s.flap * W.flapEff * std::sin(std::min(fl, 0.55)) * 0.95;
         lift += surface(s, u, v * s.down.y + ww * s.down.z, d, s.flap * W.flapClmax * std::min(1.0, sf / 0.72), s.flap * W.flapCd * sf * sf + s.ail * 0.012 * std::fabs(dl), aI, Mach, dt); minAtt = std::min(minAtt, s.att);
       } else if (s.kind == Section::HTail) surface(s, u, ww, -dE * data.htail.eff, 0.25 * std::fabs(dE), 0.01 * dE * dE, 1.62 * aI * ge + own(s, data.htail.ar), Mach, dt);
       else surface(s, u, v - swirl * s.wash, dR * data.vtail.eff, 0.25 * std::fabs(dR), 0.01 * dR * dR, own(s, data.vtail.ar), Mach, dt);

@@ -101,7 +101,7 @@ func damage(sc: PackedFloat32Array, soot: float) -> void:
 	parts["rudder"].visible = not broken.has("fin0")
 
 func restore() -> void:
-	broken.clear(); tear(PackedInt32Array([0, 0, 0, 0, 0, 0])); for p in parts: parts[p].visible = true
+	broken.clear(); tear(PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])); for p in parts: parts[p].visible = true
 	set_inside(inside)
 
 ## a loose copy of the parts that just came off
@@ -170,13 +170,13 @@ func cutaway(v: int) -> void:
 		for m in ([parts[p]] if parts[p] is MeshInstance3D else parts[p].find_children("*", "MeshInstance3D", true, false)):
 			if m != sight and not p in ["pilot", "head"]: m.material_override = _ghost if v else null; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if v or p == "disc" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
-var torn := PackedInt32Array([0, 0, 0, 0, 0, 0])
+var torn := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 var torn_mat: ShaderMaterial
 var bones: MeshInstance3D
 static var _bone: StandardMaterial3D
 ## skin strips that were carried away: cut them out of the picture and show the ribs and spars underneath
 func tear(t: PackedInt32Array) -> void:
-	if t == torn or t.size() < 6: return
+	if t == torn or t.size() < 12: return
 	torn = t; if torn_mat == null:
 		torn_mat = mats()["wing"].duplicate(); torn_mat.set_shader_parameter("peel", true)
 		for p in parts: if p.begins_with("wing"): for m in ([parts[p]] if parts[p] is MeshInstance3D else parts[p].find_children("*", "MeshInstance3D", true, false)): for i in m.mesh.get_surface_count(): if m.mesh.surface_get_name(i) == "wing": m.set_surface_override_material(i, torn_mat)

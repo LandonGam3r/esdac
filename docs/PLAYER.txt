@@ -1,7 +1,7 @@
-LOAD PATH 0.6.1
+E.S.D.A.C. AI RESEARCH APPLICATION 0.7.0
 
 START
-Unzip the whole folder and run LoadPath.exe.
+Unzip the whole folder and run ESDAC.exe.
 Windows may show "Windows protected your PC", because the program is not signed. Choose More info, then Run anyway.
 Needs 64-bit Windows and a graphics card with an up-to-date Direct3D 12 or Vulkan driver.
 The first start takes longer while the graphics card prepares the shaders.
@@ -25,7 +25,7 @@ Your fights count in their records. Your squadron is kept when you update.
 
 DISCORD
 Works by itself when Discord is running. Discord lab in the menu shows what is sent, and turns it off.
-The pictures come from the project's page on GitHub; the game checks once at the start whether they are there.
+For the first half minute the intro is shown. The pictures come from the project's page on GitHub; the game checks once at the start whether they are there.
 
 IF SOMETHING GOES WRONG
 Settings > Open the log folder. Send flight-log.txt and the newest file in the logs folder.

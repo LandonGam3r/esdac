@@ -13,14 +13,14 @@ inline AircraftData p51d() {
   d.schema = ${d.schema}; d.name = "${d.name}";
   d.gross = ${n(d.mass.gross)}; d.fuel = ${n(d.mass.fuel)};
   d.ixx = ${n(d.inertia.xx)}; d.iyy = ${n(d.inertia.yy)}; d.izz = ${n(d.inertia.zz)}; d.ixz = ${n(d.inertia.xz)};
-  d.wing = {${[W.span, W.area, W.rootChord, W.tipChord, W.x, W.z, W.dihedral, W.incRoot, W.incTip].map(n).join(', ')}, ${W.sections}, ${n(W.oswald)}, ${foil(W.foil)}, ${[W.aileron.from, W.aileron.to, W.aileron.eff, W.flap.from, W.flap.to, W.flap.eff, W.flap.dClmax, W.flap.dCd, W.flap.max].map(n).join(', ')}};
+  d.wing = {${[W.span, W.area, W.rootChord, W.tipChord, W.x, W.z, W.dihedral, W.incRoot, W.incTip].map(n).join(', ')}, ${W.sections}, ${n(W.oswald)}, ${foil(W.foil)}, ${[W.aileron.from, W.aileron.to, W.aileron.eff, W.flap.from, W.flap.to, W.flap.eff, W.flap.dClmax, W.flap.dCd, W.flap.max, W.aileron.qRev, W.aileron.m0, W.aileron.m1].map(n).join(', ')}};
   d.htail = {${[H.span, H.area, H.x, H.z, H.inc].map(n).join(', ')}, ${foil(H.foil)}, ${n(H.eff)}, ${n(H.ar)}};
   d.vtail = {${[V.height, V.area, V.x, V.z, V.inc].map(n).join(', ')}, ${foil(V.foil)}, ${n(V.eff)}, ${n(V.ar)}};
   d.body = {${[B.cdA, B.sideArea, B.sideCd, B.sideX, B.munkPitch, B.munkYaw, B.yawDamp, B.gearCdA].map(n).join(', ')}};
   d.wave = {${[d.wave.m0, d.wave.k1, d.wave.m1, d.wave.k2].map(n).join(', ')}};
   d.ctl = {${[C.aileron, C.elevUp, C.elevDown, C.rudder, C.qAileron, C.qElevator, C.qRudder, C.rate].map(n).join(', ')}};
   d.engine = {${[E.gear, E.idleRpm, E.maxRpm, E.milMap, E.wepMap].map(n).join(', ')}, {${[E.low.k, E.low.m0, E.low.pCrit].map(n).join(', ')}}, {${[E.high.k, E.high.m0, E.high.pCrit].map(n).join(', ')}}, ${[E.ram, E.altLoss, E.switchUpHp, E.frictionHp, E.exhaustN].map(n).join(', ')}};
-  d.prop = {${[P.diameter, P.inertia, P.profile, P.tipM0, P.tipLoss, P.cpFine, P.jWind, P.z].map(n).join(', ')}};
+  d.prop = {${[P.diameter, P.inertia, P.profile, P.tipM0, P.tipLoss, P.cpFine, P.jWind, P.z, P.tilt].map(n).join(', ')}};
   d.cgBelow = ${n(d.cgBelow)};
   d.gearTime = ${n(d.gear.time)};
   d.wheels = {${d.gear.wheels.map(w => `{${[w.x, w.y, w.z, w.k, w.c].map(n).join(', ')}, ${!!w.brake}, ${!!w.tail}}`).join(', ')}};

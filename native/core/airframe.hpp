@@ -1,15 +1,15 @@
 // Stress in the airframe, element by element: spar caps, webs, skin strips and rivet rows of the wing, and longerons,
 // skin panels and rivet rows of the fuselage. The loads are the ones the aircraft feels at that moment. When an element
 // gives way its neighbours carry the load in the next step, so damage spreads (or stops) by itself.
-// Layout: manual AN 01-60JE-2 (main spar, aft spar, pressed ribs, stringers, stressed Alclad skin; four longerons; ribs
-// known at stations 27, 75, 125, tip joint). Total strength: real P-51D wings broke at 89,600 lb (NACA TM 1397).
-// The size of each cap and sheet is worked back from that and marked (e) until the factory drawings replace it.
+// Layout: manual AN 01-60JE-2. Ribs, spar webs and rivets of the wing: factory drawings NAA 102-14001 (covered wing), 102-14004
+// (front spar) and 102-14005 (rear spar) of the P-51B, whose main structure the D kept. Total strength: real P-51D wings broke at
+// 89,600 lb (NACA TM 1397); the caps are worked back from that. Skins inboard of station 135.5 and the fuselage: estimates (e).
 #pragma once
 #include "vec.hpp"
 namespace ww2 {
 struct Airframe {
-  static constexpr int WB = 11, WE = 18, FB = 12, FE = 12, N = 2 * WB * WE + FB * FE; static constexpr double INCH = 0.0254, HALF = 217.2 * INCH;
-  static double rib(int i) { static const double S[WB + 1] = {0, 13, 27, 44, 61.6, 75, 101, 125, 150, 175, 197, 217.2}; return S[i] * INCH; }
+  static constexpr int WB = 18, WE = 18, FB = 12, FE = 12, N = 2 * WB * WE + FB * FE; static constexpr double INCH = 0.0254, HALF = 217.2 * INCH;
+  static double rib(int i) { static const double S[WB + 1] = {0, 27, 38.5, 50, 61.5, 75, 85.5, 93.5, 100.5, 108.8125, 117.125, 125.5, 135.5, 145.5, 155.5, 166.5, 178.5, 190.4375, 217.2}; return S[i] * INCH; }
   static double frame(int i) { static const double S[FB + 1] = {80, 98, 115, 132, 150, 167, 184, 204.6, 228, 250, 270, 290, 317}; return S[i]; } // fuselage stations in inches
   // wing elements: 0 1 main caps (upper, lower), 2 3 rear caps, 4 main web, 5 rear web, 6-8 upper skin (nose, middle, aft), 9-11 lower skin, 12-14 upper rivet rows (main spar, stringer, rear spar), 15-17 lower rows
   // fuselage elements: 0-3 longerons (upper left, upper right, lower left, lower right), 4-7 skin (top, right, bottom, left), 8-11 rivet rows along the longerons
@@ -28,7 +28,9 @@ struct Airframe {
   void holeBody(double fs, double y, double z, double k) { const int b = frameAt(fs), p = std::fabs(z) > std::fabs(y) * 1.2 ? (z < 0 ? 0 : 2) : (y > 0 ? 1 : 3); hurt(body(b, 4 + p), 0.055 * k); static const int Q[4][2] = {{0, 1}, {1, 3}, {2, 3}, {0, 2}}; const double edge = std::fabs(std::fabs(z) - std::fabs(y) * 1.2); if (edge < 0.06) hurt(body(b, 8 + Q[p][z > 0 ? 1 : 0]), 0.10 * k); }
   void hurt(int i, double k) { left[i] = std::max(0.0f, left[i] - float(k)); }
   static double chord(double y) { return 2.642 + (1.256 - 2.642) * std::fabs(y) / HALF; }
-  static double depth(double y) { const double e = std::fabs(y) / HALF; return (0.152 + (0.114 - 0.152) * e) * chord(y) * 0.95; } // at the main spar
+  static double depth(double y) { const double e = std::fabs(y) / HALF; return (0.1668 + (0.114 - 0.1668) * e) * chord(y) * 0.95; } // at the main spar: 16.48 in at the centreline (102-14004)
+  // rivets that hold the skin, as shear strength in N for each 19 mm: 3/16 in inboard of station 75, 1/8 in outboard, counted on 102-14001
+  static double rivets(int b, int row) { const bool in = rib(b) < 74 * INCH; return row == 0 ? (in ? 7440 : rib(b) < 135 * INCH ? 3452 : 2500) : row == 2 ? (in ? 5660 : 3452) : 3452; }
 
   // lift, pitching moment per metre of span at each bay (upwards positive), g: load factor along the body's up axis
   void stepWing(int s, double dt, const double *lift, const double *mom, double fuel, double ammo, double g) {
@@ -44,8 +46,8 @@ struct Airframe {
       const double cw = h * z.web * std::max(0.02, double(e[4])), cr = hr * z.web2 * std::max(0.02, double(e[5])), q1 = std::fabs(V) * cw / (cw + cr) / h, q2 = std::fabs(V) * cr / (cw + cr) / hr; const double sk[2] = {std::min(e[6], e[9]), std::min(std::min(e[7], e[8]), std::min(e[10], e[11]))}, A1 = 0.25 * c * h * 0.72, A2 = 0.36 * c * h * 0.88, k1 = A1 * A1 * (sk[0] > 0.12 ? sk[0] : 0), k2 = A2 * A2 * (sk[1] > 0.12 ? sk[1] : 0), K = k1 + k2, qt1 = K > 0 ? std::fabs(T) * k1 / K / (2 * A1) : 0, qt2 = K > 0 ? std::fabs(T) * k2 / K / (2 * A2) : 0, open = K > 0 ? 0 : std::fabs(T) / (h * 0.36 * c);
       r[4] = float((q1 + std::fabs(qt1 - qt2) + open) / (z.web * std::max(0.05, double(e[4])) * 255e6)); r[5] = float((q2 + qt2 + open) / (z.web2 * std::max(0.05, double(e[5])) * 255e6));
       for (int k = 0; k < 6; k++) { const double q = k % 3 ? qt2 : qt1, t = z.t * std::max(0.04, double(e[6 + k])); r[6 + k] = float(std::hypot(double(r[6 + k]), q / (t * 230e6))); }
-      // rivet rows: shear flow along them, and the suction on the skin trying to lift it off. Two 1/8 in rivets every 3/4 in
-      const double suck = std::max(0.0, lift[b] / c), pt = 0.019, wide = 0.18 * c; for (int k = 0; k < 6; k++) { const bool top = k < 3; const int j = k % 3; const double shear = (j == 0 ? std::fabs(qt1 - qt2) + q1 * 0.35 : j == 1 ? qt2 : qt2 + q2 * 0.35) * pt, pull = suck * (top ? 1.15 : 0.12) * wide * pt * 1.6; r[12 + k] = float(std::hypot(shear / 3452, pull / 2300) / std::max(0.05, double(e[12 + k]))); }
+      // rivet rows: shear flow along them, and the suction on the skin trying to lift it off. 
+      const double suck = std::max(0.0, lift[b] / c), pt = 0.019, wide = 0.18 * c; for (int k = 0; k < 6; k++) { const bool top = k < 3; const int j = k % 3; const double shear = (j == 0 ? std::fabs(qt1 - qt2) + q1 * 0.35 : j == 1 ? qt2 : qt2 + q2 * 0.35) * pt, pull = suck * (top ? 1.15 : 0.12) * wide * pt * 1.6; r[12 + k] = float(std::hypot(shear / rivets(b, j), pull / (rivets(b, j) * 0.667)) / std::max(0.05, double(e[12 + k]))); }
       for (int k = 0; k < WE; k++) { if (r[k] > worst) worst = r[k], worstAt = wing(s, b, k); if (r[k] > 1 && e[k] > 0) e[k] = std::max(0.0f, e[k] - float(dt * (4 + 30 * (r[k] - 1)))); }
       // a strip with its rivets gone on one side lifts in the airflow and is carried away
       for (int k = 0; k < 6; k++) { float &sk_ = e[6 + k]; const int o = k < 3 ? 12 : 15, j = k % 3; if (sk_ < 0) continue; const float ra = j ? e[o + j - 1] : 1, rb = e[o + j]; const double hold = std::min(ra, rb), wind = suck * (k < 3 ? 1.0 : 0.35); if (sk_ > 0 && ((hold < 0.10 && wind > 900) || sk_ < 0.06 || (sk_ < 0.55 && wind * (1 - sk_) > 9000))) { sk_ = 0; hurt(wing(s, b, o + j), 0.25); if (j) hurt(wing(s, b, o + j - 1), 0.25); if (offs < 8) off[offs++] = {s, b, k}; } }
@@ -66,10 +68,10 @@ struct Airframe {
   double wingLeft(int s, int b) const { return std::min(left[wing(s, b, 0)], left[wing(s, b, 1)]); }
 private:
   struct Size { double cap, cap2, web, web2, t, skin[3]; };
-  // Sheet thicknesses are typical for the type (e); caps are sized so that each bay reaches its limit at the load that broke real wings.
+  // Caps are sized so that the wing gives way at the load that broke real ones (1.22 is fitted); the outer wing also carries the ailerons in a rolling pull-out (e).
   static const Size &size(int b) { static Size S[WB]; static bool ready = false; if (!ready) { ready = true; const double half = 89600 * 0.45359237 * G0 / 2; double V[WB + 1] = {}, M[WB + 1] = {}; double all = 0; for (int i = 0; i < WB; i++) { const double y = (rib(i) + rib(i + 1)) / 2; all += chord(y) * std::sqrt(1 - 0.72 * y * y / HALF / HALF) * (rib(i + 1) - rib(i)); }
       for (int i = WB - 1; i >= 0; i--) { const double y = (rib(i) + rib(i + 1)) / 2, dy = rib(i + 1) - rib(i), c = chord(y), n = half / (9760 * 0.45359237 / 2 * G0); double w = 470 * (c / 2.642) * dy / (HALF * 0.74); auto put = [&](double kg, double a, double z) { w += kg * std::max(0.0, std::min(rib(i + 1), z * INCH) - std::max(rib(i), a * INCH)) / ((z - a) * INCH); }; put(245, 13, 72); put(230, 77, 128); put(215, 44, 75); const double L = half * chord(y) * std::sqrt(1 - 0.72 * y * y / HALF / HALF) * dy / all - w * G0 * n; M[i] = M[i + 1] + V[i + 1] * dy + L * dy / 2; V[i] = V[i + 1] + L;
-        Size &z = S[i]; const double h = depth(y), hr = h * 0.72; z.t = i < 5 ? 0.00130 : i < 8 ? 0.00102 : 0.00081; z.web = i < 5 ? 0.0032 : i < 8 ? 0.0020 : 0.0011; z.web2 = z.web * 0.6; for (int k = 0; k < 3; k++) z.skin[k] = z.t * (k ? 0.18 : 0.25) * c * (k ? 1.35 : 0.8); // stringers add to the middle strips
-        double Is = 0; for (int k = 0; k < 3; k++) { const double zk = h * (k == 0 ? 0.42 : k == 1 ? 0.47 : 0.40); Is += z.skin[k] * (0.55 + 0.85) * zk * zk; } const double need = std::max(0.0, M[i]) * (h / 2) / 393e6 - Is; const double unit = 2 * h * h / 4 + 0.45 * 2 * hr * hr / 4; z.cap = std::max(i < 8 ? 2.0e-4 : 1.0e-4, need / unit) * 2.05; z.cap2 = z.cap * 0.45; } } return S[b]; }
+        Size &z = S[i]; const double h = depth(y), hr = h * 0.72; const double st = y / INCH; z.t = st < 75 ? 0.00130 : st < 190.4 ? 0.040 * INCH : 0.032 * INCH; z.web = (st < 64.5 ? 0.125 : st < 110 ? 0.250 : st < 117 ? 0.227 : 0.102) * INCH; z.web2 = (st < 125 ? 0.064 : 0.051) * INCH; /* webs 0.125 to station 110 and 0.102 beyond, joined by 0.125 plates */ for (int k = 0; k < 3; k++) z.skin[k] = z.t * (k ? 0.18 : 0.25) * c * (k ? 1.35 : 0.8); // stringers add to the middle strips
+        double Is = 0; for (int k = 0; k < 3; k++) { const double zk = h * (k == 0 ? 0.42 : k == 1 ? 0.47 : 0.40); Is += z.skin[k] * (0.55 + 0.85) * zk * zk; } const double need = std::max(0.0, M[i]) * (h / 2) / 393e6 * 1.22 * (1 + 0.6 * clampd((st - 85) / 55, 0, 1)) - Is; const double unit = 2 * h * h / 4 + 0.45 * 2 * hr * hr / 4; z.cap = std::max(2.25 * (st < 110 ? 0.125 : 0.102) * INCH * INCH, need / unit);  z.cap2 = z.cap * 0.45; } } return S[b]; }
 };
 }

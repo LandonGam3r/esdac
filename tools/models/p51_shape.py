@@ -2,7 +2,7 @@
 Measured from the manual AN 01-60JE-2 (1945): figure 1 (three views), figure 2 (stations) and the table of principal dimensions.
 Lengths there are inches: FS = fuselage station, WL = height above the reference line, BL = distance from the centreline."""
 import os, sys, json, numpy as np
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from meshlib import Mesh
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from meshlib import Mesh; import p51_lines
 D = np.pi / 180; lerp = lambda a, b, t: a + (b - a) * t
 WPX, WS, FPX, FW, FH = 356., 4096, 413., 4096, 2048   # pixels per metre and sheet sizes, shared with p51_paint.py
 def cubic(rows, k):
@@ -17,11 +17,32 @@ FUS = [(z, w * IN, t * IN, b * IN, et, eb, y * IN) for z, w, t, b, et, eb, y in 
     (-7.25, 14.0, 12.2, -20.5, 2.0, 2.0, -3), (0, 15.2, 13.7, -24.0, 2.05, 2.1, -4), (11.6, 16.0, 15.5, -27.4, 2.15, 2.3, -4), (30.5, 16.8, 18.0, -30.8, 2.3, 2.5, -4), (47, 17.3, 19.2, -32.4, 2.4, 2.6, -4), (64, 17.5, 20.1, -33.4, 2.5, 2.6, -4), (82.6, 17.5, 20.5, -34.0, 2.5, 2.6, -4), (97.7, 17.5, 20.5, -34.4, 2.5, 2.6, -4),
     (112, 17.5, 19.8, -34.2, 2.5, 2.5, -4), (125, 17.5, 18.6, -33.8, 2.5, 2.5, -4), (141, 17.5, 18.2, -33.1, 2.5, 2.5, -4), (161, 17.1, 19.2, -32.3, 2.4, 2.4, -3.5), (178, 16.3, 21.0, -31.8, 2.3, 2.3, -3), (189, 15.6, 22.0, -31.4, 2.2, 2.2, -2.5), (204.6, 14.3, 20.9, -30.8, 2.1, 2.15, -2), (212, 13.6, 20.6, -30.0, 2.05, 2.1, -1.5), (224, 12.4, 20.1, -27.4, 2.0, 2.1, 0), (239.6, 11.1, 19.4, -21.9, 2.0, 2.0, 1), (252, 10.1, 19.0, -18.8, 2.0, 2.0, 2), (269, 8.7, 18.4, -16.7, 2.0, 2.0, 3),
     (286, 7.1, 17.2, -14.3, 2.0, 2.0, 3.5), (300, 5.5, 15.8, -12.1, 2.0, 2.0, 3.5), (317, 3.3, 13.8, -9.1, 2.0, 2.0, 3), (327, 2.0, 12.4, -7.3, 2.0, 2.0, 3)]]]
-FZ = cubic(FUS, 5)
-def ring(row, n=20):
-    """right half of a fuselage section from top (0) to bottom"""
+def old_ring(row, n=20):
+    """right half of a section from top (0) to bottom, as the manual's outline gives it"""
     z, w, t, b, et, eb, y0 = row; a = np.linspace(np.pi / 2, -np.pi / 2, 2 * n + 1); c, s = np.cos(a), np.sin(a); e = np.where(s >= 0, et, eb); x = w * np.abs(c) ** (2 / e); y = np.where(s >= 0, y0 + (t - y0) * np.abs(s) ** (2 / e), y0 - (y0 - b) * np.abs(s) ** (2 / e)); x[0] = x[-1] = 0; return np.c_[x, y, np.full_like(x, z)]
-def fus_x(z, y): R = [np.interp(z, FZ[:, 0], FZ[:, i]) for i in range(7)]; s = (y - R[6]) / ((R[2] - R[6]) if y >= R[6] else (R[6] - R[3])); e = R[4] if y >= R[6] else R[5]; return R[1] * max(0., 1 - abs(s) ** e) ** (1 / e)
+def _sections():
+    """the factory's half breadths where they hold for the P-51D, the manual's outline above the sill and under the wing"""
+    from scipy.interpolate import PchipInterpolator as Pchip
+    o = []
+    for f, (pts, top, bot) in sorted(p51_lines.stations().items()):
+        old = old_ring([np.interp(Zs_(f), FZ0[:, 0], FZ0[:, i]) for i in range(7)]) / IN; Y, X = old[::-1, 1], old[::-1, 0]; ox = lambda y: np.interp(y, Y, X); t, b, hi, lo = top, bot, 99, -99
+        if f > 97: t = min(old[0, 1], top); hi = 10 if f < 270 else 5 if f < 295 else 0
+        if bot is None: b, lo = old[-1, 1], -10
+        elif 60 < f < 160: b, lo = min(bot, old[-1, 1]), -20
+        P = dict(q for q in pts if lo <= q[0] <= hi and b < q[0] < t); ymax, ymin = max(P), min(P)
+        if hi < 99: # keep the way the old curve closes, joined to the last factory width
+            for u in np.linspace(.12, .97, 9): y = ymax + (t - ymax) * u; yo = ymax + (old[0, 1] - ymax) * u; P[y] = P[ymax] * ox(yo) / ox(ymax)
+        if lo > -99:
+            for u in np.linspace(.12, .97, 9): y = ymin + (b - ymin) * u; yo = ymin + (old[-1, 1] - ymin) * u; P[y] = P[ymin] * ox(yo) / ox(ymin)
+        P[t] = P[b] = 0.; ys = np.array(sorted(P)); g = Pchip(ys, np.array([P[y] for y in ys]) ** 2); yy = b + (t - b) * (1 - np.cos(np.linspace(0, np.pi, 400))) / 2; xx = np.sqrt(np.maximum(g(yy), 0)); c = np.c_[xx, yy][::-1]
+        L = np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))]; q = np.r_[0, np.cumsum(np.hypot(*np.diff(old[:, :2], axis=0).T))]; q = q / q[-1] * L[-1]; o.append([Zs_(f), *(np.interp(q, L, c[:, 0]) * IN), *(np.interp(q, L, c[:, 1]) * IN)]) # same share of the way round as before
+    return cubic(o, 5)
+FZ0 = cubic(FUS, 5); SEC = _sections(); _m = 41
+FZ = np.array([[r[0], r[1:1 + _m].max(), r[1 + _m], r[2 * _m], *[np.interp(r[0], FZ0[:, 0], FZ0[:, i]) for i in (4, 5)], r[1 + _m + int(np.argmax(r[1:1 + _m]))]] for r in SEC])
+def ring(row):
+    """right half of a fuselage section from top (0) to bottom, at the place of this row"""
+    z = row[0]; i = int(np.clip(np.searchsorted(SEC[:, 0], z) - 1, 0, len(SEC) - 2)); a, b = SEC[i], SEC[i + 1]; q = a + (b - a) * np.clip((z - a[0]) / (b[0] - a[0]), 0, 1); return np.c_[q[1:1 + _m], q[1 + _m:], np.full(_m, z)]
+def fus_x(z, y): r = ring([z]); return float(np.interp(y, r[::-1, 1], r[::-1, 0]))
 def thick(x): x = np.asarray(x, float); xm = .39; return np.where(x < xm, np.sqrt(np.maximum(0, 1 - ((xm - x) / xm) ** 2)) ** 1.08, 1 - ((np.maximum(x, xm) - xm) / (1 - xm)) ** 1.72 * (1 - .012)) / 2
 HALF, Y0, DI = 217.2 * IN, -26.5 * IN, 5 * D   # wing reference line 26 1/2 in below; rounded tip adds .125 m, span 37 ft 5/16 in
 def wing(s, e): ch = lerp(2.642, 1.256, e); lex = max(0., .283 - e) / .2025 * .267; le = -.09 - .25 * ch - lex; return dict(x=s * e * HALF, y=Y0 + e * HALF * np.tan(DI), le=le, te=-.09 + .75 * ch, t=lerp(.152, .114, e), tw=lerp(1, -1, e) * D)
@@ -68,10 +89,13 @@ def build():
     fu = lambda P: np.stack([(P[..., 2] + 3.35) * FPX / FW, (4.66 + (P[..., 0] * .35 + .15)) * FPX / FH], -1)
     TY = -.043; loft('spin', 'spinner', [(Zs_(f), r, TY + r, TY - r) for f, r in ((-33, .004), (-32.4, .058), (-31, .114), (-26.3, .200), (-18.9, .277), (-11.6, .329), (-6.6, .352))], 32, lambda P: np.stack([P[..., 0] + .5, P[..., 1] + .5], -1), 2, k=4)
     # belly scoop with lip, dark mouth and exit, outline from figure 2
-    sc = [(Zs_(f), w, t * IN, b * IN) for f, w, t, b in ((129.5, .262, -35.2, -40.0), (131.5, .285, -34.8, -41.4), (135, .300, -34.2, -42.5), (144, .318, -33, -44.2), (154, .330, -31.5, -44.7), (165, .333, -30, -43.8), (176, .325, -28, -42.0), (193, .290, -25, -38.2), (205, .245, -22, -34.9))]; loft('body', 'fus', sc, 30, fu, 3.2)
-    m = sc[0]; loft('body', 'dark', [m, (m[0] + .05, m[1] - .018, m[2] - .012, m[3] + .012), (m[0] + .40, m[1] - .03, m[2] - .01, m[3] + .02)], 30, None, 3.2, flip=False); M.quad('body', 'mesh', *[(x, y, m[0] + .42) for x, y in ((-.23, m[3] + .02), (.23, m[3] + .02), (.23, m[2]), (-.23, m[2]))])
-    loft('body', 'dark', [(Zs_(190), .22, -26 * IN, -37 * IN), (Zs_(205), .235, -22 * IN, -34.4 * IN)], 24, None, 3.2, flip=False)
-    M.box('radflap', 'wing', (-.21, -.895, Zs_(205)), (.21, -.882, Zs_(222))); rig['radflap'] = dict(p=[0, -.885, Zs_(205)], a=[1, 0, 0])
+    def scoop(mat, rows, seg, flip, ex=2.75):
+        R = cubic(rows, 4); P = []
+        for f, w, t, b, k in R: a = np.linspace(0, 2 * np.pi, seg + 1); c, q = np.cos(a), np.sin(a); y = (t + b) / 2 + (t - b) / 2 * np.sign(q) * np.abs(q) ** (2 / ex); P.append(np.c_[w * np.sign(c) * np.abs(c) ** (2 / ex) * IN, y * IN, [Zs_(f + k * (-36.075 - v)) for v in y]])
+        P = np.array(P); M.grid('body', mat, P, fu(P) if mat == 'fus' else np.stack([P[..., 2], P[..., 1]], -1) * .3, flip=flip)
+    scoop('fus', p51_lines.SCOOP, 36, True); f, w, t, b, k = p51_lines.SCOOP[0]; scoop('dark', [(f, w, t, b, k), (f + 2, w - .5, t - .3, b + .3, k), (f + 16, w - 1.2, t + 1.5, b + .4, k)], 36, False); M.quad('body', 'mesh', *[(x, y, Zs_(145)) for x, y in ((-.30, -42 * IN), (.30, -42 * IN), (.30, -34.5 * IN), (-.30, -34.5 * IN))])
+    loft('body', 'dark', [(Zs_(190), .27, -26 * IN, -37 * IN), (Zs_(205), .285, -22 * IN, -34.4 * IN)], 24, None, 3.2, flip=False)
+    M.box('radflap', 'wing', (-.27, -.895, Zs_(205)), (.27, -.882, Zs_(222))); rig['radflap'] = dict(p=[0, -.885, Zs_(205)], a=[1, 0, 0])
     # carburettor intake under the spinner
     M.tube('body', 'dark', [(0, -.452, Zs_(-7.6)), (0, -.46, Zs_(2))], [.066, .06], 16)
     EY = .095

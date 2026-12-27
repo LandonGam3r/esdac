@@ -41,6 +41,9 @@
 | FR-26 | After a graphics crash the next start uses the other driver | Must | by reading; to be confirmed on the PC |
 | FR-27 | The Discord picture can show the moment itself, without storing files or secrets | Could | tests/live-card.test.mjs |
 | FR-28 | An undamaged computer pilot does not fly into the ground | Must | native/tests |
+| FR-29 | The structure of the wing follows the factory drawings: rib stations, webs, rivets | Must | native/tests, docs/04-p51-sources.md |
+| FR-30 | The presence opens with a moving intro in its first updates | Should | game/tools/test_settings.gd |
+| FR-31 | Roll follows wartime measurements | Must | native/tests |
 | NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground |
 | NFR-5 | All physics under 1 ms a frame with ten aircraft | Must | measured 0.34 ms on the build machine |
 | UP-4 | Old settings files are migrated, newer ones still load, the old file is backed up | Must | game/tools/test_settings.gd |

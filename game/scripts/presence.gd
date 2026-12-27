@@ -1,11 +1,13 @@
 class_name Presence extends RefCounted
 ## Shows on Discord what the aircraft is doing. Pages of telemetry take turns; news goes first; numbers are
 ## looked ahead to the middle of the time Discord will show them. See docs/MAINTENANCE.md.
-const TITLE := "Load Path"
-const VERSION := "0.6.1"
+const TITLE := "E.S.D.A.C." ## the short name, shown in Discord
+const FULL := "E.S.D.A.C. AI Research Application"
+const VERSION := "0.7.0"
 const APP_ID := "1586740208001482879" ## built-in Discord application ID; the one in the settings goes first
 const PICTURE := ["", "loop", "immelmann", "split_s", "aileron_roll", "barrel_roll", "break_turn", "sustained_turn", "zoom_climb", "steep_dive", "dive_pullout", "stall"]
-const MEDIA := "https://raw.githubusercontent.com/LandonGam3r/load-path/main/media/" ## pictures on the project's GitHub page, used once they can be reached
+const MEDIA := "https://raw.githubusercontent.com/LandonGam3r/esdac/main/media/" ## pictures on the project's GitHub page, used once they can be reached
+const INTRO := {"id": "intro", "details": "AI Research Application", "state": "Version " + VERSION, "pic": "intro"}
 var online := false
 var sent := [] ## when the last updates went out: Discord takes at most 5 in 20 seconds
 var pipe := DiscordPresence.new()
@@ -17,6 +19,7 @@ var count := 0
 var turn := 0
 var peek := 0.0
 var shown := {} ## the page that is on Discord now, for the lab
+var greet := 2 ## the moving intro is the picture of the first updates after the start
 var told := "" ## news already shown
 var asked := false ## a look ahead is on its way
 var guess := {} ## the look ahead that is being checked against what really happens
@@ -118,6 +121,7 @@ func tick(dt: float, g: Node) -> void:
 		if guess.is_empty(): guess = {"due": g.r.time + 7.5, "alt": a.alt, "ias": a.ias, "alt0": plain.alt, "ias0": plain.ias}
 	var n := news(f); var p: Dictionary
 	if n and n.key != told: told = n.key; p = n
+	elif greet > 0 and online: greet -= 1; p = INTRO
 	else: var L := pages(f); p = L[turn % L.size()]; turn += 1
 	shown = p; if id.is_empty(): return
 	var js := JSON.stringify(activity(p, f, g.cfg.d.discord_pack))
@@ -125,9 +129,9 @@ func tick(dt: float, g: Node) -> void:
 
 func activity(p: Dictionary, f: Dictionary, pack: bool) -> Dictionary:
 	var pic: String = p.pic; if pic.begins_with("live/") and not online: pic = "logo"
-	var url := func(n: String) -> String: return MEDIA + (n if "/" in n else ("" if n == "logo" else "cards/") + n) + ".png?v=" + VERSION
-	var card := live(f); var a := {"name": "%s %s" % [TITLE, VERSION], "details": p.details, "state": p.state, "timestamps": {"start": since}, "assets": {"large_image": card if card else url.call(pic) if online else pic if pack else "logo", "large_text": "%s, version %s" % [TITLE, VERSION]}}
-	if pic != "logo" and (online or pack): a.assets.small_image = url.call("logo") if online else "logo"; a.assets.small_text = "Version " + VERSION
+	var url := func(n: String) -> String: return MEDIA + (n if "/" in n else ("" if n in ["logo", "intro"] else "cards/") + n) + (".gif" if n == "intro" else ".png") + "?v=" + VERSION
+	var card := live(f) if pic != "intro" else ""; var a := {"name": TITLE, "details": p.details, "state": p.state, "timestamps": {"start": since}, "assets": {"large_image": card if card else url.call(pic) if online else pic if pack else "logo", "large_text": "%s, version %s" % [FULL, VERSION]}}
+	if not pic in ["logo", "intro"] and (online or pack): a.assets.small_image = url.call("logo") if online else "logo"; a.assets.small_text = "Version " + VERSION
 	if p.has("party") and p.party[0] > 0: a["party"] = {"id": "fight", "size": p.party}
 	if f.replay and f.tempo == 1.0: var now := int(Time.get_unix_time_from_system()); a.timestamps = {"start": now - int(f.at), "end": now + int(f.of - f.at)}
 	return a

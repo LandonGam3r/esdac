@@ -40,7 +40,7 @@
 
 **Live card server:** server/live-card.mjs draws a PNG from the web address (2 ms of processor time, 3 KB, no storage, no secrets, no libraries). Either paste it into a Cloudflare Worker, or run `node server/live-card.mjs 8080` behind an https address. Anyone who knows the address can ask it for pictures; it can do nothing else. Tests: tests/live-card.test.mjs.
 
-**Logo:** `tools/logo.sh` draws the logo of the version; release.sh runs it. Then push, so that Discord shows it.
+**Logo and intro:** `tools/logo.sh` draws the logo of the version and the moving intro (media/intro.gif, 320 x 320, under 1 MB; needs the Montserrat font); release.sh runs it. Then push, so that Discord shows it.
 
 **Discord:** the presence uses Discord's local pipe. Keep an eye on the length limit of 128 characters a line, the limit of one update in 15 seconds, and the names in tools/cards.py, which must match `Presence.PICTURE`.
 
@@ -51,6 +51,7 @@
 | Library | `cmake -S native -B build -DGODOT_CPP=...` (Windows from Linux: add `-DCMAKE_TOOLCHAIN_FILE=native/mingw.cmake`), then `cmake --build build` |
 | Parts | `node tools/gen_data.js; node tools/gen_parts.js`, then rebuild the library |
 | Models | `python3 tools/models/p51_shape.py`, `p51_paint.py`, `cockpit.py`, `make_scenery.py`, then `godot --headless --path game -s res://tools/build_meshes.gd` |
+| Measurements | `g++ -std=c++17 -O2 native/tools/measure.cpp -o measure -pthread` flies the roll test of the reports |
 | Land | `gcc` build of tools/world/erode.c, `make_world.py`, `make_airfield.py` |
 
 **Discord:** native/gd/discord.hpp speaks to the Discord program over its local pipe (documented by Discord as RPC over IPC). No library. The application ID is typed into Settings, or built in as `APP_ID` in presence.gd. If Discord changes the pipe, only that file changes.

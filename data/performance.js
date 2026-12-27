@@ -53,7 +53,7 @@
  {
   "test": "Top speed, 26,000 ft, war emergency power",
   "ref": 442,
-  "got": 443,
+  "got": 442,
   "unit": "mph",
   "tol": 3,
   "source": "Wright Field test, 15 June 1945",
@@ -67,7 +67,7 @@
   "unit": "mph",
   "tol": 3,
   "source": "Wright Field test, 15 June 1945",
-  "diff": 0.8,
+  "diff": 0.7,
   "ok": true
  },
  {
@@ -83,7 +83,7 @@
  {
   "test": "Top speed, sea level, military power",
   "ref": 363,
-  "got": 361,
+  "got": 360,
   "unit": "mph",
   "tol": 3,
   "source": "Wright Field test, 15 June 1945",
@@ -93,17 +93,17 @@
  {
   "test": "Top speed, 13,200 ft, military power",
   "ref": 413,
-  "got": 415,
+  "got": 414,
   "unit": "mph",
   "tol": 3,
   "source": "Wright Field test, 15 June 1945",
-  "diff": 0.4,
+  "diff": 0.3,
   "ok": true
  },
  {
   "test": "Top speed, 28,000 ft, military power",
   "ref": 438,
-  "got": 438,
+  "got": 437,
   "unit": "mph",
   "tol": 3,
   "source": "Wright Field test, 15 June 1945",
@@ -113,7 +113,7 @@
  {
   "test": "Climb rate, 1,000 ft",
   "ref": 3600,
-  "got": 3723,
+  "got": 3724,
   "unit": "ft/min",
   "tol": 10,
   "source": "Wright Field test, 15 June 1945",
@@ -123,7 +123,7 @@
  {
   "test": "Climb rate, 5,000 ft",
   "ref": 3575,
-  "got": 3804,
+  "got": 3806,
   "unit": "ft/min",
   "tol": 10,
   "source": "Wright Field test, 15 June 1945",
@@ -133,41 +133,41 @@
  {
   "test": "Climb rate, 10,000 ft",
   "ref": 2925,
-  "got": 3215,
+  "got": 3216,
   "unit": "ft/min",
   "tol": 10,
   "source": "Wright Field test, 15 June 1945",
-  "diff": 9.9,
+  "diff": 10,
   "ok": true
  },
  {
   "test": "Climb rate, 20,000 ft",
   "ref": 3050,
-  "got": 2945,
+  "got": 2946,
   "unit": "ft/min",
   "tol": 10,
   "source": "Wright Field test, 15 June 1945",
-  "diff": -3.5,
+  "diff": -3.4,
   "ok": true
  },
  {
   "test": "Climb rate, 25,000 ft",
   "ref": 2375,
-  "got": 2408,
+  "got": 2410,
   "unit": "ft/min",
   "tol": 10,
   "source": "Wright Field test, 15 June 1945",
-  "diff": 1.4,
+  "diff": 1.5,
   "ok": true
  },
  {
   "test": "Climb rate, 30,000 ft",
   "ref": 1700,
-  "got": 1623,
+  "got": 1625,
   "unit": "ft/min",
   "tol": 10,
   "source": "Wright Field test, 15 June 1945",
-  "diff": -4.5,
+  "diff": -4.4,
   "ok": true
  },
  {
@@ -177,7 +177,7 @@
   "unit": "mph",
   "tol": 5,
   "source": "FlightGear P-51D data",
-  "diff": -0.2,
+  "diff": -0.1,
   "ok": true
  },
  {
@@ -187,27 +187,27 @@
   "unit": "mph",
   "tol": 5,
   "source": "North American report NA-46-130",
-  "diff": -4.1,
+  "diff": -4,
   "ok": true
  },
  {
   "test": "Take-off run, 9,611 lb",
   "ref": 1040,
-  "got": 1014,
+  "got": 1062,
   "unit": "ft",
   "tol": 15,
   "source": "North American report NA-46-130",
-  "diff": -2.5,
+  "diff": 2.2,
   "ok": true
  },
  {
   "test": "Full turn at 500 ft, 9,550 lb",
   "ref": 20.5,
-  "got": 19.6,
+  "got": 20.2,
   "unit": "s",
   "tol": 8,
   "source": "DCS player test (no wartime figure found)",
-  "diff": -4.2,
+  "diff": -1.6,
   "ok": true
  }
 ];

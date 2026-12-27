@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0 (2026-12-27)
+- New name: E.S.D.A.C. AI Research Application, E.S.D.A.C. for short in Discord. Settings, logs and the squadron stay where they were. The program is now ESDAC.exe.
+- A moving intro in Discord after the start, made from the aircraft's own model (tools/intro.py). It shows for the first two updates once the project's page on GitHub can be reached.
+- Factory drawings (P-51B, North American Aviation, 1942 to 1944) replace estimates. Fuselage, cowl and belly scoop follow the factory's tables: the cowl was right within 0.1 in, the rear fuselage was up to 1.7 in too narrow on each side, the scoop about 3 in, and its mouth is now raked.
+- The wing has its 17 real rib stations, spar webs of the real thickness and the counted rivets. Stress is followed in 792 elements (was 540).
+- The thrust line points 1 degree 45 minutes down, as on the general arrangement drawing.
+- Ailerons follow wartime measurements: stronger at low speed (72 degrees a second at 150 mph, was 59), weaker at high speed as the wing twists and near Mach 0.75.
+- The squadron trained on with the new flight behaviour.
+
 ## 0.6.1 (2026-12-27)
 - Computer pilots no longer dive into the ground. The rule for pulling out of a dive underestimated steep dives and the time to roll upright. In 600 test fights, undamaged crashes went from about 100 to none. LandonGam3r's own training in 0.5.0 brought this to light: that pilot never fired and won by luring others down.
 - The squadron trained again under the new rule, with fresh records.

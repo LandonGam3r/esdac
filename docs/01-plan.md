@@ -1,6 +1,6 @@
 # Phase 1: Plan and feasibility
 
-**Goal.** Find out how far a WW2 combat flight simulator can get when Claude builds it and LandonGam3r directs and test-flies it. Success for this stage: one aircraft whose performance matches wartime tests and which is enjoyable to fly.
+**Goal.** Test to the extreme what is possible in three fields, with Claude building and LandonGam3r directing and test-flying: game code with 1:1 physics, combat and engineering; a Discord presence fed live from the simulation; computer players that teach themselves. A flight combat simulator is the first subject; the project is not bound to a period. What works also serves the IL-2 Discord Presence project. Success for this stage: one aircraft whose performance matches wartime tests and which is enjoyable to fly.
 
 | Milestone | Done when | State |
 |---|---|---|

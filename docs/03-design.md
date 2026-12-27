@@ -29,6 +29,8 @@ app/assist.js ◄ app/input.js  ▼
 
 **Squadron (0.6.0).** native/core/squadron.hpp trains on its own low-priority threads and shares nothing with the running flight: a flight gets a copy of a pilot (`set_flyer`), so later learning cannot change a flight or its replay. The file is user://squadron.txt, written to a second file first. docs/06-learning.md explains the learning.
 
+**Shape and structure from drawings (0.7.0).** tools/models/p51_lines.py holds the factory tables as typed figures; p51_shape.py makes smooth sections from them (square of the half width against height, so that top and bottom close round) and keeps the manual outline where the D differs. The bay layout is written in four places that must agree: airframe.hpp (`rib`), p51_inside.py (`RIB`), skin.gdshader (`RIB`) and hud.gd (counts).
+
 **Graphics driver (0.6.0).** See adr/005.
 
 # Native version (0.2.0)
@@ -51,4 +53,4 @@ game/scripts: main ─ world, scenery, aircraft, effects, sound, hud, menu, cont
 
 **Damage (0.3.0).** data/p51d_parts.js -> tools/gen_parts.js -> p51d_parts.hpp (hits) and p51_parts.json (cutaway). `World::strike` follows the bullet through skin and parts; `injure` turns a hit part into an effect on the flight, engine, guns or pilot. Only one thing is chance: whether an incendiary starts a fire. The part list belongs to the P-51D; a second type needs `Damage::part` to take its size from the aircraft data.
 
-**Known simplifications.** The browser version keeps its old drawn shape.  Trees, buildings and parked aircraft cannot be hit. Spins are not validated. Roll rate and AI are tuned by judgement. Every aircraft is a P-51D. The AI has no blackout.
+**Known simplifications.** The browser version keeps its old drawn shape.  Trees, buildings and parked aircraft cannot be hit. Spins are not validated. AI is tuned by judgement. Every aircraft is a P-51D. The AI has no blackout.
