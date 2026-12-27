@@ -1,0 +1,188 @@
+"""The inside of the P-51D: a V-1650-7 whose parts move, the pipes and tanks, and the metal frame down to its rivets.
+Places come from the manual AN 01-60JE-2 (figures 1-2, 84, 115, 164-198, 250, 262, 272, 303) and data/p51d_parts.js; engine sizes from
+the Merlin maintenance manual (bore 5.4, stroke 6.0, 60 degree V). Shapes without a drawing are our own and marked (e).
+Element numbers in UV.x match native/core/airframe.hpp, circuit numbers match game/scripts/inside.gd."""
+import os, sys, json, numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from meshlib import Mesh
+from p51_shape import Zs_, IN, HALF, Y0, wing, wing_pt, FZ, ring, thick, GUNS
+HERE = os.path.dirname(os.path.abspath(__file__)); RAW = os.path.join(HERE, '../../game/models/raw/')
+WB, WE, FB, FE = 11, 18, 12, 12; RIB = np.array([0, 13, 27, 44, 61.6, 75, 101, 125, 150, 175, 197, 217.2]) * IN; FRAME = [80, 98, 115, 132, 150, 167, 184, 204.6, 228, 250, 270, 290, 317]
+CRANKY, PROPY = -8.2 * IN, -1.7 * IN; ROD, THROW, BORE = 10.5 * IN, 3.0 * IN, 5.4 * IN; CYLZ = [Zs_(9.6 + 6.1 * i) for i in range(6)]
+M = Mesh(); C = lambda *c: np.array([*c, 1.], np.float32); rig = {}
+def T(P, z=0): P = np.asarray(P, float); return P
+def lathe(part, mat, prof, axis='z', at=(0, 0, 0), seg=24, col=None, uv=None):
+    """turns (radius, along) points round an axis; along x, y or z"""
+    prof = np.asarray(prof, float); a = np.linspace(0, 2 * np.pi, seg + 1); c, s = np.cos(a), np.sin(a); P = []
+    for r, l in prof: P.append(np.stack({'z': (r * c, r * s, np.full_like(a, l)), 'y': (r * s, np.full_like(a, l), r * c), 'x': (np.full_like(a, l), r * c, r * s)}[axis], -1) + at)
+    P = np.array(P); U = np.stack([np.broadcast_to(a / 6.283, P.shape[:2]), np.broadcast_to(prof[:, 1:2], P.shape[:2])], -1) if uv is None else np.broadcast_to(np.asarray(uv, float), P.shape[:2] + (2,)); M.grid(part, mat, P, U, flip=False, col=None if col is None else np.broadcast_to(col, (P.shape[0] * P.shape[1], 4)))
+def cyl(part, mat, r, l0, l1, **k): s = 1 if l1 > l0 else -1; lathe(part, mat, [(0, l0), (r, l0), (r, l0), (r, l1), (r, l1), (0, l1)], **k)
+def tilt(part, side):
+    """turns everything in a part made upright into the slant of one bank, about the crankshaft"""
+    b = side * np.pi / 6; R = np.array([[np.cos(b), np.sin(b), 0], [-np.sin(b), np.cos(b), 0], [0, 0, 1]])
+    for key in list(M.parts):
+        if key[0] == part: M.parts[key] = [((p @ R.T).astype(np.float32) + np.array([0, CRANKY, 0], np.float32), (n @ R.T).astype(np.float32), u, i, c) for p, n, u, i, c in M.parts[key]]
+STEEL, CAST, DARK, BRASS, RED, BLACK = C(.62, .63, .66), C(.50, .52, .53), C(.20, .21, .22), C(.70, .55, .26), C(.55, .09, .06), C(.05, .05, .055)
+# ---------------------------------------------------------------- moving engine parts, each round its own origin
+def engine():
+    FIRE = [0, 240, 480, 120, 600, 360]
+    for i in range(6): # crankshaft: journals, webs with balance weights, pins. Pin of cylinder 1 points up
+        b = np.radians(FIRE[i] % 360); d = np.array([np.sin(b), np.cos(b), 0]); z = CYLZ[i]; e = np.array([np.cos(b), -np.sin(b), 0]); cyl('crank', 'metal', .0349, z - .030, z + .030, at=tuple(d * THROW), seg=20, col=STEEL)
+        for s in (-1, 1):
+            zc = z + s * .041; out = [(-.045, .040), (-.052, -.01), (-.070, -.055), (-.045, -.098), (0, -.108), (.045, -.098), (.070, -.055), (.052, -.01), (.045, .040), (.040, .095), (0, .115), (-.040, .095)]
+            for f in (-1, 1): ps = [d * y + e * x + [0, 0, zc + f * .010] for x, y in out]; c = np.mean(ps, 0); [M.tri('crank', 'metal', *( (c, ps[(k + 1) % 12], ps[k]) if f > 0 else (c, ps[k], ps[(k + 1) % 12])), [[.5, .5]] * 3, STEEL) for k in range(12)]
+            for k in range(12): (x0, y0), (x1, y1) = out[k], out[(k + 1) % 12]; q = lambda x, y, f: d * y + e * x + [0, 0, zc + f * .010]; M.quad('crank', 'metal', q(x0, y0, -1), q(x1, y1, -1), q(x1, y1, 1), q(x0, y0, 1), col=STEEL * [.8, .8, .8, 1])
+        cyl('crank', 'metal', .043, z - .0775 - .026, z - .0775 + .026, seg=20, col=STEEL)
+    cyl('crank', 'metal', .043, CYLZ[5] + .051, CYLZ[5] + .16, seg=20, col=STEEL); cyl('crank', 'metal', .040, Zs_(-3), CYLZ[0] - .10, seg=20, col=STEEL)
+    teeth('pinion', .0533, .066, 21, STEEL); teeth('gear', .1117, .066, 44, STEEL); lathe('gear', 'metal', [(0, -.32), (.052, -.32), (.052, .05), (0, .05)], seg=24, col=STEEL) # 21 to 44 teeth: 0.477
+    r = BORE / 2 - .0006; h0 = .056; lathe('piston', 'metal', [(0, h0 - .004), (r * .8, h0 - .002), (r, h0), (r, h0 - .010), (r * .965, h0 - .010), (r * .965, h0 - .0135), (r, h0 - .0135), (r, h0 - .021), (r * .965, h0 - .021), (r * .965, h0 - .0245), (r, h0 - .0245), (r, h0 - .032), (r * .965, h0 - .032), (r * .965, h0 - .037), (r, h0 - .037), (r, -.052), (r * .93, -.052), (r * .93, h0 - .02), (0, h0 - .02)], axis='y', seg=28, col=C(.72, .73, .74)); cyl('piston', 'metal', .0165, -.055, .055, axis='z', seg=14, col=STEEL)
+    for y0, y1, w0, w1 in ((.042, ROD - .026, .024, .017),): # rod: H section from the big end (origin) to the small end
+        for x0, x1, t in ((-1, -.72, .013), (.72, 1, .013), (-.72, .72, .003)):
+            a = lambda u, w, y, s: (u * w, y, s * t); P = [a(x0, w0, y0, 1), a(x1, w0, y0, 1), a(x1, w1, y1, 1), a(x0, w1, y1, 1)]; Q = [a(x0, w0, y0, -1), a(x1, w0, y0, -1), a(x1, w1, y1, -1), a(x0, w1, y1, -1)]; M.quad('rod', 'metal', *P, col=STEEL); M.quad('rod', 'metal', Q[1], Q[0], Q[3], Q[2], col=STEEL); M.quad('rod', 'metal', Q[0], P[0], P[3], Q[3], col=STEEL * [.8, .8, .8, 1]); M.quad('rod', 'metal', P[1], Q[1], Q[2], P[2], col=STEEL * [.8, .8, .8, 1])
+    for y, ro, ri, t in ((0, .052, .0352, .021), (ROD, .028, .0168, .018)): lathe('rod', 'metal', [(ri, -t), (ro, -t), (ro, t), (ri, t), (ri, -t)], at=(0, y, 0), seg=24, col=STEEL)
+    for n, r in (('valveI', .0239), ('valveE', .0221)): lathe(n, 'metal', [(0, 0), (r, 0), (r, .0035), (.0075, .018), (.0055, .03), (.0055, .135), (0, .135)], axis='y', seg=16, col=C(.45, .50, .62) if n == 'valveI' else C(.60, .36, .24)); [lathe(n, 'metal', [(.0125, y), (.0150, y + .003), (.0125, y + .006)], axis='y', seg=12, col=DARK) for y in np.linspace(.075, .122, 6)]
+    for i in range(6): # one camshaft for each bank, 4 lobes to a cylinder
+        for k, (dz, ph) in enumerate(((-.050, 0), (-.018, 1), (.018, 0), (.050, 1))): a = np.linspace(0, 2 * np.pi, 25); b = np.radians((FIRE[i] + (108 if ph else 329) + (132 if ph else 131.5)) / 2); r = .017 + .0125 * np.maximum(0, np.cos(a - b)) ** 6; P = np.array([np.stack([q * np.sin(a), q * np.cos(a), np.full_like(a, CYLZ[i] + dz + z)], -1) for q, z in ((r * 0, -.007), (r, -.007), (r, .007), (r * 0, .007))]); M.grid('cam', 'metal', P, np.zeros(P.shape[:2] + (2,)), flip=True, col=np.broadcast_to(STEEL, (P.shape[0] * P.shape[1], 4)))
+    cyl('cam', 'metal', .014, CYLZ[0] - .10, CYLZ[5] + .16, seg=14, col=STEEL)
+    for n, D in (('wheel1', 12.0), ('wheel2', 10.2)): # supercharger wheels with bent-over blade tips
+        R = D * IN / 2; lathe(n, 'metal', [(0, -.055), (.030, -.055), (.036, -.035), (.055, -.005), (R * .7, .010), (R, .014), (R, .018), (0, .018)], seg=36, col=C(.70, .71, .73))
+        for k in range(16):
+            a0 = k * np.pi / 8; P = []
+            for u in np.linspace(0, 1, 7): rr = .034 + (R - .034) * u; a = a0 + .55 * (1 - u) ** 3; zb = np.interp(rr, [.030, .036, .055, R * .7, R], [-.055, -.035, -.005, .010, .014]); zt = -.058 + .055 * u ** .7; P.append([[rr * np.cos(a), rr * np.sin(a), zb], [rr * np.cos(a), rr * np.sin(a), min(zt, zb - .002)]])
+            P = np.array(P); M.grid(n, 'metal2', P, np.zeros(P.shape[:2] + (2,)), col=np.broadcast_to(C(.74, .75, .77), (14, 4)))
+    lathe('gas', 'gas', [(0, 0), (BORE / 2 * .985, 0), (BORE / 2 * .985, 1), (0, 1)], axis='y', seg=28)
+    # ---- what stands still
+    for sd, bk in ((1, 'bankA'), (-1, 'bankB')):
+        dk = ROD + THROW + .086; z0, z1 = CYLZ[0] - .088, CYLZ[5] + .088; CB = CAST * [.92, .92, .95, 1]
+        for i in range(6): lathe(bk, 'cast', [(BORE / 2 + .004, .165), (BORE / 2 + .004, dk)], axis='y', at=(0, 0, CYLZ[i]), seg=28, col=C(.6, .65, .72)); lathe(bk, 'cast', [(BORE / 2 + .010, .30), (BORE / 2 + .014, .33)], axis='y', at=(0, 0, CYLZ[i]), seg=28, col=CB)
+        M.box(bk, 'cast', (-.098, .19, z0), (.098, dk, z1), col=CB); M.box(bk, 'cast', (-.105, dk, z0 - .01), (.105, dk + .095, z1 + .01), col=CAST) # skirt with water jacket, head
+        P = np.array([[(x, y, z) for x, y in ((-.100, dk + .095), (-.092, dk + .130), (-.055, dk + .158), (0, dk + .166), (.055, dk + .158), (.092, dk + .130), (.100, dk + .095))] for z in (z0 - .005, z1 + .005)]); M.grid(bk, 'cover', P, np.zeros((2, 7, 2)), col=np.broadcast_to(BLACK, (14, 4))); [M.quad(bk, 'cover', P[r][0], P[r][2], P[r][4], P[r][6], col=BLACK) for r in (0, 1)]
+        for i in range(6):
+            for k in (-.026, .026): M.tube(bk, 'pipe', [(sd * .100, dk + .045, CYLZ[i] + k), (sd * .150, dk + .040, CYLZ[i] + k + .008), (sd * .185, dk + .022, CYLZ[i] + k + .040)], [.024, .023, .021], seg=10, col=C(.36, .24, .17), cap=False) # exhaust ports to stubs
+            M.tube(bk, 'pipe', [(-sd * .100, dk + .045, CYLZ[i]), (-sd * .135, dk + .060, CYLZ[i])], .034, seg=12, col=CAST, cap=False)
+            for q, o in ((sd * .101, .02), (-sd * .101, -.02)): cyl(bk, 'metal', .008, dk + .02, dk + .06, axis='y', at=(q, 0, CYLZ[i] + o), seg=8, col=C(.85, .83, .78))
+        tilt(bk, sd)
+    z0, z1 = CYLZ[0] - .10, CYLZ[5] + .10; cs = [(-.17, .10), (-.185, .02), (-.175, -.06), (-.12, -.155), (-.05, -.19), (.05, -.19), (.12, -.155), (.175, -.06), (.185, .02), (.17, .10), (.06, .20), (-.06, .20)]; P = np.array([[(x, y + CRANKY, z) for x, y in cs + cs[:1]] for z in (z0, z1)]); M.grid('case', 'cast', P, np.zeros((2, 13, 2)), flip=True, col=np.broadcast_to(CAST, (26, 4)))
+    for z in np.linspace(z0, z1, 8): P = np.array([[(x * k, y * k + CRANKY, z) for x, y in cs + cs[:1]] for k in (.99, 1.05)]); M.grid('case', 'cast', P, np.zeros((2, 13, 2)), col=np.broadcast_to(CAST, (26, 4)))
+    lathe('case', 'cast', [(.10, Zs_(-7)), (.13, Zs_(-6)), (.20, Zs_(-3.5)), (.215, Zs_(1)), (.19, Zs_(4)), (.17, z0)], at=(0, (PROPY * 2 + CRANKY) / 3, 0), seg=28, col=CAST)
+    sy = CRANKY + 1.5 * IN; lathe('blower', 'cast', [(.10, z1), (.17, z1 + .02), (.215, z1 + .045), (.22, z1 + .10), (.17, z1 + .13), (.195, z1 + .15), (.20, z1 + .20), (.13, z1 + .235), (.085, z1 + .30)], at=(0, sy, 0), seg=32, col=CAST)
+    rig['wheel1'] = [0, sy, z1 + .205]; rig['wheel2'] = [0, sy, z1 + .095]
+    M.tube('blower', 'cast', [(0, sy, z1 + .30), (0, sy - .06, z1 + .36), (0, sy - .20, z1 + .37)], [.085, .09, .085], seg=18, col=CAST); M.box('blower', 'cast', (-.10, sy - .36, z1 + .27), (.10, sy - .19, z1 + .47), col=C(.42, .42, .40)) # carburettor
+    M.tube('intake', 'cast', [(0, sy + .19, z1 + .09), (0, sy + .30, z1 + .08), (0, sy + .36, z1 - .02)], [.07, .08, .075], seg=16, col=CAST); M.box('intake', 'cast', (-.15, sy + .27, z1 - .01), (.15, sy + .47, z1 + .15), col=C(.45, .47, .42)) # aftercooler
+    M.tube('intake', 'cast', [(0, sy + .37, z1), (0, sy + .37, CYLZ[0] - .03)], [.062, .050], seg=14, col=CAST)
+    for i in range(6):
+        for s in (-1, 1): u = ROD + THROW + .146; M.tube('intake', 'cast', [(0, sy + .36, CYLZ[i]), (s * (np.sin(np.pi / 6) * u - .135 * np.cos(np.pi / 6)), CRANKY + np.cos(np.pi / 6) * u + .135 * .5, CYLZ[i])], .032, seg=10, col=CAST, cap=False)
+    for s in (-1, 1): cyl('blower', 'metal', .052, 0, .15, axis='y', at=(s * .19, CRANKY + .10, z1 + .06), seg=16, col=BLACK) # magnetos
+    M.box('blower', 'cast', (-.07, CRANKY - .27, z1 - .06), (.07, CRANKY - .16, z1 + .04), col=DARK); cyl('blower', 'metal', .06, z1 + .01, z1 + .13, at=(.15, CRANKY - .15, 0), seg=18, col=CAST); cyl('blower', 'metal', .045, z1 + .01, z1 + .11, at=(-.16, CRANKY - .14, 0), seg=16, col=CAST) # oil pumps, coolant pump, aftercooler pump
+    for s in (-1, 1): M.tube('mount', 'cast', [(s * .305, -.356, Zs_(3)), (s * .355, -.305, Zs_(48)), (s * .39, .30, Zs_(84))], [.040, .046, .040], seg=8, col=C(.42, .46, .24)); M.tube('mount', 'cast', [(s * .355, -.305, Zs_(48)), (s * .36, -.62, Zs_(82))], .038, seg=8, col=C(.42, .46, .24)); [M.box('mount', 'cast', (min(s * .18, s * .33), -.32, Zs_(f) - .04), (max(s * .18, s * .33), -.25, Zs_(f) + .04), col=DARK) for f in (8, 46)]
+def teeth(part, R, w, n, col):
+    a = []; r = []
+    for k in range(n):
+        for u, q in ((0, .94), (.22, .94), (.36, 1.05), (.62, 1.05), (.78, .94)): a.append((k + u) / n * 2 * np.pi); r.append(q * R)
+    a.append(2 * np.pi); r.append(r[0]); a, r = np.array(a), np.array(r); P = np.array([np.stack([r * k * np.cos(a), r * k * np.sin(a), np.full_like(a, z)], -1) for k, z in ((0, -w / 2), (1, -w / 2), (1, w / 2), (0, w / 2))]); M.grid(part, 'metal', P, np.zeros(P.shape[:2] + (2,)), col=np.broadcast_to(col, (P.shape[0] * P.shape[1], 4)))
+# ---------------------------------------------------------------- pipes and tanks. UV.x = circuit, UV.y = metres along the pipe, or fill height of a tank
+def P3(L): return np.array([(bl * IN, wl * IN, Zs_(fs)) for fs, bl, wl in L])
+def smooth(L, k=5):
+    L = np.asarray(L, float); o = [L[0]]
+    for i in range(1, len(L) - 1): a, b, c = L[i - 1], L[i], L[i + 1]; ra = min(.45, .10 / max(np.linalg.norm(b - a), 1e-6)); rc = min(.45, .10 / max(np.linalg.norm(c - b), 1e-6)); p, q = b + (a - b) * ra, b + (c - b) * rc; o += [(1 - t) ** 2 * p + 2 * t * (1 - t) * b + t * t * q for t in np.linspace(0, 1, k)]
+    return np.array(o + [L[-1]])
+def pipe(circ, L, r, seg=10, part='pipes'):
+    n0 = {k: len(v) for k, v in M.parts.items()}; M.tube(part, 'flow', smooth(P3(L)), r * IN, seg=seg); key = (part, 'flow')
+    M.parts[key][n0.get(key, 0):] = [(p, n, np.stack([np.full(len(u), circ + .5), u[:, 1]], 1).astype(np.float32), i, c) for p, n, u, i, c in M.parts[key][n0.get(key, 0):]]
+def tank(circ, pts, part='tanks', rnd=.12):
+    """rounded box between two corners (inches: fs, bl, wl)"""
+    a, b = P3([pts[0], pts[1]]); lo, hi = np.minimum(a, b), np.maximum(a, b); c, h = (lo + hi) / 2, (hi - lo) / 2; u = np.linspace(-np.pi / 2, np.pi / 2, 9); v = np.linspace(0, 2 * np.pi, 25); f = lambda x: np.sign(x) * np.abs(x) ** (rnd * 2); P = np.array([[(f(np.cos(q)) * f(np.cos(w)), f(np.sin(q)), f(np.cos(q)) * f(np.sin(w))) for w in v] for q in u]); Q = c + P * h; U = np.stack([np.full(Q.shape[:2], circ + .5), (Q[..., 1] - lo[1]) / (hi[1] - lo[1])], -1); M.grid(part, 'liquid', Q, U, flip=False)
+HOTC, COLDC, HOTA, COLDA, OILIN, OILOUT, FUEL, HYDP, HYDR, OXY = range(10)
+def pipes():
+    for s in (-1, 1): pipe(HOTC, [(44, s * 9.5, 12), (20, s * 10.5, 14), (3, s * 7, 10)], .75); pipe(HOTC, [(0, s * 7, 0), (6, s * 11.5, -9), (40, s * 13, -14), (74, s * 9, -22), (84, 3 * s - 5, -27)], .85)
+    pipe(HOTC, [(84, -5, -27), (120, -9, -30.5), (160, -8, -30), (173, -7, -27)], 1.1); pipe(COLDC, [(176, 8, -31), (160, 10, -31), (120, 9, -31), (84, 9, -28), (66, 7, -21), (56, 6, -15)], 1.1)
+    pipe(HOTA, [(52, 5, 15), (62, 9, 12), (72, 8, -14), (84, 1, -28), (120, 3, -31.5), (160, 3, -31), (173, 4, -20)], .6); pipe(COLDA, [(178, -4, -32), (160, -2, -31.5), (120, -3, -31.5), (84, -1, -29), (66, -7, -21), (55, -6.5, -15), (50, -7, 2), (52, -5, 14)], .6)
+    pipe(OILIN, [(80, 2, -5), (76, 3, -16), (64, 3, -22), (52, 1, -19)], .75); pipe(OILOUT, [(48, -2, -18), (62, -4, -24), (84, 4, -29), (120, 6, -33), (147, 4, -37)], .65); pipe(OILIN, [(153, -3, -38), (120, 0, -33), (86, 1, -30), (73, 9, -12), (74, 8, 14), (80, 5, 17)], .65)
+    for s in (-1, 1): pipe(FUEL, [(108, s * 32, -25), (112, s * 16, -26), (111, s * 4, -27)], .5); pipe(HYDP, [(118, s * 3, -24), (100, s * 20, -23.5), (92, s * 44, -22), (90, s * 60, -20)], .25); pipe(HYDR, [(119, s * 5, -25), (101, s * 22, -24.5), (93, s * 46, -23), (91, s * 62, -21)], .25)
+    pipe(FUEL, [(150, 0, -8), (140, -3, -22), (112, -3, -27)], .5); pipe(FUEL, [(111, 0, -27), (90, -5, -27), (74, -7, -22), (62, -4, -19)], .55)
+    pipe(HYDR, [(77, -11, 6), (70, -11, -6), (60, -9, -11)], .35); pipe(HYDP, [(60, -10, -11), (76, -13, -14), (90, -12, -22), (104, 4, -24), (118, 3, -24)], .3); pipe(HYDR, [(119, 5, -25), (100, -10, -25), (82, -13, -8), (78, -12, 5)], .3); pipe(HYDP, [(118, 3, -24), (135, 6, -25), (146, 5, -23)], .25); pipe(HYDP, [(118, -3, -24), (180, -4, -27), (240, -3, -14), (262, -2, -5)], .22)
+    pipe(OXY, [(204, 5, 3), (170, 12, 6), (130, 14, 4), (108, 13, 2)], .22)
+    tank(HOTC, [(-5, -10, 1), (3, 10, 13)]); tank(OILIN, [(75, -10, -5), (87.5, 10, 18)]); tank(HYDR, [(76, -15, 5), (82, -7, 15)], rnd=.3); 
+    for s in (-1, 1): # fuel cells follow the wing between the spars, stations 13 to 72
+        es = np.linspace(13, 72, 7) * IN / HALF; cs = np.linspace(.285, .59, 7); up = np.array([[wing_pt(wing(s, e), np.array(c), 1) for c in cs] for e in es]); lo = np.array([[wing_pt(wing(s, e), np.array(c), -1) for c in cs] for e in es]); mid = (up + lo) / 2; up, lo = mid + (up - mid) * .84, mid + (lo - mid) * .84; y0 = lo[..., 1].min(); y1 = up[..., 1].max(); k = 'tankL' if s < 0 else 'tankR'
+        U = lambda Q: np.stack([np.full(Q.shape[:2], FUEL + .5), (Q[..., 1] - y0) / (y1 - y0)], -1); M.grid(k, 'liquid', up, U(up), flip=s > 0); M.grid(k, 'liquid', lo, U(lo), flip=s < 0)
+        for a, b, f in ((up[0], lo[0], s < 0), (up[-1], lo[-1], s > 0), (up[:, 0], lo[:, 0], s > 0), (up[:, -1], lo[:, -1], s < 0)): Q = np.array([a, b]); M.grid(k, 'liquid', Q, U(Q), flip=f)
+    for f, b in ((205, -5), (205, 5)): lathe('gear_', 'metal', [(0, 0), (.09, .03), (.118, .10), (.118, .42), (.09, .50), (0, .53)], at=(b * IN, 0, Zs_(f)), seg=20, col=C(.80, .74, .18))
+    lathe('gear_', 'metal', [(0, 0), (.055, .01), (.06, .03), (.06, .21), (.055, .23), (0, .24)], axis='y', at=(6 * IN, -26 * IN, Zs_(112)), seg=18, col=C(.68, .22, .36)) # accumulator
+    for s in (-1, 1): a, b = P3([(92, s * 44, -22), (91, s * 61, -20)]); M.tube('gear_', 'metal', [a, b], .028, seg=12, col=C(.68, .22, .36)); M.tube('gear_', 'metal', [b, b + (b - a) * .5], .012, seg=8, col=STEEL)
+    a, b = P3([(132, 6, -25), (146, 6, -23)]); M.tube('gear_', 'metal', [a, b], .024, seg=12, col=C(.68, .22, .36))
+    # radiator and oil cooler as finned blocks, scoop duct
+    for lo, hi, n in (((170, -12, -37), (182, 12, -14), 26), ((146, -8, -43), (155, 8, -35), 14)):
+        a, b = P3([lo, hi]); q0, q1 = np.minimum(a, b), np.maximum(a, b)
+        for x in np.linspace(q0[0], q1[0], n): M.box('gear_', 'metal', (x - .0012, q0[1], q0[2]), (x + .0012, q1[1], q1[2]), col=C(.55, .38, .22))
+        for y in np.linspace(q0[1], q1[1], 7): M.box('gear_', 'metal', (q0[0], y - .003, q0[2] + .01), (q1[0], y + .003, q1[2] - .01), col=C(.60, .44, .26))
+    # Browning M2 guns, ammunition trays
+    for s in (-1, 1):
+        for i, e in enumerate(GUNS):
+            w = wing(s, e); x, y = w['x'], w['y'] + .012 - i * .004; z = w['le'] + (.52 + .015 * i) * (w['te'] - w['le']); M.box('gear_', 'metal', (x - .030, y - .052, z - .60), (x + .030, y + .046, z), col=BLACK * 2); M.box('gear_', 'metal', (x - .022, y + .046, z - .42), (x + .022, y + .060, z - .20), col=DARK); lathe('gear_', 'metal', [(.030, z - 1.02), (.034, z - 1.0), (.034, z - .60)], at=(x, y, 0), seg=14, col=BLACK * 2.4); lathe('gear_', 'metal', [(.0065, w['le'] - .10), (.013, w['le'] - .10), (.017, z - 1.02), (.017, z - .6)], at=(x, y, 0), seg=12, col=BLACK * 1.5)
+            c0 = .31 + .07 * i; q = wing(s, 116 * IN / HALF); L = (q['te'] - q['le']); za = q['le'] + c0 * L; x0, x1 = 100 * IN, (135 if i == 0 else 129) * IN; M.box('gear_', 'metal', (min(s * x0, s * x1), q['y'] - .05, za), (max(s * x0, s * x1), q['y'] + .05, za + .13), col=C(.36, .38, .22))
+            for k in np.arange(x0 + .02, x1, .021): cyl('gear_', 'metal2', .0098, za + .012, za + .118, at=(s * k, q['y'] + .058, 0), seg=6, col=BRASS)
+# ---------------------------------------------------------------- the frame. UV.x = element, so that stress can colour each one
+def wel(s, b, k): return ((s > 0) * WB + b) * WE + k
+def fel(b, k): return 2 * WB * WE + b * FE + k
+def plate(part, mat, a, b, c, d, el, two=True): U = [[el + .5, 0]] * 4; M.quad(part, mat, a, b, c, d, U); two and M.quad(part, mat, d, c, b, a, U)
+rivets = [] # x y z, normal, element
+def wpt(s, y, c, u, off=0.): w = wing(s, y / HALF); p = wing_pt(w, np.array(float(c)), u); return p + np.array([0, -u * off, 0])
+def frame():
+    for s in (-1, 1):
+        for b in range(WB):
+            y0, y1 = RIB[b], RIB[b + 1]; y1_ = min(y1, HALF * .985)
+            for r, c in enumerate((.25, .61)): # spars: caps as angles, web with stiffeners
+                cw = (.034, .026)[r] * (1 - .45 * b / WB); t = (.014, .009)[r] * (1 - .5 * b / WB)
+                for u, k in ((1, 0), (-1, 1)):
+                    p, q = wpt(s, y0, c, u, .010), wpt(s, y1_, c, u, .010); dz = np.array([0, 0, cw]); dy = np.array([0, -u * t, 0]); e = wel(s, b, k + 2 * r); plate('frame', 'stress', p - dz, q - dz, q + dz, p + dz, e); plate('frame', 'stress', p - dz + dy, q - dz + dy, q + dz + dy, p + dz + dy, e); [plate('frame', 'stress', p + z, q + z, q + z + dy, p + z + dy, e) for z in (dz, -dz)]; plate('frame', 'stress', p + dy, q + dy, q + dy * 3.2, p + dy * 3.2, e)
+                a, bb, cc, d = wpt(s, y0, c, 1, .011), wpt(s, y1_, c, 1, .011), wpt(s, y1_, c, -1, .011), wpt(s, y0, c, -1, .011); e = wel(s, b, 4 + r); plate('frame', 'stress', a, bb, cc, d, e)
+                for f in np.linspace(0, 1, max(2, int((y1_ - y0) / .16)))[1:-1]: p, q = a + (bb - a) * f, d + (cc - d) * f; x = np.array([.007, 0, 0]); z = np.array([0, 0, .016]); plate('frame', 'stress', p - x, p + x, q + x, q - x, e); plate('frame', 'stress', p, p + z, q + z, q, e)
+            for u, o in ((1, 0), (-1, 3)): # stringers: one hat section every 9 cm between the spars, three in the nose
+                for c in (.07, .13, .19, .31, .37, .43, .49, .55):
+                    if o == 3 and 1 <= b <= 4 and .25 < c < .61: continue # the tank door has its own stiffeners
+                    k = 6 + o + (0 if c < .25 else 1 if c < .43 else 2); p, q = wpt(s, y0, c, u, .010), wpt(s, y1_, c, u, .010); z = np.array([0, 0, .010]); y = np.array([0, -u * .018, 0]); e = wel(s, b, k); plate('frame', 'stress', p - z, q - z, q - z * .5 + y, p - z * .5 + y, e); plate('frame', 'stress', p + z, q + z, q + z * .5 + y, p + z * .5 + y, e); plate('frame', 'stress', p - z * .5 + y, q - z * .5 + y, q + z * .5 + y, p + z * .5 + y, e)
+                for k, (c0, c1) in enumerate(((.0, .25), (.25, .43), (.43, .61))): # skin as the stress sees it
+                    cs = np.linspace(c0, c1, 5) if k else (np.linspace(0, 1, 7) ** 1.7) * .25; P = np.array([[wpt(s, y, c, u, -.0015) for c in cs] for y in np.linspace(y0, y1_, 3)]); M.grid('skinload', 'stress', P, np.broadcast_to([wel(s, b, 6 + o + k) + .5, 1.], P.shape[:2] + (2,)), flip=s * u > 0)
+                for r, c in enumerate((.25, .43, .61)): # rivet rows along the span
+                    for dz in ((-.012, .012) if r != 1 else (0,)):
+                        for y in np.arange(y0 + .008, y1_, .019): p = wpt(s, y, c, u, -.0022); rivets.append([*(p + [0, 0, dz]), 0, u, 0, wel(s, b, 12 + o + r)])
+            if b > 0: rib(s, b, y0)
+        rib(s, WB, HALF * .985)
+    # ---- fuselage: frames, four longerons, stringers, skin
+    F = lambda fs: ring([np.interp(Zs_(fs), FZ[:, 0], FZ[:, i]) for i in range(7)])
+    for b in range(FB):
+        f0, f1 = FRAME[b], FRAME[b + 1]; A, B = F(f0), F(f1); n = len(A) # half ring from top to bottom
+        ang = {0: 10, 2: 30} # points of the ring where the longerons run
+        cut = 98 <= (f0 + f1) / 2 <= 150 # open cockpit: nothing above the sill
+        for j, i in ang.items():
+            for s in (-1, 1):
+                sx = np.array([s, 1, 1]); p, q = A[i] * sx, B[i] * sx; nrm = p * [1, 1, 0]; nrm = nrm / np.linalg.norm(nrm); tn = np.array([-nrm[1], nrm[0], 0]); w = .024 * (1 - .4 * b / FB); e = fel(b, j + (s > 0)); p, q = p - nrm * .004, q - nrm * .004
+                for o in (0, .030): plate('frame', 'stress', p - tn * w - nrm * o, q - tn * w - nrm * o, q + tn * w - nrm * o, p + tn * w - nrm * o, e)
+                plate('frame', 'stress', p, q, q - nrm * .030, p - nrm * .030, e)
+                for k in range(int((f1 - f0) * IN / .019)): t = (k + .5) * .019 / ((f1 - f0) * IN); [rivets.append([*(p + (q - p) * t + nrm * .0055 + tn * d), *nrm, fel(b, 8 + j + (s > 0))]) for d in (-.012, .012)]
+        for s in (-1, 1):
+            sx = np.array([s, 1, 1]); side = 1 if s > 0 else 3
+            for i in (4, 14, 18, 22, 26, 36):
+                if cut and i < 10: continue
+                p, q = A[i] * sx, B[i] * sx; nrm = p * [1, 1, 0]; nrm = nrm / np.linalg.norm(nrm); tn = np.array([-nrm[1], nrm[0], 0]) * .009; e = fel(b, 4 + (0 if i < 10 else 2 if i > 30 else side)); plate('frame', 'stress', p - tn, q - tn, q - nrm * .016, p - nrm * .016, e); plate('frame', 'stress', p + tn, q + tn, q - nrm * .016, p - nrm * .016, e)
+            for k, (i0, i1) in ((0, (0, 10)), (side, (10, 30)), (2, (30, n - 1))):
+                if cut and k == 0: continue
+                P = np.array([np.stack([A[i] * sx * [1.003, 1.003, 1], B[i] * sx * [1.003, 1.003, 1]]) for i in range(i0, i1 + 1)]); M.grid('skinload', 'stress', P, np.broadcast_to([fel(b, 4 + k) + .5, 1.], P.shape[:2] + (2,)), flip=s > 0)
+            i0 = 10 if cut else 0; P = np.array([A[i0:] * sx, A[i0:] * sx * [.90, .92, 1]]); P2 = P + [0, 0, .003]; e = fel(b, side + 4); [M.grid('frame', 'stress', Q, np.broadcast_to([e + .5, 0.], Q.shape[:2] + (2,)), flip=f) for Q, f in ((P, s > 0), (P2, s < 0))]
+            arc = 0
+            for i in range(i0, n - 1): # rivets round each frame
+                p, q = A[i] * sx, A[i + 1] * sx; L = np.linalg.norm(q - p)
+                while arc < L: c = p + (q - p) * arc / L; nr = np.array([(q - p)[1], -(q - p)[0], 0]) * -s; nr = nr / (np.linalg.norm(nr) + 1e-9); nr = nr if nr @ (c * [1, 1, 0]) > 0 else -nr; rivets.append([*(c + nr * .0025), *nr, fel(b, 4 + (0 if i < 10 else 2 if i >= 30 else side))]); arc += .022
+                arc -= L
+def rib(s, b, y):
+    """pressed rib: flange round the section and a web with a round hole in every cell"""
+    w = min(b, WB - 1); xs = np.array([s, 0, 0]) * .009
+    for k, (c0, c1) in enumerate(((.015, .245), (.255, .43), (.43, .605))):
+        e = wel(s, w, 6 + k); n = 8; up = [wpt(s, y, c, 1, .010) for c in np.linspace(c0, c1, n)]; lo = [wpt(s, y, c, -1, .010) for c in np.linspace(c1, c0, n)]; out = np.array(up + lo + up[:1]); mid = out[:-1].mean(0); hgt = np.linalg.norm(up[n // 2] - lo[n // 2]); r = min(hgt * .30, (c1 - c0) * 1.0 * (2.6 - 1.4 * y / HALF) * .36); d = out - mid; a = np.arctan2(d[:, 1], d[:, 2]); inn = mid + np.stack([0 * a, np.sin(a) * r, np.cos(a) * r], 1); lip = inn + xs
+        P = np.array([out, inn]); [M.grid('frame', 'stress', P, np.broadcast_to([e + .5, 0.], P.shape[:2] + (2,)), flip=f) for f in (0, 1)]; P = np.array([inn, lip]); [M.grid('frame', 'stress', P, np.broadcast_to([e + .5, 0.], P.shape[:2] + (2,)), flip=f) for f in (0, 1)]
+        for q in (up, lo): Q = np.array([q, np.array(q) + xs * 1.6]); [M.grid('frame', 'stress', Q, np.broadcast_to([e + .5, 0.], Q.shape[:2] + (2,)), flip=f) for f in (0, 1)]
+    for u, o in ((1, 0), (-1, 3)):
+        for z in np.arange(.03, .60, .019 / (2.9 - 1.5 * y / HALF)): p = wpt(s, y, z, u, -.0022); rivets.append([p[0] + xs[0] * .8, p[1], p[2], 0, u, 0, wel(s, w, 6 + o + (0 if z < .25 else 1 if z < .43 else 2))])
+if __name__ == '__main__':
+    engine(); pipes(); frame(); M.save(RAW + 'inside.bin'); R = np.array(rivets, np.float32); open(HERE + '/../../game/models/inside_rivets.bin', 'wb').write(R.tobytes()); print(len(R), 'rivets')
+    rig.update(cranky=CRANKY, propy=PROPY, rod=ROD, throw=THROW, bore=BORE, cylz=CYLZ, gearz=Zs_(1.0), deck=ROD + THROW + .086, crown=.056, elements=2 * WB * WE + FB * FE); json.dump(rig, open(HERE + '/../../game/models/inside_rig.json', 'w'))

@@ -9,9 +9,11 @@
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
+#include <array>
 #include <cstring>
 #include <memory>
 #include "sticks.hpp"
+#include "discord.hpp"
 #include "../core/ai.hpp"
 #include "../core/p51d_data.hpp"
 #include "../core/fields.hpp"
@@ -22,16 +24,16 @@ class FlightSim : public RefCounted {
   GDCLASS(FlightSim, RefCounted)
   World w; std::vector<AiPilot> ai; std::vector<int> pilot; std::vector<Cmd> cmd; std::vector<AutoPilot> ap; std::vector<double> apAlt; PackedFloat32Array hm; int N = 0; double cell = 1, half = 0; AircraftData data = p51d(); double acc = 0; std::vector<std::unique_ptr<EngineSynth>> syn;
   static constexpr double DT = 1.0 / 240;
-  double height(double n, double e) const { if (!N) return 0; const float *h = hm.ptr(); double x = clampd((e + half) / cell, 0, N - 1.001), y = clampd((half - n) / cell, 0, N - 1.001); int i = int(x), j = int(y); double u = x - i, v = y - j; int64_t k = int64_t(j) * N + i; return std::max(0.0, (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + N] * (1 - u) + h[k + N + 1] * u) * v); }
+  double height(double n, double e) const { if (!N || !std::isfinite(n + e)) return 0; const float *h = hm.ptr(); double x = clampd((e + half) / cell, 0, N - 1.001), y = clampd((half - n) / cell, 0, N - 1.001); int i = int(x), j = int(y); double u = x - i, v = y - j; int64_t k = int64_t(j) * N + i; return std::max(0.0, (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + N] * (1 - u) + h[k + N + 1] * u) * v); }
   bool ok(int i) const { return i >= 0 && i < int(w.planes.size()); }
 protected:
   static void _bind_methods() {
 #define B(n, ...) ClassDB::bind_method(D_METHOD(#n, ##__VA_ARGS__), &FlightSim::n)
-    B(version); B(reset); B(set_heightmap, "heights", "n", "cell"); B(ground, "x", "z"); B(add_plane, "team"); B(place, "id", "x", "alt", "z", "tas", "heading", "pitch", "parked"); B(settle, "id", "seconds"); B(set_ai, "id", "on", "skill"); B(set_station, "id", "x", "alt", "z"); B(set_controls, "id", "roll", "pitch", "yaw", "help"); B(set_levers, "id", "throttle", "wep", "flap", "gear", "brake", "fire", "rpm"); B(set_trim, "id", "pitch", "yaw", "roll"); B(trim_now, "id"); B(set_autopilot, "id", "on"); B(advance, "delta"); B(basis, "id"); B(position, "id"); B(velocity, "id"); B(readings, "id"); B(surfaces, "id"); B(sections, "id"); B(damage, "id"); B(bullets, "tracers_only"); B(take_events); B(ammo, "id"); B(rearm, "id"); B(repair, "id"); B(alive, "id"); B(score, "id"); B(ai_mode, "id"); B(set_weather, "x", "z", "turbulence"); B(set_unlimited_ammo, "on"); B(lead_point, "id", "target"); B(engine_audio, "id", "frames", "rate", "inside"); B(shot_noise, "seed", "frames", "rate"); B(break_part, "id", "kind", "side", "from"); B(count); B(set_cover, "cover", "lines", "n", "big"); B(scatter, "x", "z", "size", "spacing", "kind"); B(field_probe, "x", "z"); B(hedges, "x", "z", "size"); B(test_hits, "id", "n");
+    B(version); B(reset); B(set_heightmap, "heights", "n", "cell"); B(ground, "x", "z"); B(add_plane, "team"); B(place, "id", "x", "alt", "z", "tas", "heading", "pitch", "parked"); B(settle, "id", "seconds"); B(set_ai, "id", "on", "skill"); B(set_station, "id", "x", "alt", "z"); B(set_controls, "id", "roll", "pitch", "yaw", "help"); B(set_levers, "id", "throttle", "wep", "flap", "gear", "brake", "fire", "rpm"); B(set_trim, "id", "pitch", "yaw", "roll"); B(trim_now, "id"); B(set_autopilot, "id", "on"); B(advance, "delta"); B(basis, "id"); B(position, "id"); B(velocity, "id"); B(readings, "id"); B(surfaces, "id"); B(sections, "id"); B(damage, "id"); B(bullets, "tracers_only"); B(take_events); B(ammo, "id"); B(rearm, "id"); B(repair, "id"); B(alive, "id"); B(score, "id"); B(ai_mode, "id"); B(set_weather, "x", "z", "turbulence"); B(set_unlimited_ammo, "on"); B(lead_point, "id", "target"); B(engine_audio, "id", "frames", "rate", "inside"); B(shot_noise, "seed", "frames", "rate"); B(break_part, "id", "kind", "side", "from"); B(count); B(set_cover, "cover", "lines", "n", "big"); B(scatter, "x", "z", "size", "spacing", "kind"); B(field_probe, "x", "z"); B(hedges, "x", "z", "size"); B(test_hits, "id", "n"); B(set_detail, "id", "on"); B(systems, "id"); B(cylinders, "id"); B(traces, "id"); B(stress, "id"); B(torn, "id"); B(hurt_element, "id", "element", "amount"); B(hurt_system, "id", "what", "amount");
 #undef B
   }
 public:
-  String version() const { return "0.3.0"; }
+  String version() const { return "0.4.0"; }
   int count() const { return int(w.planes.size()); }
   void reset() { w.planes.clear(); w.bullets.clear(); w.events.clear(); ai.clear(); pilot.clear(); cmd.clear(); ap.clear(); apAlt.clear(); syn.clear(); acc = 0; w.ground = [this](double n, double e) { return height(n, e); }; }
   void set_heightmap(const PackedFloat32Array &h, int n, double c) { hm = h; N = n; cell = c; half = (n - 1) * c / 2; reset(); }
@@ -86,11 +88,26 @@ public:
     o.resize(v.size()); if (!v.empty()) memcpy(o.ptrw(), v.data(), v.size() * 4); return o; }
   // a burst from behind, for tests and pictures
   void test_hits(int id, int n) { if (!ok(id)) return; auto &a = *w.planes[id].a; for (int k = 0; n > 0 && k < 9999; k++) { ww2::Bullet b; b.owner = -1; b.age = 0; b.tracer = false; const ww2::V3 t{-0.8 + 1.6 * w.rng.n(), 1.8 * w.rng.n(), 0.5 * w.rng.n()}, u = ww2::V3{1, 0.05 * w.rng.n(), 0.18}.norm(); b.pos = a.pos + a.R.out(t + u * 5); b.prev = a.pos + a.R.out(t - u * 9); b.vel = a.vel + a.R.out(u) * 780; if (w.strike(id, b, 0)) n--; } }
+  // ---- the inside of the aircraft. Pressures in lb/sq in, temperatures in C, flows in US gallons a minute, as on the real gauges
+  void set_detail(int id, bool on) { if (ok(id)) w.planes[id].a->sys.detail = on; }
+  std::array<float, 12> bangs(const Aircraft &a, int) const { std::array<float, 12> o; const auto &c = a.sys.core; for (int k = 0; k < 12; k++) { const int i = v1650::ORDER[k]; o[k] = a.sys.detail && c.g[12].lastWork > 100 ? float(clampd(c.g[i].lastWork / c.g[12].lastWork, 0.05, 1.1)) : float(std::max(0.05, a.sys.cyl[i].worth())); } return o; }
+  Dictionary systems(int id) const { Dictionary d; if (!ok(id)) return d; const auto &a = *w.planes[id].a; const auto &s = a.sys;
+    d["oil_psi"] = s.oilP / PSI; d["oil_c"] = s.oilT; d["oil_flow"] = s.oilFlow / GPM; d["oil_level"] = s.oilLevel(); d["bearing"] = s.bearing; d["bearing_c"] = s.bearingT; d["cool_psi"] = s.coolP / PSI; d["cool_c"] = s.coolT; d["cool_in_c"] = s.coolIn; d["cool_flow"] = s.coolFlow / GPM; d["cool_level"] = s.coolLevel(); d["boil_c"] = s.boilT; d["steam"] = s.steam; d["head_c"] = s.headT; d["flap"] = s.flapOpen;
+    d["after_c"] = s.afterT; d["after_flow"] = s.afterFlow / GPM; d["after_level"] = s.after / Plant::AFTER; PackedFloat32Array t, p; for (int i = 0; i < 4; i++) { t.push_back(float(s.airT[i] - 273.15)); p.push_back(float(s.airP[i] / 3386.39)); } d["air_c"] = t; d["air_inhg"] = p; d["fuel_psi"] = s.fuelP / PSI; d["fuel_flow"] = s.fuelFlow / GPM * 60; d["hyd_psi"] = s.hydP / PSI; d["hyd_level"] = s.hydLevel(); d["hyd_flow"] = s.hydFlow / GPM; d["o2_psi"] = s.o2 / PSI; d["cool_leak"] = s.coolHole > 0; d["oil_leak"] = s.oilLineHole + s.oilTankHole > 0; d["hyd_leak"] = s.hydHole > 0; d["fuel_cut"] = s.fuelHole > 0; d["after_leak"] = s.afterHole > 0;
+    d["theta"] = s.core.theta; d["ratio"] = s.ratio; d["brake_hp"] = s.core.brakeHp(a.rpm, a.blower == 1); d["indicated_hp"] = s.core.indicated; d["torque"] = s.core.torque; d["swing"] = s.core.swing; double pk = 0; for (int i = 0; i < 12; i++) pk = std::max(pk, s.core.g[i].lastPeak); d["peak_psi"] = pk / PSI; d["air_flow"] = s.core.airflow; d["g_worst"] = a.frame.worst; d["worst_at"] = a.frame.worstAt; return d; }
+  PackedFloat32Array cylinders(int id) const { PackedFloat32Array o; if (!ok(id)) return o; for (auto &c : w.planes[id].a->sys.cyl) { o.push_back(float(c.worth())); o.push_back(float(c.seal)); o.push_back(float(c.spark)); o.push_back(float(c.hole / HOLE50)); } return o; }
+  // the last full cycle of every cylinder: pressure (lb/sq in) and temperature (K) for each 4 degrees, counted from its own firing top
+  PackedFloat32Array traces(int id) const { PackedFloat32Array o; if (!ok(id)) return o; o.resize(12 * 180 * 2); float *q = o.ptrw(); const auto &c = w.planes[id].a->sys.core; for (int i = 0; i < 12; i++) for (int k = 0; k < 180; k++) { *q++ = c.tp[i][k] / float(PSI); *q++ = c.tT[i][k]; } return o; }
+  PackedFloat32Array stress(int id) const { PackedFloat32Array o; if (!ok(id)) return o; const auto &f = w.planes[id].a->frame; o.resize(Airframe::N * 2); float *q = o.ptrw(); for (int i = 0; i < Airframe::N; i++) { q[i] = f.load[i]; q[Airframe::N + i] = f.left[i]; } return o; }
+  // skin strips that are gone: for each of the six strips one number, with a bit for every bay (left wing 0-10, right wing 11-21)
+  PackedInt32Array torn(int id) const { PackedInt32Array o; o.resize(6); if (!ok(id)) return o; const auto &f = w.planes[id].a->frame; for (int k = 0; k < 6; k++) { int b = 0; for (int s = 0; s < 2; s++) for (int i = 0; i < Airframe::WB; i++) if (f.left[Airframe::wing(s, i, 6 + k)] <= 0) b |= 1 << (s * 11 + i); o.set(k, b); } return o; }
+  void hurt_element(int id, int e, double k) { if (ok(id) && e >= 0 && e < Airframe::N) w.planes[id].a->frame.hurt(e, k); }
+  void hurt_system(int id, const String &n, double k) { if (!ok(id)) return; auto &s = w.planes[id].a->sys; if (n == "coolant") s.coolHole += HOLE50 * k; else if (n == "oil") s.oilLineHole += HOLE50 * k; else if (n == "hydraulic") s.hydHole += 1.2e-5 * k; else if (n == "fuel") s.fuelHole += HOLE50 * k; else if (n.begins_with("cyl")) s.cyl[int(clampd(double(n.substr(3).to_int()), 0, 11))].hole += HOLE50 * k; }
   // where to aim to hit a target, as a direction from the shooter (Godot axes)
   Vector3 lead_point(int id, int t) const { if (!ok(id) || !ok(t)) return {}; const auto &a = *w.planes[id].a, &b = *w.planes[t].a; V3 d = b.pos - a.pos; double T = w.flightTime(d.len(), a.out.rho / 1.225); V3 p = d + (b.vel - a.vel) * T - V3{0, 0, 0.5 * G0 * T * T * 0.6}; return Vector3(p.y, -p.z, -p.x); }
-  PackedVector2Array engine_audio(int id, int n, double rate, bool inside) { PackedVector2Array o; o.resize(n); if (!ok(id)) return o; const auto &a = *w.planes[id].a; syn[id]->render(reinterpret_cast<float *>(o.ptrw()), n, rate, a.crashed != Crash::None ? 0 : a.rpm, a.out.map, a.out.ias, a.out.buffet, a.gear, a.flap, a.dmg.engineDead ? 0 : a.dmg.engine, inside, a.onGround ? a.out.V : 0); return o; }
+  PackedVector2Array engine_audio(int id, int n, double rate, bool inside) { PackedVector2Array o; o.resize(n); if (!ok(id)) return o; const auto &a = *w.planes[id].a; syn[id]->render(reinterpret_cast<float *>(o.ptrw()), n, rate, a.crashed != Crash::None ? 0 : a.rpm, a.out.map, a.out.ias, a.out.buffet, a.gear, a.flap, a.dmg.engineDead ? 0 : a.dmg.engine, bangs(a, id).data(), inside, a.onGround ? a.out.V : 0); return o; }
   PackedVector2Array shot_noise(int seed, int n, double rate) { PackedVector2Array o; o.resize(n); renderShot(reinterpret_cast<float *>(o.ptrw()), n, rate, seed); return o; }
 };
-static void init_mod(ModuleInitializationLevel l) { if (l == MODULE_INITIALIZATION_LEVEL_SCENE) { GDREGISTER_CLASS(FlightSim); GDREGISTER_CLASS(FlightSticks); } }
+static void init_mod(ModuleInitializationLevel l) { if (l == MODULE_INITIALIZATION_LEVEL_SCENE) { GDREGISTER_CLASS(FlightSim); GDREGISTER_CLASS(FlightSticks); GDREGISTER_CLASS(DiscordPresence); } }
 static void exit_mod(ModuleInitializationLevel) {}
 extern "C" GDExtensionBool GDE_EXPORT ww2_init(GDExtensionInterfaceGetProcAddress p, GDExtensionClassLibraryPtr l, GDExtensionInitialization *r) { godot::GDExtensionBinding::InitObject o(p, l, r); o.register_initializer(init_mod); o.register_terminator(exit_mod); o.set_minimum_library_initialization_level(MODULE_INITIALIZATION_LEVEL_SCENE); return o.init(); }

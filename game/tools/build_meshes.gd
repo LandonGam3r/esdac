@@ -13,9 +13,9 @@ func _init() -> void:
 				var v := PackedVector3Array(); var nr := PackedVector3Array(); var uv := PackedVector2Array(); var c := PackedColorArray(); v.resize(n); nr.resize(n); uv.resize(n); c.resize(n)
 				for i in n: var k := i * 12; v[i] = Vector3(fl[k], fl[k + 1], fl[k + 2]); nr[i] = Vector3(fl[k + 3], fl[k + 4], fl[k + 5]); uv[i] = Vector2(fl[k + 6], fl[k + 7]); c[i] = Color(fl[k + 8], fl[k + 9], fl[k + 10], fl[k + 11])
 				var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = nr; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = ix
-				if h.mat not in ["leaf", "crown", "glass", "disc"]: var st := SurfaceTool.new(); st.create_from_arrays(a); st.generate_tangents(); a = st.commit_to_arrays()
+				if h.mat not in ["leaf", "crown", "glass", "disc", "metal", "metal2", "cast", "cover", "pipe", "flow", "liquid", "stress", "gas"]: var st := SurfaceTool.new(); st.create_from_arrays(a); st.generate_tangents(); a = st.commit_to_arrays()
 				im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, null, h.mat)
-			if not f.begins_with("trees"): im.generate_lods(60, 25, [])
+			if not f.begins_with("trees") and not f.begins_with("inside"): im.generate_lods(60, 25, [])
 			var m := im.get_mesh(); for i in m.get_surface_count(): m.surface_set_name(i, by[part][i].mat)
 			ResourceSaver.save(m, "res://models/%s_%s.res" % [f.get_basename(), part], ResourceSaver.FLAG_COMPRESS)
 		print(f, " ", by.size(), " parts")

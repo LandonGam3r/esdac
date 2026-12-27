@@ -11,6 +11,8 @@ func _init() -> void:
 	var s := Settings.new(); s.path = "user://t.json"; s.d.axes["throttle"] = ["abc", 3, false]; s.d.volume = 0.25; s.save_file(); var t := Settings.new(); t.path = s.path; t.load_file(); ok(t.d == s.d, "save and load give the same settings")
 	var f := FileAccess.open(s.path, FileAccess.WRITE); f.store_string('{"schema":1,"units":"metric"}'); f.close(); t.load_file(); ok(FileAccess.file_exists("user://t-v1.json") and t.d.units == "metric", "the old file is kept when upgrading"); DirAccess.remove_absolute(ProjectSettings.globalize_path("user://t.json")); DirAccess.remove_absolute(ProjectSettings.globalize_path("user://t-v1.json"))
 	ok(absf(Controls.shape(0.03, 0.04, 0.3)) < 1e-6 and absf(Controls.shape(1, 0.04, 0.3) - 1) < 1e-6 and Controls.shape(-0.5, 0.04, 0.3) < 0, "stick curve: dead centre, full throw, right sign"); _hardware()
+	var g := {"flying": true, "mode": "fight", "alt": 2873.0, "ias": 131.0, "metric": true, "kills": 2, "left": 1, "ground": false, "dead": false}; ok(Presence.lines(g) == ["Dogfight, 2 shot down", "1 left  ·  P-51D at 2850 m, 470 km/h"], "Discord lines in a fight"); g.flying = false; ok(Presence.lines(g)[0] == "In the hangar", "Discord lines in the menu")
+	var old := Settings.upgrade({"schema": 3, "units": "metric"}); ok(old.discord == true and old.discord_id == "" and old.units == "metric", "settings from 0.3.0 gain the Discord choice")
 	print("settings: %d failed" % bad); quit(1 if bad else 0)
 
 func _dev(id: String, n: String, ax: Array, btn: int) -> Dictionary: var v := PackedFloat32Array(); v.resize(ax.size()); var b := PackedByteArray(); b.resize(btn); return {"id": id, "name": n, "axes": PackedStringArray(ax), "values": v, "buttons": b, "hat": Vector2.ZERO}

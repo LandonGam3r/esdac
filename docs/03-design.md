@@ -15,6 +15,8 @@ app/assist.js ◄ app/input.js  ▼
 
 **Damage (0.3.0).** data/p51d_parts.js -> tools/gen_parts.js -> p51d_parts.hpp (hits) and p51_parts.json (cutaway). `World::strike` follows the bullet through skin and parts; `injure` turns a hit part into an effect on the flight, engine, guns or pilot. Only one thing is chance: whether an incendiary starts a fire. The part list belongs to the P-51D; a second type needs `Damage::part` to take its size from the aircraft data.
 
+**Inside (0.4.0).** Each aircraft owns a `Plant` (fluids and 12 cylinders) and an `Airframe` (stress). `Aircraft::systems` and `structure` step them; `gauges()` copies the results to the older `Damage` fields, which AI and messages read. Element numbers are shared by airframe.hpp, p51_inside.py and hud.gd; circuit numbers by p51_inside.py and inside.gd. Change them together.
+
 **Known simplifications.** The browser version keeps its old drawn shape.  Spins are not validated. Roll rate was tuned by judgement, because no readable figure from the NACA roll charts was found. There is no engine overheating, wind or turbulence. Trees and buildings do not collide. The body shape is a stand-in.
 
 # Native version (0.2.0)

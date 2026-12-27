@@ -98,7 +98,7 @@ func damage(sc: PackedFloat32Array, soot: float) -> void:
 	parts["rudder"].visible = not broken.has("fin0")
 
 func restore() -> void:
-	broken.clear(); for p in parts: parts[p].visible = true
+	broken.clear(); tear(PackedInt32Array([0, 0, 0, 0, 0, 0])); for p in parts: parts[p].visible = true
 	set_inside(inside)
 
 ## a loose copy of the parts that just came off
@@ -120,7 +120,7 @@ func instruments(r: Dictionary, d: Dictionary, st: Dictionary, dt: float) -> voi
 	if not inside: return
 	if d.has("parts"): panel_dead = d.parts[part_index("panel")] <= 0; sight.visible = d.parts[part_index("sight")] > 0
 	if panel_dead: return # the needles stay where the bullet left them
-	var ft: float = r.alt / 0.3048; needle("ias", r.ias / 0.44704); needle("alt100", fposmod(ft / 100.0, 10.0)); needle("alt1k", fposmod(ft / 1000.0, 10.0)); needle("alt10k", fposmod(ft / 10000.0, 10.0)); needle("vsi", r.climb / 0.3048 * 60.0 / 1000.0); needle("map", r.map); needle("rpm", r.rpm); needle("coolant", r.coolant); needle("carb", 18.0 + r.map * 0.35); needle("gmeter", r.g); needle("suction", 5.0 if r.rpm > 900 else r.rpm / 180.0); needle("fuel", minf(r.fuel_l, r.fuel_r) / 2.72); needle("oxy", 400); needle("oilt", r.oil); needle("oilp", 0.0 if r.rpm < 200 else 75.0 * d.oil + r.rpm / 300.0); needle("fuelp", 15.0 if r.fuel_l + r.fuel_r > 1 else 0.0)
+	var ft: float = r.alt / 0.3048; needle("ias", r.ias / 0.44704); needle("alt100", fposmod(ft / 100.0, 10.0)); needle("alt1k", fposmod(ft / 1000.0, 10.0)); needle("alt10k", fposmod(ft / 10000.0, 10.0)); needle("vsi", r.climb / 0.3048 * 60.0 / 1000.0); needle("map", r.map); needle("rpm", r.rpm); needle("coolant", r.coolant); needle("carb", d.sys.air_c[0] + 8.0); needle("gmeter", r.g); needle("suction", 5.0 if r.rpm > 900 else r.rpm / 180.0); needle("fuel", minf(r.fuel_l, r.fuel_r) / 2.72); needle("oxy", d.sys.o2_psi); needle("oilt", r.oil); needle("oilp", d.sys.oil_psi); needle("fuelp", d.sys.fuel_psi)
 	var tr: float = 9.81 * tan(clampf(r.roll, -1.3, 1.3)) / maxf(r.tas, 30.0) if r.tas > 25 else 0.0; needle("turn", clampf(tr / 0.0524, -1.6, 1.6)); var b: Node3D = parts["ball"]; b.position.x = b.get_meta("rest").x + clampf(-r.gside * 0.09, -0.020, 0.020)
 	var t := Time.get_time_dict_from_system(); needle("hour", fposmod(t.hour + t.minute / 60.0, 12.0)); needle("minute", t.minute / 5.0); needle("sec", t.second / 5.0)
 	gyro_mats[0].set_shader_parameter("pitch", r.pitch); gyro_mats[0].set_shader_parameter("roll", r.roll); gyro_mats[1].set_shader_parameter("heading", r.heading)
@@ -151,15 +151,42 @@ func _build_inner() -> void:
 		inner.add_child(mi)
 
 static var _ghost: ShaderMaterial
-## look through the skin at the parts inside; damaged ones turn red, failed ones glow
-func cutaway(on: bool) -> void:
-	if on and inner == null: _build_inner()
-	if inner: inner.visible = on
-	if _ghost == null: _ghost = ShaderMaterial.new(); _ghost.shader = Shader.new(); _ghost.render_priority = 5; _ghost.shader.code = "shader_type spatial; render_mode unshaded, cull_back, depth_draw_never, blend_mix, shadows_disabled; void fragment(){ float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5); ALBEDO = vec3(0.75, 0.88, 1.0); ALPHA = 0.05 + 0.45 * f; }"
+const ALSO := ["armour", "glass", "panel", "sight", "elevator", "rudder", "aileron", "radio", "battery"] ## simple shapes shown among the detailed systems
+var works: Inside ## engine, pipes and frame in detail
+## look inside: 0 off, 1 systems, 2 stress in the frame, 3 the engine by itself
+func cutaway(v: int) -> void:
+	if v and inner == null: _build_inner()
+	if v and works == null: works = Inside.new(); frame.add_child(works); works.setup()
+	if works: works.show_view(v)
+	if inner:
+		inner.visible = v == Inside.SYSTEMS; var P: Array = inner_data().parts; var C: Array = inner_data().cells
+		for k in inner.get_child_count(): inner.get_child(k).visible = P[C[k].p].sys in ALSO
+	if _ghost == null: _ghost = ShaderMaterial.new(); _ghost.shader = Shader.new(); _ghost.render_priority = 5; _ghost.shader.code = "shader_type spatial; render_mode unshaded, cull_back, depth_draw_never, blend_mix, shadows_disabled; void fragment(){ float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5); ALBEDO = vec3(0.75, 0.88, 1.0); ALPHA = 0.03 + 0.30 * f; }"
 	for p in parts:
-		if p in ["pilot", "head", "disc", "blades"]: parts[p].visible = not on and not (inside and p in HIDE_INSIDE) and p in ["pilot", "head"]
+		if p in ["pilot", "head", "disc", "blades"]: parts[p].visible = (not v or v == Inside.SYSTEMS) and not (inside and p in HIDE_INSIDE) and p in ["pilot", "head"] or not v and p == "disc"
 		for m in ([parts[p]] if parts[p] is MeshInstance3D else parts[p].find_children("*", "MeshInstance3D", true, false)):
-			if m != sight: m.material_override = _ghost if on else null
+			if m != sight and not p in ["pilot", "head"]: m.material_override = _ghost if v else null; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if v or p == "disc" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+var torn := PackedInt32Array([0, 0, 0, 0, 0, 0])
+var torn_mat: ShaderMaterial
+var bones: MeshInstance3D
+static var _bone: StandardMaterial3D
+## skin strips that were carried away: cut them out of the picture and show the ribs and spars underneath
+func tear(t: PackedInt32Array) -> void:
+	if t == torn or t.size() < 6: return
+	torn = t; if torn_mat == null:
+		torn_mat = mats()["wing"].duplicate(); torn_mat.set_shader_parameter("peel", true)
+		for p in parts: if p.begins_with("wing"): for m in ([parts[p]] if parts[p] is MeshInstance3D else parts[p].find_children("*", "MeshInstance3D", true, false)): for i in m.mesh.get_surface_count(): if m.mesh.surface_get_name(i) == "wing": m.set_surface_override_material(i, torn_mat)
+		if _bone == null: _bone = StandardMaterial3D.new(); _bone.albedo_color = Color(0.33, 0.37, 0.15); _bone.roughness = 0.6; _bone.metallic = 0.3; _bone.cull_mode = BaseMaterial3D.CULL_DISABLED
+		bones = MeshInstance3D.new(); bones.mesh = load("res://models/inside_frame.res"); bones.material_override = _bone; bones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; frame.add_child(bones); bones.visibility_range_end = 400.0
+	torn_mat.set_shader_parameter("torn", torn)
+
+## a loose piece of wing skin
+static func scrap(size: Vector2) -> Node3D:
+	var o := MeshInstance3D.new(); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var N := 6; var P := []
+	for j in N + 1: for i in N + 1: var u := i / float(N) - 0.5; var v := j / float(N) - 0.5; var edge := 0.12 if i in [0, N] or j in [0, N] else 0.0; P.append(Vector3((u + randf_range(-edge, edge) * 0.4) * size.x, 0.22 * size.y * (u * u * 2.0 + v * v * v * 4.0) + randf_range(-0.01, 0.01), (v + randf_range(-edge, edge) * 0.4) * size.y))
+	for j in N: for i in N: var a := j * (N + 1) + i; for k in [a, a + 1, a + N + 2, a, a + N + 2, a + N + 1]: st.add_vertex(P[k])
+	st.generate_normals(); o.mesh = st.commit(); var m := StandardMaterial3D.new(); m.albedo_color = Color(0.66, 0.67, 0.69); m.metallic = 0.9; m.roughness = 0.35; m.cull_mode = BaseMaterial3D.CULL_DISABLED; o.material_override = m; return o
 
 func show_parts(health: PackedFloat32Array) -> void:
 	for i in inner_mats.size(): var h := health[i]; var c: Color = TINT.get(inner_data().parts[i].sys, Color.GRAY); inner_mats[i].albedo_color = c.lerp(Color(0.9, 0.05, 0.02), 1.0 - h); inner_mats[i].emission = c * 0.25 if h > 0.98 else Color(1, 0.08, 0.02) * (2.6 if h <= 0 else 1.2 * (1.0 - h))

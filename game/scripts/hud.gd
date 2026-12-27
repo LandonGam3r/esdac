@@ -5,7 +5,7 @@ var font := SystemFont.new()
 var msgs := []
 var frame_ms := 0.0
 var show_help := false
-const HELP := [["W S A D or arrows", "Stick"], ["Q  E", "Rudder"], ["R  X", "Throttle up, down"], ["Space or left mouse", "Fire"], ["Right mouse drag, hat", "Look around (middle: centre)"], ["F (hold)", "Eyes on the enemy"], ["N", "Next enemy"], ["Z (hold)", "Zoom"], ["1 2 3 4, Tab", "Cockpit, chase, fly-by, target view"], ["G", "Landing gear"], ["V  C", "Flaps down, up"], ["B", "Brakes"], ["T", "War emergency power"], ["H", "Flight help on or off"], ["L", "Autopilot"], ["K", "Trim for this moment"], ["F2  F3", "Markers, gunsight lead"], ["F4", "Look inside your aircraft"], ["U", "Metric or imperial"], ["P, Esc", "Pause, menu"], ["Backspace", "Start again"], ["F11  F12", "Full screen, save a picture"]]
+const HELP := [["W S A D or arrows", "Stick"], ["Q  E", "Rudder"], ["R  X", "Throttle up, down"], ["Space or left mouse", "Fire"], ["Right mouse drag, hat", "Look around (middle: centre)"], ["F (hold)", "Eyes on the enemy"], ["N", "Next enemy"], ["Z (hold)", "Zoom"], ["1 2 3 4, Tab", "Cockpit, chase, fly-by, target view"], ["G", "Landing gear"], ["V  C", "Flaps down, up"], ["B", "Brakes"], ["T", "War emergency power"], ["H", "Flight help on or off"], ["L", "Autopilot"], ["K", "Trim for this moment"], ["F2  F3", "Markers, gunsight lead"], ["F4", "Look inside: systems, stress, engine"], ["U", "Metric or imperial"], ["P, Esc", "Pause, menu"], ["Backspace", "Start again"], ["F11  F12", "Full screen, save a picture"]]
 
 func _ready() -> void: font.font_names = ["Bahnschrift", "Segoe UI", "DejaVu Sans"]; set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
 func say(t: String, secs := 4.0) -> void:
@@ -48,10 +48,34 @@ func _draw() -> void:
 		if v.length() < 1100:
 			var g: Vector3 = cam.global_position + v
 			if not cam.is_position_behind(g): draw_arc(cam.unproject_position(g), 7, 0, TAU, 24, Color(1, 0.9, 0.3, 0.95), 2.0, true)
-	if game.cutaway:
-		var y0 := 130.0; t(Vector2(34, y0), "Damage", 22, Color(1, 0.85, 0.5)); var any := false; var h: PackedFloat32Array = game.dmg.parts
+	if game.cutaway: _inside(met)
+	if game.cutaway == 1:
+		var y0 := 520.0; t(Vector2(34, y0), "Damage", 22, Color(1, 0.85, 0.5)); var any := false; var h: PackedFloat32Array = game.dmg.parts
 		for i in h.size():
 			if h[i] < 0.98: any = true; y0 += 26; t(Vector2(34, y0), "%s: %s" % [AircraftModel.part_name(i), "failed" if h[i] <= 0 else "%d%%" % roundi(h[i] * 100)], 18, Color(1, 0.45, 0.35) if h[i] <= 0 else Color(1, 0.9, 0.75))
 		if not any: t(Vector2(34, y0 + 28), "Everything works", 18)
 	if show_help:
 		var b := Rect2(size.x / 2 - 330, 70, 660, 30 * HELP.size() + 40); draw_rect(b, Color(0.05, 0.06, 0.05, 0.84)); for i in HELP.size(): t(b.position + Vector2(30, 42 + i * 30), HELP[i][0], 19, Color(1, 0.85, 0.5)); t(b.position + Vector2(300, 42 + i * 30), HELP[i][1], 19)
+
+## the numbers behind the picture, as the real gauges would give them
+func _inside(met: bool) -> void:
+	var s: Dictionary = game.dmg.get("sys", {}); if s.is_empty(): return
+	var r: Dictionary = game.r; var L := []; var bar := func(psi: float) -> String: return "%.1f bar" % (psi * 0.0689476) if met else "%.0f lb/sq in" % psi
+	var w: Inside = game.planes[0].model.works
+	match game.cutaway:
+		1: L = [["Coolant", "%.0f °C in, %.0f °C out" % [s.cool_in_c, s.cool_c]], ["", "%s, boils at %.0f °C" % [bar.call(s.cool_psi), s.boil_c]], ["", "%.0f gal/min, tank %d%%" % [s.cool_flow, roundi(s.cool_level * 100)]], ["Aftercooler", "%.0f °C, mixture %.0f to %.0f °C" % [s.after_c, s.air_c[2], s.air_c[3]]], ["Oil", "%s, %.0f °C" % [bar.call(s.oil_psi), s.oil_c]], ["", "%.0f gal/min, tank %d%%" % [s.oil_flow, roundi(s.oil_level * 100)]], ["Fuel", "%s, %.0f gal/hour" % [bar.call(s.fuel_psi), s.fuel_flow]], ["Hydraulics", "%s, fluid %d%%" % [bar.call(s.hyd_psi), roundi(s.hyd_level * 100)]], ["Oxygen", bar.call(s.o2_psi)]]
+		2: L = [["Load", "%.1f g" % r.g], ["Hardest worked", _element(s.worst_at)], ["", "%d%% of its strength" % roundi(s.g_worst * 100)]]
+		3: L = [["Speed", "%.0f rpm, shown %.0f times slower" % [r.rpm, w.slowed if w else 1.0]], ["Power", "%.0f hp from the gas, %.0f hp at the shaft" % [s.indicated_hp, s.brake_hp]], ["Peak pressure", bar.call(s.peak_psi)], ["Air", "%.2f kg a second" % s.air_flow], ["Manifold", "%.1f inHg, %.0f °C" % [r.map, s.air_c[3]]], ["Blower", "%.0f, then %.0f inHg, %s gear" % [s.air_inhg[1], s.air_inhg[2], "high" if r.blower else "low"]], ["Cylinder heads", "%.0f °C" % s.head_c], ["Bearings", "%.0f °C, %d%% sound" % [s.bearing_c, roundi(s.bearing * 100)]]]
+	var y := 130.0; t(Vector2(34, y), Inside.NAMES[game.cutaway], 24, Color(1, 0.85, 0.5)); y += 34
+	for l in L: t(Vector2(34, y), l[0], 17, Color(1, 1, 1, 0.7)); t(Vector2(178, y), l[1], 18); y += 27
+	if game.cutaway == 3:
+		var c: PackedFloat32Array = game.sim.cylinders(0); y += 8; t(Vector2(34, y), "Cylinders", 17, Color(1, 1, 1, 0.7))
+		for i in 12: var p := Vector2(178 + (i % 6) * 40, y - 14 + (i / 6) * 28); var v := c[i * 4]; draw_rect(Rect2(p, Vector2(34, 22)), Color(0.9, 0.15, 0.08).lerp(Color(0.25, 0.62, 0.42), v)); t(p + Vector2(0, 16), "%d%s" % [i % 6 + 1, "A" if i < 6 else "B"], 13, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 34)
+	if game.cutaway == 2:
+		y += 10; for i in 60: var x := i / 59.0; draw_rect(Rect2(34 + i * 5, y, 5, 12), _ramp(x))
+		t(Vector2(34, y + 32), "no load", 14); t(Vector2(34, y + 32), "at its limit", 14, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+
+static func _ramp(x: float) -> Color: x = sqrt(x); var a := Color(0.10, 0.17, 0.34); var b := Color(0.05, 0.50, 0.42); var c := Color(0.95, 0.75, 0.10); var d := Color(1.0, 0.10, 0.02); return a.lerp(b, x / 0.45) if x < 0.45 else b.lerp(c, (x - 0.45) / 0.30) if x < 0.75 else c.lerp(d, (x - 0.75) / 0.25)
+static func _element(e: int) -> String:
+	if e < 396: var k := e % 18; return "%s wing, %s, bay %d" % ["left" if e < 198 else "right", ["upper main spar cap", "lower main spar cap", "upper rear spar cap", "lower rear spar cap", "main spar web", "rear spar web", "upper nose skin", "upper middle skin", "upper aft skin", "lower nose skin", "lower middle skin", "lower aft skin", "upper rivets, main spar", "upper rivets, stringer", "upper rivets, rear spar", "lower rivets, main spar", "lower rivets, stringer", "lower rivets, rear spar"][k], (e % 198) / 18 + 1]
+	var q := e - 396; return "fuselage, %s, bay %d" % [["upper left longeron", "upper right longeron", "lower left longeron", "lower right longeron", "top skin", "right skin", "bottom skin", "left skin", "upper left rivets", "upper right rivets", "lower left rivets", "lower right rivets"][q % 12], q / 12 + 1]

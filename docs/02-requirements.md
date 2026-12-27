@@ -26,6 +26,10 @@
 | FR-11 | Any joystick axis or button can be assigned; several devices at once | Must | settings test; hardware by Landon |
 | FR-12 | Working cockpit instruments, gunsight, four views | Must | tools/shoot.sh pictures |
 | FR-13 | Flight log with frame times | Must | tools/test_game.sh |
-| NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Landon, not yet measured |
+| FR-14 | Engine, fluids and airframe are simulated from their own physics and checked against measured figures | Must | native/tests, docs/05-inside.md |
+| FR-15 | The player can see those parts move and work in flight | Must | tools/test_game.sh, game/tools/studio.tscn |
+| FR-16 | Discord shows mode, score, height and speed; can be switched off; sends nothing without an ID | Should | settings test, tried against a stand-in |
+| NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground |
+| NFR-5 | All physics under 1 ms a frame with ten aircraft | Must | measured 0.34 ms on the build machine |
 | UP-4 | Old settings files are migrated, newer ones still load, the old file is backed up | Must | game/tools/test_settings.gd |
 | UP-5 | Each version runs from its own folder, so going back is running the old one | Must | docs/PLAYER.txt |

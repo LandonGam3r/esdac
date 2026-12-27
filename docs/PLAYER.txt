@@ -1,4 +1,4 @@
-WW2 FLIGHT TEST BED 0.3.0
+WW2 FLIGHT TEST BED 0.4.0
 
 START
 Unzip the whole folder and run WW2FlightTestBed.exe.
@@ -11,10 +11,15 @@ Plug it in and open "Joystick and controls". Stick, pedals and throttle are gues
 If a bar does not follow your hand, press Set and move the right axis all the way. Buttons need setting once.
 
 KEYS
-F1 in flight shows them all.
+F1 in flight shows them all. F4 looks inside the aircraft: systems, stress, engine. The mouse wheel moves closer.
+
+DISCORD
+Make an application at discord.com/developers/applications. Its name is what Discord shows. Copy its Application ID
+into Settings and press Enter. For a picture, upload one there under Rich Presence, Art Assets, with the name: logo
 
 IF SOMETHING GOES WRONG
 Settings > Open the log folder. Send flight-log.txt and the newest file in the logs folder.
+If the game closes by itself, stop screen recorders and overlays (OBS game capture, Bandicam) and try again.
 If it does not start at all, run WW2FlightTestBed.console.exe and copy what it prints.
 
 UPDATING OR GOING BACK

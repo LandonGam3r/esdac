@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 (2026-12-27)
+- The engine is simulated from the inside: gas pressure and temperature in all 12 cylinders by crank angle. A hit damages the cylinder it strikes; you lose its share of power and hear the missing beat.
+- Coolant, aftercooler, oil, fuel, hydraulics and oxygen are real circuits with pumps, valves and pressure. A bullet hole leaks by its size and the pressure behind it. Gauges show the real values.
+- Stress in 540 parts of the airframe, down to rivet rows. When one gives way its neighbours take the load, so skin can tear off and wings can fail step by step.
+- F4 now has three views: systems, stress and engine. The engine turns in slow motion, and all 12,742 rivets are there.
+- A sound wing now breaks at about 9.2 g at combat weight, like real ones in tests. It was 13 g. Flight help and computer pilots stay within 6.5 g.
+- Wheels and flaps run on hydraulic pressure and take as long as the pump allows.
+- Discord presence, once an application ID is filled in under Settings.
+- Fixed: the fin's lift flipped 120 times a second at high speed. This gave false thrust, so drag was tuned again. Top speeds are within 2.4% and climb within 10% of the 1945 test.
+- Fixed: trees and clouds were never cut back at low level, whatever the frame rate.
+- If the game stops by itself, the next start writes where that happened. The log also shows graphics memory.
+
 ## 0.3.0 (2026-12-27)
 - The P-51D is rebuilt from the maintenance manual AN 01-60JE-2 (1945): outline, stations, wing, tail, wheels, canopy. The old shape was up to 9 inches off.
 - Wing, tail and wheel dimensions in the flight model come from the manual too. The centre of gravity and the line of thrust sit at their own heights.

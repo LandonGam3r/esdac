@@ -8,8 +8,8 @@
 #include "vec.hpp"
 namespace ww2 {
 struct Airframe {
-  static constexpr int WB = 11, WE = 18, FB = 12, FE = 12, N = 2 * WB * WE + FB * FE; static constexpr double IN = 0.0254, HALF = 217.2 * IN;
-  static double rib(int i) { static const double S[WB + 1] = {0, 13, 27, 44, 61.6, 75, 101, 125, 150, 175, 197, 217.2}; return S[i] * IN; }
+  static constexpr int WB = 11, WE = 18, FB = 12, FE = 12, N = 2 * WB * WE + FB * FE; static constexpr double INCH = 0.0254, HALF = 217.2 * INCH;
+  static double rib(int i) { static const double S[WB + 1] = {0, 13, 27, 44, 61.6, 75, 101, 125, 150, 175, 197, 217.2}; return S[i] * INCH; }
   static double frame(int i) { static const double S[FB + 1] = {80, 98, 115, 132, 150, 167, 184, 204.6, 228, 250, 270, 290, 317}; return S[i]; } // fuselage stations in inches
   // wing elements: 0 1 main caps (upper, lower), 2 3 rear caps, 4 main web, 5 rear web, 6-8 upper skin (nose, middle, aft), 9-11 lower skin, 12-14 upper rivet rows (main spar, stringer, rear spar), 15-17 lower rows
   // fuselage elements: 0-3 longerons (upper left, upper right, lower left, lower right), 4-7 skin (top, right, bottom, left), 8-11 rivet rows along the longerons
@@ -34,7 +34,7 @@ struct Airframe {
   void stepWing(int s, double dt, const double *lift, const double *mom, double fuel, double ammo, double g) {
     double V = 0, M = 0, T = 0; collapse[s] = -1; for (int b = WB - 1; b >= 0; b--) {
       const double y0 = rib(b), y1 = rib(b + 1), dy = y1 - y0, ym = (y0 + y1) / 2, c = chord(ym), h = depth(ym), hr = h * 0.72; // weight carried by this bay pulls the other way
-      double w = 470 * (c / 2.642) * dy / (HALF * 0.74); auto put = [&](double kg, double a, double z) { w += kg * std::max(0.0, std::min(y1, z * IN) - std::max(y0, a * IN)) / ((z - a) * IN); }; put(fuel, 13, 72); put(ammo + 95, 77, 128); put(215, 44, 75);
+      double w = 470 * (c / 2.642) * dy / (HALF * 0.74); auto put = [&](double kg, double a, double z) { w += kg * std::max(0.0, std::min(y1, z * INCH) - std::max(y0, a * INCH)) / ((z - a) * INCH); }; put(fuel, 13, 72); put(ammo + 95, 77, 128); put(215, 44, 75);
       const double L = lift[b] * dy - w * G0 * g; M += V * dy + L * dy / 2; V += L; T += (lift[b] * 0.10 * c + mom[b]) * dy;
       float *e = &left[wing(s, b, 0)], *r = &load[wing(s, b, 0)]; const Size &z = size(b);
       // bending: caps and skin strips share it by area and height, about their common middle
@@ -54,7 +54,7 @@ struct Airframe {
     } }
   // tail lift up, tail side force, twist, nose weight: the fuselage is held by the wing between frames 1 and 4
   void stepBody(double dt, double Fz, double Fy, double Mx, double gz, double gy) {
-    tail = false; for (int b = 0; b < FB; b++) { const bool aft = b >= 4; if (b == 2 || b == 3) { for (int k = 0; k < FE; k++) load[body(b, k)] *= 0.98f; continue; } const double fs = aft ? frame(b) : frame(b + 1), x = aft ? (292 - fs) * IN : (fs - 28) * IN, kg = aft ? 165 * (317 - fs) / 185 : 1240, back = aft ? (317 - fs) * IN * 0.42 : 0; // weight behind the frame, or the engine in front of it
+    tail = false; for (int b = 0; b < FB; b++) { const bool aft = b >= 4; if (b == 2 || b == 3) { for (int k = 0; k < FE; k++) load[body(b, k)] *= 0.98f; continue; } const double fs = aft ? frame(b) : frame(b + 1), x = aft ? (292 - fs) * INCH : (fs - 28) * INCH, kg = aft ? 165 * (317 - fs) / 185 : 1240, back = aft ? (317 - fs) * INCH * 0.42 : 0; // weight behind the frame, or the engine in front of it
       const double Mz = aft ? std::fabs(-Fz * x - kg * G0 * gz * back) : kg * G0 * std::fabs(gz) * x, My = aft ? std::fabs(Fy * x + kg * G0 * gy * back) : kg * G0 * std::fabs(gy) * x, V = aft ? std::hypot(Fz, Fy) : kg * G0 * std::hypot(gz, gy), Tx = std::fabs(Mx);
       fus[b][0] = Mz; fus[b][1] = My; fus[b][2] = Tx; const double t = clampd((fs - 150) / 167, 0, 1), H = 1.05 - 0.62 * t, W = 0.80 - 0.60 * t; float *e = &left[body(b, 0)], *r = &load[body(b, 0)]; const double A = (aft ? 2.9e-4 : 5.2e-4) * (1 - 0.45 * t), Ask = 0.0010 * (H + W) / 2 * 0.30; // (e)
       // each corner carries its longeron and half of the two panels next to it
@@ -68,7 +68,7 @@ private:
   struct Size { double cap, cap2, web, web2, t, skin[3]; };
   // Sheet thicknesses are typical for the type (e); caps are sized so that each bay reaches its limit at the load that broke real wings.
   static const Size &size(int b) { static Size S[WB]; static bool ready = false; if (!ready) { ready = true; const double half = 89600 * 0.45359237 * G0 / 2; double V[WB + 1] = {}, M[WB + 1] = {}; double all = 0; for (int i = 0; i < WB; i++) { const double y = (rib(i) + rib(i + 1)) / 2; all += chord(y) * std::sqrt(1 - 0.72 * y * y / HALF / HALF) * (rib(i + 1) - rib(i)); }
-      for (int i = WB - 1; i >= 0; i--) { const double y = (rib(i) + rib(i + 1)) / 2, dy = rib(i + 1) - rib(i), c = chord(y), n = half / (9760 * 0.45359237 / 2 * G0); double w = 470 * (c / 2.642) * dy / (HALF * 0.74); auto put = [&](double kg, double a, double z) { w += kg * std::max(0.0, std::min(rib(i + 1), z * IN) - std::max(rib(i), a * IN)) / ((z - a) * IN); }; put(245, 13, 72); put(230, 77, 128); put(215, 44, 75); const double L = half * chord(y) * std::sqrt(1 - 0.72 * y * y / HALF / HALF) * dy / all - w * G0 * n; M[i] = M[i + 1] + V[i + 1] * dy + L * dy / 2; V[i] = V[i + 1] + L;
+      for (int i = WB - 1; i >= 0; i--) { const double y = (rib(i) + rib(i + 1)) / 2, dy = rib(i + 1) - rib(i), c = chord(y), n = half / (9760 * 0.45359237 / 2 * G0); double w = 470 * (c / 2.642) * dy / (HALF * 0.74); auto put = [&](double kg, double a, double z) { w += kg * std::max(0.0, std::min(rib(i + 1), z * INCH) - std::max(rib(i), a * INCH)) / ((z - a) * INCH); }; put(245, 13, 72); put(230, 77, 128); put(215, 44, 75); const double L = half * chord(y) * std::sqrt(1 - 0.72 * y * y / HALF / HALF) * dy / all - w * G0 * n; M[i] = M[i + 1] + V[i + 1] * dy + L * dy / 2; V[i] = V[i + 1] + L;
         Size &z = S[i]; const double h = depth(y), hr = h * 0.72; z.t = i < 5 ? 0.00130 : i < 8 ? 0.00102 : 0.00081; z.web = i < 5 ? 0.0032 : i < 8 ? 0.0020 : 0.0011; z.web2 = z.web * 0.6; for (int k = 0; k < 3; k++) z.skin[k] = z.t * (k ? 0.18 : 0.25) * c * (k ? 1.35 : 0.8); // stringers add to the middle strips
         double Is = 0; for (int k = 0; k < 3; k++) { const double zk = h * (k == 0 ? 0.42 : k == 1 ? 0.47 : 0.40); Is += z.skin[k] * (0.55 + 0.85) * zk * zk; } const double need = std::max(0.0, M[i]) * (h / 2) / 393e6 - Is; const double unit = 2 * h * h / 4 + 0.45 * 2 * hr * hr / 4; z.cap = std::max(i < 8 ? 2.0e-4 : 1.0e-4, need / unit) * 2.05; z.cap2 = z.cap * 0.45; } } return S[b]; }
 };
