@@ -171,10 +171,10 @@
           lift += section(sec, u, v * sec.down[1] + w * sec.down[2], d, sec.flap * W.flap.dClmax * Math.min(1, sf / 0.72) + sec.flap * W.flap.eff * 0, sec.flap * W.flap.dCd * sf * sf + sec.ail * 0.012 * Math.abs(dl), aI, Mach, dt);
           wingArea += sec.area; if (sec.att < minAtt) minAtt = sec.att;
         } else if (sec.kind === 'htail') {
-          const a3 = (sec.cl || 0) / (Math.PI * data.htail.ar * 0.85);
+          const EASE = 0.25, a3 = sec.ind = (sec.ind || 0) + ((sec.cl || 0) / (Math.PI * data.htail.ar * 0.85) - (sec.ind || 0)) * EASE; // eased: it must not flutter from step to step
           section(sec, u, w, -dE * data.htail.eff, 0.25 * Math.abs(dE), 0.01 * dE * dE, downwash * ge + a3, Mach, dt);
         } else {
-          const a3 = (sec.cl || 0) / (Math.PI * data.vtail.ar * 0.85);
+          const EASE = 0.25, a3 = sec.ind = (sec.ind || 0) + ((sec.cl || 0) / (Math.PI * data.vtail.ar * 0.85) - (sec.ind || 0)) * EASE; // eased: it must not flutter from step to step
           section(sec, u, v - swirl * sec.wash, dR * data.vtail.eff, 0.25 * Math.abs(dR), 0.01 * dR * dR, a3, Mach, dt);
         }
       }

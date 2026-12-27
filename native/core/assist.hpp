@@ -7,9 +7,11 @@ class Assist {
 public:
   double p = 0, r = 0, y = 0, hi = 0, hdg = 0; bool haveHdg = false;
   void sync(const Aircraft &a) { p = a.defl[1]; r = a.defl[0]; y = a.defl[2]; haveHdg = false; }
-  static double topG(const Aircraft &a) { const auto &o = a.out; const double qb = 0.5 * o.rho * o.V * o.V, m = 1 - 0.42 * clampd((o.mach - 0.28) / 0.42, 0, 1); return std::min(7.5, qb * a.data.wing.area * (1.38 * m + 0.45 * a.flap) / (a.mass * G0) * 0.95); }
+  // 6.5 g: the 8 g limit was set for 8,000 lb, and we weigh 9,760. Rolling hard loads one wing more, so follow() then eases the pull
+  static double topG(const Aircraft &a) { const auto &o = a.out; const double qb = 0.5 * o.rho * o.V * o.V, m = 1 - 0.42 * clampd((o.mach - 0.28) / 0.42, 0, 1); return std::min(6.5, qb * a.data.wing.area * (1.38 * m + 0.45 * a.flap) / (a.mass * G0) * 0.95); }
   // follow a wanted g and roll command without passing the stalling angle
   void follow(Aircraft &a, double dt, double want, double rollCmd, double yawCmd) {
+    want = std::min(want, 6.8 * (1 - 0.22 * std::fabs(clampd(rollCmd, -1, 1))));
     const auto &o = a.out; auto &c = a.ctl; const double qb = 0.5 * o.rho * o.V * o.V, k = clampd(7400 / std::max(qb, 1.0), 0.12, 2.5), base = std::cos(o.pitch) * std::cos(o.roll), aLim = (14.2 - 5 * clampd((o.mach - 0.28) / 0.42, 0, 1)) / 57.3, e = std::min(want - o.gLoad, (aLim - o.alpha - a.w.y * 0.12) * 22), qRef = G0 * (want - base) / std::max(o.V, 40.0);
     p = clampd(p + e * dt * 0.30 * k, -0.9, 1); c.pitch = clampd(p + e * 0.05 * k - (a.w.y - qRef) * 0.45 * k, -1, 1);
     const bool free = std::fabs(rollCmd) < 0.03; const double low = free && o.agl < 25 && a.gear > 0.5 && std::fabs(o.roll) < 0.6 ? -o.roll * 3.2 : 0; if (free && std::fabs(a.w.x) < 0.3) r = clampd(r - a.w.x * dt * 0.9 * k, -0.5, 0.5); if (low != 0) r = clampd(r + low * dt, -0.5, 0.5); c.roll = clampd(rollCmd + low + r - (free ? a.w.x * 0.5 * k : 0), -1, 1);
