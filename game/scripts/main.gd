@@ -67,7 +67,7 @@ func _ready() -> void:
 	var l0 := CanvasLayer.new(); l0.layer = 1; add_child(l0); var vr := ColorRect.new(); vr.set_anchors_preset(Control.PRESET_FULL_RECT); vr.mouse_filter = Control.MOUSE_FILTER_IGNORE; vision = ShaderMaterial.new(); vision.shader = load("res://shaders/vision.gdshader"); vr.material = vision; l0.add_child(vr)
 	var l := CanvasLayer.new(); l.layer = 2; add_child(l); hud.game = self; l.add_child(hud); menu.game = self; menu.cfg = cfg; l.add_child(menu); Input.joy_connection_changed.connect(func(_d: int, _c: bool) -> void: find_sticks(); if menu.visible and menu.page in ["main", "sticks"]: menu.open(menu.page))
 	var fell := FileAccess.get_file_as_string("user://running.txt") if FileAccess.file_exists("user://running.txt") else ""
-	safe = "starting" in fell and test.is_empty(); mark(true, "starting"); get_viewport().set_measure_render_time(true) if test.is_empty() else null
+	safe = "starting" in fell and test.is_empty(); mark(true, "starting"); RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	apply(); setup_scene("demo"); controls.scan(); menu.open("main"); if fell and test.is_empty(): note("the last session stopped without closing. Its last mark: " + fell)
 	if safe: note("safe start: simple graphics for this session"); menu.warning = "The last start failed, so this session uses simple graphics. Your own settings are kept."; menu.open("main")
 	note("start %s | Godot %s | %s | %s" % [VERSION, Engine.get_version_info().string, RenderingServer.get_video_adapter_name(), OS.get_name()])

@@ -7,4 +7,11 @@ out=$($G --headless --path game --fixed-fps 60 -- "seq=mode=menu page=main frame
 echo "$out" | grep -E "TEST|SCRIPT|at: .*gd|^ERROR" | uniq -c
 echo "$out" | grep -qE "SCRIPT ERROR|^ERROR" && bad=1; [ "$(echo "$out" | grep -c TEST)" = 14 ] || bad=1
 echo "$out" | grep "mode=runway" | grep -q "crashed=0" || bad=1; echo "$out" | grep "mode=free" | tail -1 | grep -q "crashed=[1-9]" || bad=1
+# a normal start, as a player does it: once clean and once after a failed start. Uses a throw-away home folder
+export HOME=$(mktemp -d) XDG_DATA_HOME= XDG_CONFIG_HOME=; U="$HOME/.local/share/godot/app_userdata/WW2 Flight Test Bed"; mkdir -p "$U"
+for k in clean after-crash; do
+  [ $k = after-crash ] && echo "earlier, version x, menu (starting, 1 frames drawn), view 2" > "$U/running.txt"
+  timeout 14 $G --headless --path game > "$HOME/$k.txt" 2>&1; if grep -qE "SCRIPT ERROR|^ERROR" "$HOME/$k.txt"; then echo "normal start ($k): FAIL"; grep -E "ERROR|at:" "$HOME/$k.txt" | head -4; bad=1; else echo "normal start ($k): ok"; fi
+done
+grep -q "safe start" "$U/flight-log.txt" || { echo "safe start: FAIL"; bad=1; }
 [ $bad = 0 ] && echo "GAME TESTS PASS" || { echo "GAME TESTS FAIL"; exit 1; }
