@@ -7,7 +7,7 @@ func press(k: int, shift := false) -> void:
 	for on in [true, false]: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = on; e.shift_pressed = shift; Input.parse_input_event(e); await frames(2)
 func frames(n: int) -> void: for i in n: await process_frame
 func _initialize() -> void:
-	g = load("res://main.tscn").instantiate(); g.test = {"quiet": 1}; g.cfg.d.enemies = 1; g.cfg.d.pilots = 1; root.add_child(g); await frames(5)
+	g = load("res://main.tscn").instantiate(); g.test = {"quiet": 1}; g.cfg.d.enemies = 1; g.cfg.d.pilots = 1; root.add_child(g); await frames(5); g.cfg.d = Settings.defaults(); g.cfg.d.enemies = 1; g.controls.rebuild()
 	g.menu.open("keys", "key:gear:0"); await press(KEY_J); ok(g.controls.keys_for("gear") == [KEY_J] and g.menu.page == "keys", "a new key for the gear, chosen in the menu")
 	g.start("free"); await frames(10); var gear: bool = g.gear; await press(KEY_G); ok(g.gear == gear, "the old key does nothing"); await press(KEY_J); ok(g.gear != gear, "the new key moves the gear"); await press(KEY_J)
 	g.cfg.d.keys = {}; g.controls.rebuild(); await frames(600)
