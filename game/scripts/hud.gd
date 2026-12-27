@@ -5,7 +5,7 @@ var font := SystemFont.new()
 var msgs := []
 var frame_ms := 0.0
 var show_help := false
-const HELP := [["W S A D or arrows", "Stick"], ["Q  E", "Rudder"], ["R  X", "Throttle up, down"], ["Space or left mouse", "Fire"], ["Right mouse drag, hat", "Look around (middle: centre)"], ["F (hold)", "Eyes on the enemy"], ["N", "Next enemy"], ["Z (hold)", "Zoom"], ["1 2 3 4, Tab", "Cockpit, chase, fly-by, target view"], ["G", "Landing gear"], ["V  C", "Flaps down, up"], ["B", "Brakes"], ["T", "War emergency power"], ["H", "Flight help on or off"], ["L", "Autopilot"], ["K", "Trim for this moment"], ["F2  F3", "Markers, gunsight lead"], ["F4", "Look inside: systems, stress, engine"], ["U", "Metric or imperial"], ["P, Esc", "Pause, menu"], ["Backspace", "Start again"], ["F11  F12", "Full screen, save a picture"]]
+const NOTES := [["Joystick hat", "Look around"], ["Mouse wheel", "Closer, further"], ["Esc", "Menu"]]
 
 func _ready() -> void: font.font_names = ["Bahnschrift", "Segoe UI", "DejaVu Sans"]; set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
 func say(t: String, secs := 4.0) -> void:
@@ -25,6 +25,7 @@ func _draw() -> void:
 		var hd := roundi(fposmod(rad_to_deg(r.heading), 360)) % 360; var x := 34.0
 		for q in [["Speed", sp], ["Altitude", al], ["Heading", "%03d°" % hd], ["Power", "%d%%%s" % [roundi(r.throttle * 100), " WEP" if r.wep else ""]], ["Load", "%.1f g" % r.g], ["Rounds", str(game.sim.ammo(0))]]: t(Vector2(x, y - 26), q[0], 15, Color(1, 1, 1, 0.72)); t(Vector2(x, y), q[1], 24); x += 148
 	var st := []; if game.gear: st.append("Gear down")
+	if game.tempo < 1.0: st.append("Time 1/%d" % roundi(1.0 / game.tempo))
 	if game.flap > 0.01: st.append("Flaps %d°" % roundi(game.flap * 47))
 	if game.controls.brake > 0.1: st.append("Brakes")
 	if game.autopilot: st.append("Autopilot")
@@ -55,7 +56,9 @@ func _draw() -> void:
 			if h[i] < 0.98: any = true; y0 += 26; t(Vector2(34, y0), "%s: %s" % [AircraftModel.part_name(i), "failed" if h[i] <= 0 else "%d%%" % roundi(h[i] * 100)], 18, Color(1, 0.45, 0.35) if h[i] <= 0 else Color(1, 0.9, 0.75))
 		if not any: t(Vector2(34, y0 + 28), "Everything works", 18)
 	if show_help:
-		var b := Rect2(size.x / 2 - 330, 70, 660, 30 * HELP.size() + 40); draw_rect(b, Color(0.05, 0.06, 0.05, 0.84)); for i in HELP.size(): t(b.position + Vector2(30, 42 + i * 30), HELP[i][0], 19, Color(1, 0.85, 0.5)); t(b.position + Vector2(300, 42 + i * 30), HELP[i][1], 19)
+		var L := []; for q in Controls.ACTIONS: L.append([game.controls.names_for(q[1]), q[2]])
+		L.append_array(NOTES); var half := ceili(L.size() / 2.0); var b := Rect2(size.x / 2 - 520, 60, 1040, 25 * half + 34); draw_rect(b, Color(0.05, 0.06, 0.05, 0.86))
+		for i in L.size(): var p := b.position + Vector2(26 + (i / half) * 512, 34 + (i % half) * 25); t(p, L[i][0], 16, Color(1, 0.85, 0.5)); t(p + Vector2(215, 0), L[i][1], 16)
 
 ## the numbers behind the picture, as the real gauges would give them
 func _inside(met: bool) -> void:
@@ -65,7 +68,7 @@ func _inside(met: bool) -> void:
 	match game.cutaway:
 		1: L = [["Coolant", "%.0f °C in, %.0f °C out" % [s.cool_in_c, s.cool_c]], ["", "%s, boils at %.0f °C" % [bar.call(s.cool_psi), s.boil_c]], ["", "%.0f gal/min, tank %d%%" % [s.cool_flow, roundi(s.cool_level * 100)]], ["Aftercooler", "%.0f °C, mixture %.0f to %.0f °C" % [s.after_c, s.air_c[2], s.air_c[3]]], ["Oil", "%s, %.0f °C" % [bar.call(s.oil_psi), s.oil_c]], ["", "%.0f gal/min, tank %d%%" % [s.oil_flow, roundi(s.oil_level * 100)]], ["Fuel", "%s, %.0f gal/hour" % [bar.call(s.fuel_psi), s.fuel_flow]], ["Hydraulics", "%s, fluid %d%%" % [bar.call(s.hyd_psi), roundi(s.hyd_level * 100)]], ["Oxygen", bar.call(s.o2_psi)]]
 		2: L = [["Load", "%.1f g" % r.g], ["Hardest worked", _element(s.worst_at)], ["", "%d%% of its strength" % roundi(s.g_worst * 100)]]
-		3: L = [["Speed", "%.0f rpm, shown %.0f times slower" % [r.rpm, w.slowed if w else 1.0]], ["Power", "%.0f hp from the gas, %.0f hp at the shaft" % [s.indicated_hp, s.brake_hp]], ["Peak pressure", bar.call(s.peak_psi)], ["Air", "%.2f kg a second" % s.air_flow], ["Manifold", "%.1f inHg, %.0f °C" % [r.map, s.air_c[3]]], ["Blower", "%.0f, then %.0f inHg, %s gear" % [s.air_inhg[1], s.air_inhg[2], "high" if r.blower else "low"]], ["Cylinder heads", "%.0f °C" % s.head_c], ["Bearings", "%.0f °C, %d%% sound" % [s.bearing_c, roundi(s.bearing * 100)]]]
+		3: L = [["Speed", "%.0f rpm, %s" % [r.rpm, "at its true angle, time 1/%d" % roundi(1.0 / game.tempo) if w and w.truth else "shown %.0f times slower" % (w.slowed if w else 1.0)]], ["Power", "%.0f hp from the gas, %.0f hp at the shaft" % [s.indicated_hp, s.brake_hp]], ["Peak pressure", bar.call(s.peak_psi)], ["Air", "%.2f kg a second" % s.air_flow], ["Manifold", "%.1f inHg, %.0f °C" % [r.map, s.air_c[3]]], ["Blower", "%.0f, then %.0f inHg, %s gear" % [s.air_inhg[1], s.air_inhg[2], "high" if r.blower else "low"]], ["Cylinder heads", "%.0f °C" % s.head_c], ["Bearings", "%.0f °C, %d%% sound" % [s.bearing_c, roundi(s.bearing * 100)]]]
 	var y := 130.0; t(Vector2(34, y), Inside.NAMES[game.cutaway], 24, Color(1, 0.85, 0.5)); y += 34
 	for l in L: t(Vector2(34, y), l[0], 17, Color(1, 1, 1, 0.7)); t(Vector2(178, y), l[1], 18); y += 27
 	if game.cutaway == 3:

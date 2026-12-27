@@ -11,7 +11,19 @@ func _init() -> void:
 	var s := Settings.new(); s.path = "user://t.json"; s.d.axes["throttle"] = ["abc", 3, false]; s.d.volume = 0.25; s.save_file(); var t := Settings.new(); t.path = s.path; t.load_file(); ok(t.d == s.d, "save and load give the same settings")
 	var f := FileAccess.open(s.path, FileAccess.WRITE); f.store_string('{"schema":1,"units":"metric"}'); f.close(); t.load_file(); ok(FileAccess.file_exists("user://t-v1.json") and t.d.units == "metric", "the old file is kept when upgrading"); DirAccess.remove_absolute(ProjectSettings.globalize_path("user://t.json")); DirAccess.remove_absolute(ProjectSettings.globalize_path("user://t-v1.json"))
 	ok(absf(Controls.shape(0.03, 0.04, 0.3)) < 1e-6 and absf(Controls.shape(1, 0.04, 0.3) - 1) < 1e-6 and Controls.shape(-0.5, 0.04, 0.3) < 0, "stick curve: dead centre, full throw, right sign"); _hardware()
-	var g := {"flying": true, "mode": "fight", "alt": 2873.0, "ias": 131.0, "metric": true, "kills": 2, "left": 1, "ground": false, "dead": false}; ok(Presence.lines(g) == ["Dogfight, 2 shot down", "1 left  ·  P-51D at 2850 m, 470 km/h"], "Discord lines in a fight"); g.flying = false; ok(Presence.lines(g)[0] == "In the hangar", "Discord lines in the menu")
+	var fa := {"flying": true, "mode": "fight", "metric": true, "kills": 2, "left": 1, "enemies": 3, "dead": false, "replay": false, "tempo": 1.0, "hits": 5, "shots": 100, "m": {}, "s": {"brake_hp": 1300.0, "cool_c": 104.0, "oil_c": 80.0, "oil_psi": 78.0, "bearing_c": 95.0, "g_worst": 0.5, "peak_psi": 900.0}, "r": {"alt": 2873.0, "ias": 131.0, "heading": 0.0, "g": 1.0, "rpm": 2700.0, "map": 46.0}}
+	var pg := Presence.pages(fa); ok(pg.size() == 6 and pg[0].details == "2870 m, 472 km/h" and pg[1].details == "Dogfight, 1 of 3 left", "Discord pages in a fight")
+	ok(pg.all(func(x: Dictionary) -> bool: return x.details.length() < 60 and x.state.length() < 60), "Discord lines are short enough")
+	fa.m = {"kind": 1, "name": "Loop", "age": 2.0, "g": 4.0, "height": -120.0, "count": [0, 1]}; ok(Presence.news(fa).details == "Loop" and Presence.news(fa).state == "Up to 4.0 g, height -120 m", "Discord shows a loop at once")
+	fa.tempo = 0.01; ok(Presence.pages(fa)[0].state == "Merlin turning at 27.0 rpm", "Discord shows slow motion"); fa.flying = false; ok(Presence.pages(fa)[0].details == "In the hangar", "Discord lines in the menu")
+	var k := Controls.new(); k.cfg = Settings.new(); k.cfg.path = "user://keys-test.json"; k.rebuild(); ok(k._map[KEY_G] == "gear" and k._map[-1] == "fire", "the usual keys")
+	var seen := {}; var twice := 0
+	for q in Controls.ACTIONS:
+		for c in q[3]:
+			if seen.has(c): twice += 1
+			seen[c] = 1
+	ok(twice == 0, "no key does two things"); ok(k.set_key("gear", 0, KEY_V) == "flap_down" and k._map[KEY_V] == "gear" and not k._map.has(KEY_G) and k.keys_for("flap_down").is_empty(), "a changed key leaves its old action")
+	var c2 := Settings.new(); c2.path = k.cfg.path; c2.load_file(); ok(c2.d.keys.get("gear", []) == [KEY_V], "changed keys are kept"); ok(Settings._keys({"nonsense": [5], "gear": ["x", 71.0, 0]}) == {"gear": [71]}, "damaged keys are left out"); k.free()
 	var old := Settings.upgrade({"schema": 3, "units": "metric"}); ok(old.discord == true and old.discord_id == "" and old.units == "metric", "settings from 0.3.0 gain the Discord choice")
 	print("settings: %d failed" % bad); quit(1 if bad else 0)
 

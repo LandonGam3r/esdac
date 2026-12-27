@@ -23,6 +23,7 @@ var data := ImageTexture.new()
 var ang := 0.0 ## the crank angle that is shown, much slower than the real one
 var run := PackedFloat32Array()
 var slowed := 100.0
+var truth := false ## in slow motion the crank is shown at its real angle
 var levels := []
 var dark: MeshInstance3D ## dims the landscape behind the picture
 
@@ -82,11 +83,11 @@ func show_view(v: int) -> void:
 
 static func heat(t: float, a: float, b: float) -> Color: var x := clampf((t - a) / (b - a), 0, 1); return Color(0.10, 0.42, 0.95).lerp(Color(0.20, 0.80, 0.50), x * 2) if x < 0.5 else Color(0.20, 0.80, 0.50).lerp(Color(1.0, 0.22, 0.06), x * 2 - 1)
 
-func update(sim: FlightSim, id: int, r: Dictionary, dt: float, want := false) -> void:
+func update(sim: FlightSim, id: int, r: Dictionary, dt: float, want := false, tempo := 1.0) -> void:
 	if view == OFF and not want: return
 	if view == STRESS or want: data_from(sim.stress(id))
 	if view != SYSTEMS and view != ENGINE: return
-	var s := sim.systems(id); var rpm: float = r.rpm; var turn := 0.0 if rpm < 30 else 30.0 * sqrt(rpm / 3000.0); slowed = rpm / maxf(turn, 0.01); ang = fposmod(ang + turn * 6.0 * dt, 720.0 * 100); var th := deg_to_rad(ang)
+	var s := sim.systems(id); var rpm: float = r.rpm; var turn := 0.0 if rpm < 30 else 30.0 * sqrt(rpm / 3000.0); slowed = rpm / maxf(turn, 0.01); truth = tempo <= 0.0334; ang = s.theta if truth else fposmod(ang + turn * 6.0 * minf(dt / maxf(tempo, 0.001), 0.1), 720.0 * 100); var th := deg_to_rad(ang)
 	m.crank.rotation.z = th - PI / 6; m.pinion.rotation.z = th; m.gear.rotation.z = -th * 0.477; m.cam.rotation.z = th / 2 - PI; m.cam2.rotation.z = (th - deg_to_rad(420)) / 2 - PI; m.wheel1.rotation.z = th * 5.8; m.wheel2.rotation.z = th * 5.8
 	var L: float = rig.rod; var R: float = rig.throw; var tr := sim.traces(id) if view == ENGINE else PackedFloat32Array(); var hp := sim.cylinders(id); var O := Vector3(0, rig.cranky, 0)
 	for c in 12:

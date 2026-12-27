@@ -19,6 +19,12 @@ app/assist.js ◄ app/input.js  ▼
 
 **Known simplifications.** The browser version keeps its old drawn shape.  Spins are not validated. Roll rate was tuned by judgement, because no readable figure from the NACA roll charts was found. There is no engine overheating, wind or turbulence. Trees and buildings do not collide. The body shape is a stand-in.
 
+**Replay (0.5.0).** sim.cpp stores a snapshot of the whole world every few seconds and the controls of every step. Going to a moment loads the snapshot before it and flies on with the same controls, so nothing in the engine or structure is approximated. Consequences: the physics must stay deterministic (no clock, no unseeded chance), and a replay is only valid in the version that made it, so replays are not saved to disk. Every object the world points to must be re-pointed in `Aircraft::copy`.
+
+**Looking ahead (0.5.0).** `predict()` copies the world and flies the copy on another thread with the controls held. The presence sends the state of 7.5 seconds later, the middle of the 15 seconds that Discord shows it.
+
+**Keys (0.5.0).** `Controls.ACTIONS` is the only list of keys: the menu, the F1 panel and the input all read it. Settings hold only what the player changed.
+
 # Native version (0.2.0)
 
 ```

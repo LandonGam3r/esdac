@@ -27,3 +27,5 @@ Starting the engine, electrical system, governor oil and blade angle, engine mou
 
 ## Drawings
 Landon reports (2026-12-27) that permission was given to use the drawings. None have been received here yet. Keep the written permission next to the project and check what it covers: use in the program, publishing the game, and sharing the drawings themselves are three different things. The drawings themselves stay out of this repository.
+
+Update, later on 2026-12-27: getting the drawings turned out to cost a monthly membership. Not bought. Other sources are in docs/04-p51-sources.md.

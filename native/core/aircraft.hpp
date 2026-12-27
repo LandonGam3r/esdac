@@ -6,6 +6,7 @@
 #include "plant.hpp"
 #include "airframe.hpp"
 #include <functional>
+#include <memory>
 #include <vector>
 #include "aircraft_data.hpp"
 namespace ww2 {
@@ -43,7 +44,8 @@ public:
   struct Lost { int kind, side, from; }; std::vector<Lost> lost; std::vector<Airframe::Off> peeled; // parts that broke off this step
 
   explicit Aircraft(const AircraftData &d) : data(d) { build(); mass = d.gross; fuel[0] = fuel[1] = d.fuel / 2; }
-  Aircraft(const Aircraft &) = delete;
+  Aircraft(const Aircraft &o) = default; Aircraft &operator=(const Aircraft &) = delete;
+  std::unique_ptr<Aircraft> copy() const { auto p = std::make_unique<Aircraft>(*this); for (auto &s : p->sec) s.foil = s.kind == Section::Wing ? &p->data.wing.foil : s.kind == Section::HTail ? &p->data.htail.foil : &p->data.vtail.foil; return p; } // for replays and looking ahead
 
   void place(double north, double east, double alt, double tas, double heading, double pitch = 0, double roll = 0) {
     pos = {north, east, -alt}; vel = {tas * std::cos(heading), tas * std::sin(heading), 0}; w = {};

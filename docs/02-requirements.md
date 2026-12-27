@@ -29,6 +29,11 @@
 | FR-14 | Engine, fluids and airframe are simulated from their own physics and checked against measured figures | Must | native/tests, docs/05-inside.md |
 | FR-15 | The player can see those parts move and work in flight | Must | tools/test_game.sh, game/tools/studio.tscn |
 | FR-16 | Discord shows mode, score, height and speed; can be switched off; sends nothing without an ID | Should | settings test, tried against a stand-in |
+| FR-17 | Every key and mouse button can be changed; a key never does two things; choices survive an update | Must | game/tools/test_settings.gd |
+| FR-18 | Time can run up to 1000 times slower, with the engine at its true crank angle | Must | tools/test_game.sh |
+| FR-19 | A replay is the same flight again, to the last bit, and can be inspected with every view | Must | game/tools/test_replay.gd |
+| FR-20 | Discord shows pages of telemetry, named manoeuvres and looked-ahead numbers; the game measures how good looking ahead is | Should | game/tools/test_settings.gd, native/tests |
+| FR-21 | Computer pilots can learn by fighting; the player chooses rules or trained, and can train further | Should | native/tools/train.cpp, docs/06-learning.md |
 | NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground |
 | NFR-5 | All physics under 1 ms a frame with ten aircraft | Must | measured 0.34 ms on the build machine |
 | UP-4 | Old settings files are migrated, newer ones still load, the old file is backed up | Must | game/tools/test_settings.gd |

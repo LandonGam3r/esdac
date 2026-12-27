@@ -1,0 +1,24 @@
+extends SceneTree
+## Plays the game through its real input: changed keys, slow motion, a replay and flying on. Run with --fixed-fps 60
+var bad := 0
+var g: Node
+func ok(c: bool, what: String) -> void: print("ok   " if c else "FAIL ", what); bad += 0 if c else 1
+func press(k: int, shift := false) -> void:
+	for on in [true, false]: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = on; e.shift_pressed = shift; Input.parse_input_event(e); await frames(2)
+func frames(n: int) -> void: for i in n: await process_frame
+func _initialize() -> void:
+	g = load("res://main.tscn").instantiate(); g.test = {"quiet": 1}; g.cfg.d.enemies = 1; root.add_child(g); await frames(5)
+	g.menu.open("keys", "key:gear:0"); await press(KEY_J); ok(g.controls.keys_for("gear") == [KEY_J] and g.menu.page == "keys", "a new key for the gear, chosen in the menu")
+	g.start("free"); await frames(10); var gear: bool = g.gear; await press(KEY_G); ok(g.gear == gear, "the old key does nothing"); await press(KEY_J); ok(g.gear != gear, "the new key moves the gear"); await press(KEY_J)
+	g.cfg.d.keys = {}; g.controls.rebuild(); await frames(600)
+	var t0: float = g.sim.replay_time(); for i in 5: await press(KEY_MINUS)
+	ok(g.tempo == 0.01, "five times slower gives 1/100"); t0 = g.r.time; var a0: float = g.sim.systems(0).theta; await frames(60); ok(absf(g.r.time - t0 - 0.01) < 0.005, "a second then takes 10 ms of the flight"); var turned := fposmod(g.sim.systems(0).theta - a0, 720.0); ok(absf(turned - g.r.rpm * 6 * 0.01) < 12, "the crank turned %.0f degrees in it, as it should at %.0f rpm" % [turned, g.r.rpm])
+	for i in 5: await press(KEY_EQUAL)
+	ok(g.tempo == 1.0, "back to real time"); await frames(300); var before := [g.sim.position(0), g.r.rpm]; await press(KEY_F5); ok(g.sim.replay_on() and g.bar.visible, "F5 opens the replay"); await press(KEY_P); ok(g.halted, "P pauses it")
+	var a: float = g.sim.replay_time(); await press(KEY_LEFT); ok(absf(a - g.sim.replay_time() - 5.0) < 0.05 or g.sim.replay_time() == 0.0, "Left goes back 5 seconds"); g.replay_to(3.0); await frames(3); var x: Vector3 = Vector3(g.sim.position(0)[0], g.sim.position(0)[1], g.sim.position(0)[2]); g.replay_to(8.0); await frames(3); g.replay_to(3.0); await frames(3); var y: Vector3 = Vector3(g.sim.position(0)[0], g.sim.position(0)[1], g.sim.position(0)[2]); ok(x == y, "the same moment is the same place")
+	for i in 3: await press(KEY_F4)
+	ok(g.cutaway == 3, "the engine can be inspected in a replay"); await press(KEY_F5); ok(not g.sim.replay_on() and not g.bar.visible, "F5 closes it"); await frames(60); ok(not g.paused and g.flying, "and the flight goes on")
+	g.start("fight"); g.sim.set_ai(0, true, 0.9); g.planes[0]["auto"] = 1; for i in 60 * 150: await process_frame
+	var e: Dictionary = g.presence.errs; print("     " + g.presence.report()); ok(e.ahead[2] >= 3 and e.ahead[1] < e.plain[1] * 1.2, "looking ahead is checked and useful"); ok(g.presence.shown.has("details"), "a page is ready: %s / %s" % [g.presence.shown.get("details"), g.presence.shown.get("state")])
+	await press(KEY_F5); g.replay_to(1.0); await frames(120); ok(g.planes.all(func(p: Dictionary) -> bool: return p.model.visible and not p.dead), "at the start of the replay everyone is alive again"); await press(KEY_ESCAPE); ok(g.menu.visible and not g.sim.replay_on(), "Esc goes to the menu")
+	print("play: %d failed" % bad); quit(1 if bad else 0)

@@ -34,6 +34,10 @@
 4. Build both libraries, then `tools/release.sh outdir`. Keep the previous zip: that is the rollback.
 5. `tools/shoot.sh` makes pictures of any scene; compare them with the last release.
 
+**Trained pilots:** game/pilots/trained.txt starts with `ww2pilot1` and the number of values. Changing `Brain` or the inputs in ai.hpp makes old pilots wrong: raise the name to `ww2pilot2`, train again, and let the game refuse the old file. After any change to flight or damage, run `train_pilots test game/pilots/trained.txt 400`: a pilot is only as good as the physics it learned in.
+
+**Discord:** the presence uses Discord's local pipe. Keep an eye on the length limit of 128 characters a line, the limit of one update in 15 seconds, and the names in tools/cards.py, which must match `Presence.PICTURE`.
+
 **Rebuild**
 
 | Part | Command |

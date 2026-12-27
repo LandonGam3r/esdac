@@ -32,3 +32,14 @@ In 0.2.1 the fuselage is 15 cross-sections estimated by eye, and hits inside it 
 4. Bullets pass through those shapes and lose energy in each; no dice for what was hit.
 5. Blender: fine detail baked to textures, torn-metal versions of each section. Scripts in the repo, so it can be repeated.
 6. Medium quality on a GTX 970 stays at 60 frames a second.
+
+## Where dimensions can still come from (looked up 2026-12-27)
+| Source | What | Cost |
+|---|---|---|
+| Structural Repair manual AN 01-60-3 (Aug 1944), AirCorps Library | Skins, spars, rivets, repairs: 532 pages | One PDF, sold separately |
+| Aviation CAD Technotes | Points and dimensions read from the factory drawings | One-off; check the licence: personal, non-commercial |
+| Online Aviation Library | 490 drawings redrawn in CAD | One-off |
+| Smithsonian archives | Microfilm of the original drawings | Research request |
+| Internet Archive | Wartime pilot and flight manuals | Free |
+
+Other games: compare behaviour and look, never files, meshes, textures or tables taken from them.

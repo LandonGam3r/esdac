@@ -20,6 +20,11 @@ public:
   struct Entry { std::unique_ptr<Aircraft> a; Assist assist; std::vector<GunMount> guns; int team = 0; double lastBy = -1; int kills = 0, shots = 0, hits = 0; bool wasDead = false, wasFire = false, wasPilot = false, credited = false; };
   std::vector<Entry> planes; std::vector<Bullet> bullets; std::vector<Event> events; GunSpec gun; GroundFn ground = [](double, double) { return 0.0; }; Rng rng; double time = 0; Weather wx; bool unlimitedAmmo = false;
 
+  // everything that decides what happens next, so that a flight can be replayed exactly
+  struct Snap { std::vector<Entry> planes; std::vector<Bullet> bullets; Rng rng; double time = 0; Weather wx; };
+  static Entry twin(const Entry &e) { Entry o; o.a = e.a->copy(); o.assist = e.assist; o.guns = e.guns; o.team = e.team; o.lastBy = e.lastBy; o.kills = e.kills; o.shots = e.shots; o.hits = e.hits; o.wasDead = e.wasDead; o.wasFire = e.wasFire; o.wasPilot = e.wasPilot; o.credited = e.credited; return o; }
+  Snap save() const { Snap s; for (auto &e : planes) s.planes.push_back(twin(e)); s.bullets = bullets; s.rng = rng; s.time = time; s.wx = wx; return s; }
+  void load(const Snap &s) { planes.clear(); for (auto &e : s.planes) planes.push_back(twin(e)); bullets = s.bullets; rng = s.rng; time = s.time; wx = s.wx; events.clear(); }
   int add(const AircraftData &d, int team) {
     Entry e; e.a = std::make_unique<Aircraft>(d); e.a->ground = ground; e.a->rng.s = 0x1234567ull * (planes.size() + 3) + 77; e.team = team;
     for (int s : {-1, 1}) for (int i = 0; i < 3; i++) e.guns.push_back({V3{0.95, s * (79.123 + 7.976 * i) * 0.0254, 0.137}, i == 0 ? 400 : 270});

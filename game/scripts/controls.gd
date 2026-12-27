@@ -24,7 +24,43 @@ var _was := {}
 const AXES := ["roll", "pitch", "yaw", "throttle"]
 const HELD := ["fire", "brake", "target"]
 var dragging := false
-const KEYS := {KEY_G: "gear", KEY_V: "flap_down", KEY_C: "flap_up", KEY_T: "wep", KEY_L: "autopilot", KEY_H: "assist", KEY_P: "pause", KEY_ESCAPE: "menu", KEY_1: "view1", KEY_2: "view2", KEY_3: "view3", KEY_4: "view4", KEY_TAB: "view", KEY_U: "units", KEY_M: "mute", KEY_K: "trim", KEY_BACKSPACE: "restart", KEY_N: "next_target", KEY_F2: "markers", KEY_F4: "cutaway", KEY_F3: "lead", KEY_F11: "fullscreen", KEY_F12: "photo", KEY_F1: "help"}
+## every key action: group, name in the settings, text, usual keys. Mouse buttons are negative (-1 left, -2 right, -3 middle)
+const ACTIONS := [
+	["Flying", "roll_left", "Roll left", [KEY_A, KEY_LEFT]], ["Flying", "roll_right", "Roll right", [KEY_D, KEY_RIGHT]], ["Flying", "nose_down", "Nose down", [KEY_W, KEY_UP]], ["Flying", "nose_up", "Nose up", [KEY_S, KEY_DOWN]], ["Flying", "rudder_left", "Rudder left", [KEY_Q]], ["Flying", "rudder_right", "Rudder right", [KEY_E]],
+	["Flying", "throttle_up", "Throttle up", [KEY_R]], ["Flying", "throttle_down", "Throttle down", [KEY_X]], ["Flying", "wep", "Emergency power", [KEY_T]], ["Flying", "rpm_up", "Propeller faster", [KEY_BRACKETRIGHT]], ["Flying", "rpm_down", "Propeller slower", [KEY_BRACKETLEFT]],
+	["Flying", "gear", "Landing gear", [KEY_G]], ["Flying", "flap_down", "Flaps down", [KEY_V]], ["Flying", "flap_up", "Flaps up", [KEY_C]], ["Flying", "brake", "Brakes (hold)", [KEY_B]], ["Flying", "trim", "Trim for this moment", [KEY_K]], ["Flying", "trim_down", "Trim nose up", [KEY_SEMICOLON]], ["Flying", "trim_up", "Trim nose down", [KEY_APOSTROPHE]], ["Flying", "trim_left", "Rudder trim left", [KEY_COMMA]], ["Flying", "trim_right", "Rudder trim right", [KEY_PERIOD]], ["Flying", "assist", "Flight help", [KEY_H]], ["Flying", "autopilot", "Autopilot", [KEY_L]],
+	["Fighting", "fire", "Fire (hold)", [KEY_SPACE, -1]], ["Fighting", "target", "Eyes on the enemy (hold)", [KEY_F]], ["Fighting", "next_target", "Next enemy", [KEY_N]], ["Fighting", "zoom", "Zoom (hold)", [KEY_Z]], ["Fighting", "markers", "Aircraft markers", [KEY_F2]], ["Fighting", "lead", "Show where to aim", [KEY_F3]],
+	["Looking", "view", "Next view", [KEY_TAB]], ["Looking", "view1", "Cockpit", [KEY_1]], ["Looking", "view2", "Chase", [KEY_2]], ["Looking", "view3", "Fly-by", [KEY_3]], ["Looking", "view4", "Target", [KEY_4]], ["Looking", "look", "Look around (hold and drag)", [-2]], ["Looking", "centre", "Look straight ahead", [-3]], ["Looking", "cutaway", "Look inside", [KEY_F4]],
+	["Time", "slower", "Slower", [KEY_MINUS, KEY_KP_SUBTRACT]], ["Time", "faster", "Faster", [KEY_EQUAL, KEY_KP_ADD]], ["Time", "replay", "Replay", [KEY_F5]], ["Time", "pause", "Pause", [KEY_P]], ["Time", "restart", "Start again", [KEY_BACKSPACE]],
+	["Other", "help", "Show the keys", [KEY_F1]], ["Other", "units", "Metric or imperial", [KEY_U]], ["Other", "mute", "Sound on or off", [KEY_M]], ["Other", "fullscreen", "Full screen", [KEY_F11]], ["Other", "photo", "Save a picture", [KEY_F12]]]
+const HOLD := ["roll_left", "roll_right", "nose_down", "nose_up", "rudder_left", "rudder_right", "throttle_up", "throttle_down", "rpm_up", "rpm_down", "brake", "trim_down", "trim_up", "trim_left", "trim_right", "fire", "target", "zoom", "look"]
+var _map := {} ## key code -> action, rebuilt when a key changes
+
+func keys_for(a: String) -> Array:
+	if cfg.d.keys.has(a): return cfg.d.keys[a]
+	for q in ACTIONS: if q[1] == a: return q[3]
+	return []
+func rebuild() -> void:
+	_map.clear()
+	for q in ACTIONS: for c in keys_for(q[1]): _map[int(c)] = q[1]
+## give an action a key. It leaves the action it had, whose name is returned. slot 0 or 1; code 0 clears the slot
+func set_key(a: String, slot: int, code: int) -> String:
+	rebuild(); var from: String = _map.get(code, "") if code else ""
+	if from: var o := keys_for(from).duplicate(); o.erase(code); cfg.d.keys[from] = o
+	var k := keys_for(a).duplicate()
+	if code == 0:
+		if slot < k.size(): k.remove_at(slot)
+	elif slot < k.size(): k[slot] = code
+	else: k.append(code)
+	cfg.d.keys[a] = k; rebuild(); cfg.save_file(); return from if from != a else ""
+static func key_name(c: int) -> String:
+	if c < 0: return ["Left mouse", "Right mouse", "Middle mouse", "Wheel up", "Wheel down", "", "", "Mouse 4", "Mouse 5"][clampi(-c - 1, 0, 8)]
+	var n: int = DisplayServer.keyboard_get_keycode_from_physical(c) if DisplayServer.get_name() != "headless" else c; var t := OS.get_keycode_string(n if n else c); return {"BracketLeft": "[", "BracketRight": "]", "Semicolon": ";", "Apostrophe": "'", "Comma": ",", "Period": ".", "Minus": "-", "Equal": "=", "Slash": "/", "BackSlash": "\\", "QuoteLeft": "`", "Kp Subtract": "Num -", "Kp Add": "Num +"}.get(t, t)
+func names_for(a: String) -> String: var o := keys_for(a).map(func(c: Variant) -> String: return key_name(int(c))); return " or ".join(PackedStringArray(o)) if o else "none"
+func down(a: String) -> bool:
+	for c in keys_for(a): if (Input.is_mouse_button_pressed(-c) if c < 0 else Input.is_physical_key_pressed(c)): return true
+	return false
+func on(a: String) -> float: return 1.0 if down(a) else 0.0
 
 static func shape(v: float, dead: float, curve: float) -> float:
 	var a: float = maxf(0.0, absf(v) - dead) / (1.0 - dead)
@@ -105,19 +141,34 @@ func reset(t: float) -> void:
 	roll = 0; pitch = 0; yaw = 0; throttle = t; rpm = 3000; brake = 0; look = Vector2.ZERO; trim = Vector3.ZERO; _lever = NAN; _lever_on = false
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and KEYS.has(e.physical_keycode): action.emit(KEYS[e.physical_keycode]); get_viewport().set_input_as_handled()
+	if _map.is_empty(): rebuild()
+	var code := 0; if e is InputEventKey and not e.echo: code = e.physical_keycode
+	elif e is InputEventMouseButton: code = -e.button_index
+	var a: String = _map.get(code, "") if code else ""
+	if e is InputEventKey and e.pressed and code == KEY_ESCAPE: action.emit("menu"); get_viewport().set_input_as_handled(); return
+	if a == "look": dragging = e.pressed
+	elif a == "centre" and e.pressed: look = Vector2.ZERO
+	elif a and e.pressed and not a in HOLD: action.emit(a); get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton:
-		if e.button_index == MOUSE_BUTTON_RIGHT: dragging = e.pressed
-		elif e.button_index == MOUSE_BUTTON_MIDDLE and e.pressed: look = Vector2.ZERO
-		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: action.emit("closer")
+		if e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: action.emit("closer")
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: action.emit("further")
 	elif e is InputEventMouseMotion and dragging:
 		look.x = clampf(look.x - e.relative.x * cfg.d.mouse_look, -2.75, 2.75); look.y = clampf(look.y - e.relative.y * cfg.d.mouse_look, -1.0, 1.45)
+
+## while the menu waits for a key: "key:fire:0"
+func _input(e: InputEvent) -> void:
+	if not listening.begins_with("key:") or not e.is_pressed() or e.is_echo(): return
+	var code := 0; if e is InputEventKey: code = e.physical_keycode
+	elif e is InputEventMouseButton: code = -e.button_index
+	if code == 0: return
+	get_viewport().set_input_as_handled(); var w := listening.split(":"); listening = ""
+	var from := "" if code == KEY_ESCAPE else set_key(w[1], int(w[2]), code); action.emit("key_set:" + from)
 
 func listen(what: String) -> void: poll(); listening = what; _base = devs.map(func(d: Dictionary) -> Array: return [d.id, d.values.duplicate(), d.buttons.duplicate()])
 
 func _process(_dt: float) -> void:
 	poll()
+	if listening.begins_with("key:"): return
 	if listening:
 		for b in _base:
 			var d := dev(b[0]); if d.is_empty(): continue
@@ -132,12 +183,14 @@ func _process(_dt: float) -> void:
 		var h := held(fn); if h and not _was.get(fn, false): action.emit(fn)
 		_was[fn] = h
 
-static func k(c: Key) -> float: return 1.0 if Input.is_physical_key_pressed(c) else 0.0
 static func go(cur: float, tgt: float, up: float, down: float) -> float: return move_toward(cur, tgt, down if tgt == 0.0 or signf(tgt) != signf(cur) else up)
 
+func looking(dt: float) -> void: ## joystick hat, also in replays
+	zoom = down("zoom"); target = down("target") or held("target"); for d in devs: look = (look + Vector2(-d.hat.x, d.hat.y) * dt * 2.2).clamp(Vector2(-2.75, -1.0), Vector2(2.75, 1.45))
+
 func update(dt: float) -> void:
-	var kr := clampf(k(KEY_D) + k(KEY_RIGHT) - k(KEY_A) - k(KEY_LEFT), -1, 1); var kp := clampf(k(KEY_S) + k(KEY_DOWN) - k(KEY_W) - k(KEY_UP), -1, 1); var ky := k(KEY_E) - k(KEY_Q)
-	fire = k(KEY_SPACE) > 0 or (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not dragging) or held("fire"); var br := maxf(k(KEY_B), float(held("brake"))); target = k(KEY_F) > 0 or held("target"); zoom = k(KEY_Z) > 0
+	var kr := on("roll_right") - on("roll_left"); var kp := on("nose_up") - on("nose_down"); var ky := on("rudder_right") - on("rudder_left")
+	fire = down("fire") or held("fire"); var br := maxf(on("brake"), float(held("brake"))); target = down("target") or held("target"); zoom = down("zoom")
 	var ar := axis("roll"); var ap := axis("pitch"); var ay := axis("yaw"); var at := axis("throttle"); var dz: float = cfg.d.deadzone; var cv: float = cfg.d.curve
 	if not is_nan(at): # the lever takes over once it moves
 		if is_nan(_lever): _lever = at
@@ -145,5 +198,5 @@ func update(dt: float) -> void:
 		if _lever_on: throttle = (at + 1) / 2
 	for d in devs: look = (look + Vector2(-d.hat.x, d.hat.y) * dt * 2.2).clamp(Vector2(-2.75, -1.0), Vector2(2.75, 1.45))
 	roll = shape(ar, dz, cv) if not is_nan(ar) and kr == 0 else go(roll, kr, 2.6 * dt, 5 * dt); pitch = shape(ap, dz, cv) if not is_nan(ap) and kp == 0 else go(pitch, kp, 1.7 * dt, 4 * dt); yaw = shape(ay, dz, cv) if not is_nan(ay) and ky == 0 else go(yaw, ky, 2.2 * dt, 4 * dt)
-	throttle = clampf(throttle + (k(KEY_R) - k(KEY_X)) * dt * 0.45, 0, 1); rpm = clampf(rpm + (k(KEY_BRACKETRIGHT) - k(KEY_BRACKETLEFT)) * 500 * dt, 1600, 3000); brake = move_toward(brake, br, dt * 3)
-	trim.x = clampf(trim.x + (k(KEY_SEMICOLON) - k(KEY_APOSTROPHE)) * dt * 0.25, -1, 1); trim.y = clampf(trim.y + (k(KEY_PERIOD) - k(KEY_COMMA)) * dt * 0.25, -1, 1)
+	throttle = clampf(throttle + (on("throttle_up") - on("throttle_down")) * dt * 0.45, 0, 1); rpm = clampf(rpm + (on("rpm_up") - on("rpm_down")) * 500 * dt, 1600, 3000); brake = move_toward(brake, br, dt * 3)
+	trim.x = clampf(trim.x + (on("trim_down") - on("trim_up")) * dt * 0.25, -1, 1); trim.y = clampf(trim.y + (on("trim_right") - on("trim_left")) * dt * 0.25, -1, 1)

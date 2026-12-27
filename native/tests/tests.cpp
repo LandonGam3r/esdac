@@ -4,6 +4,8 @@
 #include <cstring>
 #include "../core/p51d_data.hpp"
 #include "../core/ai.hpp"
+#include "../core/moves.hpp"
+#include <functional>
 using namespace ww2;
 static int bad = 0, good = 0; static bool verbose = false;
 #define CHECK(c, ...) do { if (c) good++; else { bad++; printf("FAIL %s: ", #c); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -72,4 +74,21 @@ static void metal() {
   { Aircraft a(D); a.place(0, 0, 3000, 190, 0, 0); a.ctl.throttle = 1; settle(a, 8, 3000); Assist as; as.sync(a); for (int i = 0; i < 1500; i++) { as.apply(a, DT, {std::sin(i * 0.02), 1, std::sin(i * 0.013) * 0.5}); a.step(DT); } bool whole = true; for (float v : a.frame.left) whole &= v == 1; CHECK(whole, "rolling and pulling at full stick strains nothing beyond its strength"); }
   { Aircraft a(D); a.place(0, 0, 2000, 160, 0, 0.02); cruise(a, 1, false, 20); double lo = 1e9, hi = -1e9; for (int i = 0; i < 240; i++) { a.step(DT); lo = std::min(lo, a.sec.back().lift); hi = std::max(hi, a.sec.back().lift); } CHECK(hi - lo < 300, "the fin does not flutter: %.0f to %.0f N", lo, hi); }
 }
-int main(int c, char **v) { verbose = c > 1; merlin(); pipes(); metal(); performance(); ballistics(); convergence(); rate(); damage(); hits(); heat(); fights(c > 1 ? atoi(v[1]) : 12); printf("%d passed, %d failed\n", good, bad); return bad != 0; }
+// the manoeuvres the presence names, flown with the controls a player has
+static int flown(double alt, double v, double sec, int want, std::function<Cmd(Aircraft &, double)> f) { Aircraft a(D); a.place(0, 0, alt, v, 0, 0); a.ctl.throttle = 1; settle(a, 5, alt); Assist as; as.sync(a); Moves m; const double t0 = a.time; int last = 0; while (a.time - t0 < sec) { as.apply(a, DT, f(a, a.time - t0)); a.step(DT); m.step(a, DT); if (m.last) last = m.last; if (m.last == want) break; } return last; }
+static void moves() {
+  auto is = [](int got, int want) { CHECK(got == want, "%s was taken for %s", Moves::name(want), got ? Moves::name(got) : "nothing"); };
+  is(flown(3000, 150, 25, 0, [](Aircraft &, double) { return Cmd{0, 0, 0}; }), 0);
+  is(flown(3000, 190, 45, Moves::Loop, [](Aircraft &, double) { return Cmd{0, 0.62, 0}; }), Moves::Loop);
+  is(flown(3000, 160, 10, Moves::AileronRoll, [](Aircraft &, double) { return Cmd{1, 0, 0}; }), Moves::AileronRoll);
+  is(flown(3000, 170, 8, Moves::BreakTurn, [](Aircraft &, double t) { return Cmd{t < 1 ? 1. : 0, t > 1 ? 0.9 : 0, 0}; }), Moves::BreakTurn);
+  int s = 0; is(flown(4000, 120, 25, Moves::SplitS, [&](Aircraft &a, double t) { if (s == 0 && std::fabs(a.out.roll) > 2.9) s = 1; if (s == 1 && a.out.pitch > -0.1 && std::fabs(a.out.roll) < 1 && t > 6) s = 2; return Cmd{s == 0 ? 1. : 0, s == 1 ? 0.6 : 0, 0}; }), Moves::SplitS);
+}
+// a saved moment continues exactly as the first time: this carries the replay and the look ahead
+static void again() { World w; w.ground = [](double, double) { return 0.0; }; AiPilot ai[2]; for (int i = 0; i < 2; i++) { w.add(D, i); w.planes[i].a->place(i ? 1200 : 0, 0, 2500, 150, i ? PI : 0); ai[i].skill = 0.9; ai[i].homeAlt = 2500; }
+  auto run = [&](double sec) { for (int k = 0; k < sec / DT; k++) { for (int i = 0; i < 2; i++) ai[i].fly(w, i, DT); w.step(DT); w.events.clear(); } }; run(8); auto snap = w.save(); AiPilot keep[2] = {ai[0], ai[1]}; run(12); const V3 p = w.planes[0].a->pos, q = w.planes[1].a->pos; w.load(snap); ai[0] = keep[0]; ai[1] = keep[1]; run(12);
+  CHECK(w.planes[0].a->pos.x == p.x && w.planes[1].a->pos.z == q.z, "off by %g m", (w.planes[0].a->pos - p).len()); }
+// a pilot full of zeros is the written rules
+static void brains() { Brain zero; V3 at[2]; for (int k = 0; k < 2; k++) { World w; w.ground = [](double, double) { return 0.0; }; AiPilot ai[2]; for (int i = 0; i < 2; i++) { w.add(D, i); w.planes[i].a->place(i ? 1500 : 0, 0, 2500, 150, i ? PI : 0); ai[i].skill = 0.9; ai[i].homeAlt = 2500; if (k) ai[i].brain = &zero; } for (int j = 0; j < 20 / DT; j++) { for (int i = 0; i < 2; i++) ai[i].fly(w, i, DT); w.step(DT); w.events.clear(); } at[k] = w.planes[0].a->pos; } CHECK((at[0] - at[1]).len() < 0.001, "%g m apart", (at[0] - at[1]).len()); }
+
+int main(int c, char **v) { verbose = c > 1; merlin(); pipes(); metal(); performance(); ballistics(); convergence(); rate(); damage(); hits(); heat(); moves(); again(); brains(); fights(c > 1 ? atoi(v[1]) : 12); printf("%d passed, %d failed\n", good, bad); return bad != 0; }

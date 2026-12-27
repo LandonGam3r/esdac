@@ -39,11 +39,11 @@ func struck() -> void: _hit(hit, 1.7, -4.0)
 func bang(dist: float) -> void: _hit(boom, clampf(0.32 - dist / 9000.0, 0.14, 0.32), 5.0 - dist / 90.0)
 
 ## engines: list of [aircraft id, distance, inside]
-func update(engines: Array, play: bool) -> void:
+func update(engines: Array, play: bool, tempo := 1.0) -> void:
 	for i in 2:
 		var g: Dictionary = gens[i]; var p: AudioStreamPlayer = g.p; var on := play and i < engines.size() and not silent
 		p.volume_db = move_toward(p.volume_db, (-3.0 - 20.0 * log(1.0 + engines[i][1] / 25.0) / log(10.0)) if on else -80.0, 3.0)
 		var pb: AudioStreamGeneratorPlayback = p.get_stream_playback(); if pb == null: continue
 		var n := pb.get_frames_available(); if n <= 0: continue
-		if on: pb.push_buffer(sim.engine_audio(engines[i][0], n, RATE, engines[i][2])); starved = pb.get_skips()
+		if on: pb.push_buffer(sim.engine_audio(engines[i][0], n, RATE / tempo, engines[i][2])); starved = pb.get_skips()
 		else: var z := PackedVector2Array(); z.resize(n); pb.push_buffer(z)

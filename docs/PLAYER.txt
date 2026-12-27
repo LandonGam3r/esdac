@@ -1,4 +1,4 @@
-WW2 FLIGHT TEST BED 0.4.1
+WW2 FLIGHT TEST BED 0.5.0
 
 START
 Unzip the whole folder and run WW2FlightTestBed.exe.
@@ -11,10 +11,19 @@ Plug it in and open "Joystick and controls". Stick, pedals and throttle are gues
 If a bar does not follow your hand, press Set and move the right axis all the way. Buttons need setting once.
 
 KEYS
-F1 in flight shows them all. F4 looks inside the aircraft: systems, stress, engine. The mouse wheel moves closer.
+F1 in flight shows them all. Change them in the menu under Keys. F4 looks inside the aircraft: systems, stress, engine. The mouse wheel moves closer.
+
+SLOW MOTION AND REPLAY
+- and = make time slower and faster, down to 1000 times slower. With F4 on Engine you then see the crank at its true angle.
+F5 opens a replay of the flight. P pauses, Left and Right jump 5 seconds, Shift with Left or Right goes one step of 1/240 second.
+Drag the bar to go anywhere. The views and F4 work as in flight. F5 closes it and you fly on from where you were.
+
+ENEMY PILOTS
+Dogfight > Enemy pilots chooses the written rules or trained pilots.
+"Train the enemy pilots.bat" lets them practise on your PC. The result is used at the next start.
 
 DISCORD
-Works by itself when Discord is running. Turn it off under Settings.
+Works by itself when Discord is running. Discord lab in the menu shows what is sent, and turns it off.
 
 IF SOMETHING GOES WRONG
 Settings > Open the log folder. Send flight-log.txt and the newest file in the logs folder.

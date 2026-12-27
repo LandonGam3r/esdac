@@ -1,6 +1,7 @@
 extends Node3D
 ## The game: start modes, cameras, events from the simulation, and everything the player sees.
-const VERSION := "0.4.1"
+const VERSION := "0.5.0"
+const TEMPOS := [1.0, 0.5, 0.25, 0.1, 1 / 30.0, 0.01, 1 / 300.0, 0.001]
 const SKILL := [0.15, 0.45, 0.75, 1.0]
 const VIEWS := ["Cockpit", "Chase", "Fly-by", "Target"]
 var sim := FlightSim.new()
@@ -56,6 +57,10 @@ var safe := false ## the last start failed: simple graphics for this session
 var gpu := 0.0
 var cpu := 0.0
 var told := {}
+var tempo := 1.0 ## how fast time runs
+var halted := false ## a replay standing still
+var bar := ReplayBar.new()
+var trained := false ## a trained pilot was found and loaded
 var dmg := {}
 const CRASH := ["", "You hit the ground.", "The nose hit the ground.", "A wing hit the ground.", "The landing was too hard.", "You went into the sea.", "The aircraft exploded.", "Mid-air collision.", "The simulation lost its footing. Please send me the flight log."]
 
@@ -68,6 +73,12 @@ func _ready() -> void:
 	var l := CanvasLayer.new(); l.layer = 2; add_child(l); hud.game = self; l.add_child(hud); menu.game = self; menu.cfg = cfg; l.add_child(menu); Input.joy_connection_changed.connect(func(_d: int, _c: bool) -> void: find_sticks(); if menu.visible and menu.page in ["main", "sticks"]: menu.open(menu.page))
 	var fell := FileAccess.get_file_as_string("user://running.txt") if FileAccess.file_exists("user://running.txt") else ""
 	safe = "starting" in fell and test.is_empty(); mark(true, "starting"); RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	bar.game = self; l.add_child(bar)
+	for p in ["user://trained.txt", "res://pilots/trained.txt"]: # your own training first
+		if trained or not FileAccess.file_exists(p): continue
+		var w := FileAccess.get_file_as_string(p).replace("\n", " ").replace("\r", " ").split(" ", false); if w.size() < 3 or w[0] != "ww2pilot1": note("not a pilot file: " + p); continue
+		var q := PackedFloat32Array(); for x in w.slice(2): q.append(float(x))
+		trained = sim.set_brain(q); note("trained pilot from %s: %s" % [p, "ok" if trained else "wrong size"])
 	apply(); setup_scene("demo"); controls.scan(); menu.open("main"); if fell and test.is_empty(): note("the last session stopped without closing. Its last mark: " + fell)
 	if safe: note("safe start: simple graphics for this session"); menu.warning = "The last start failed, so this session uses simple graphics. Your own settings are kept."; menu.open("main")
 	note("start %s | Godot %s | %s | %s" % [VERSION, Engine.get_version_info().string, RenderingServer.get_video_adapter_name(), OS.get_name()])
@@ -88,11 +99,12 @@ func apply() -> void: ## put the settings into effect
 
 func add(team: int, player: bool, x: float, alt: float, z: float, tas: float, hdg: float, ai: float) -> void:
 	var id := sim.add_plane(team); sim.place(id, x, alt, z, tas, hdg, 0.0, false); sim.settle(id, 4.0); var m := AircraftModel.new(); add_child(m); m.setup(player, Color(1, 1, 1) if team == 0 else Color(0.62, 0.05, 0.03)); if ai >= 0: sim.set_ai(id, true, ai)
+	if team == 1 and trained and mode == "fight": sim.set_trained(id, cfg.d.pilots == 1 or cfg.d.pilots == 2 and id % 2 == 0)
 	planes.append({"id": id, "team": team, "model": m, "dead": false, "gone": false, "t": {}, "burn": 0.0, "wreck": false})
 
 func setup_scene(m: String) -> void:
 	for p in planes: p.model.queue_free()
-	planes.clear(); sim.reset(); fx.clear(); mode = m; over = 0; kills = 0; my_hits = 0; my_shots = 0; enemies_left = -1; target_id = -1; autopilot = false; wep = false; flap = 0; gear = false; g_load = 0; cutaway = 0; told.clear(); head = Vector3.ZERO; hud.msgs.clear(); was_ground = false; sim.take_events(); sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)])
+	planes.clear(); sim.reset(); fx.clear(); mode = m; over = 0; kills = 0; my_hits = 0; my_shots = 0; enemies_left = -1; target_id = -1; autopilot = false; wep = false; flap = 0; gear = false; g_load = 0; cutaway = 0; told.clear(); tempo = 1.0; halted = false; bar.visible = false; bar.marks.clear(); head = Vector3.ZERO; hud.msgs.clear(); was_ground = false; sim.take_events(); sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)])
 	var g: float = world.places.field_h
 	match m:
 		"runway":
@@ -107,7 +119,7 @@ func setup_scene(m: String) -> void:
 			add(0, true, 300, 760, 3300, 140, 0, 0.8); add(1, false, 260, 800, 2700, 135, 0.2, 0.5); controls.reset(0.75)
 	sim.set_detail(0, m != "demo"); view = 2 if m == "demo" else 0; fly_at = Vector3.ZERO; chase = sim.basis(0); set_view(view)
 
-func start(m: String) -> void: setup_scene(m); flying = true; paused = false; menu.visible = false; if not hud.show_help and m != "runway": hud.say("F1 shows the keys", 5)
+func start(m: String) -> void: setup_scene(m); sim.record(true); flying = true; paused = false; menu.visible = false; if not hud.show_help and m != "runway": hud.say("F1 shows the keys", 5)
 func resume() -> void: paused = false; menu.visible = false
 func set_view(v: int) -> void: view = v; planes[0].model.set_inside(v == 0); fly_at = Vector3.ZERO; cam.near = 0.06 if v == 0 else 0.3
 func next_target() -> void:
@@ -117,10 +129,12 @@ func next_target() -> void:
 
 func act(n: String) -> void:
 	if n == "assigned": menu.open("sticks"); return
+	if n.begins_with("key_set:"): menu.taken = n.trim_prefix("key_set:"); menu.open("keys"); return
 	if n == "fullscreen": cfg.d.fullscreen = not cfg.d.fullscreen; apply(); return
 	if n == "photo": photo = true; hud.visible = false; await RenderingServer.frame_post_draw; var f := "user://picture-%s.png" % Time.get_datetime_string_from_system().replace(":", "-"); get_viewport().get_texture().get_image().save_png(f); hud.visible = true; photo = false; hud.say("Picture saved in the log folder."); return
 	if n == "menu":
 		if menu.visible and controls.listening: menu.open("sticks")
+		elif sim.replay_on(): close_replay(); paused = true; menu.open("main")
 		elif menu.visible and menu.page != "main": menu.open("main")
 		elif menu.visible and flying: resume()
 		elif flying: paused = true; menu.open("main")
@@ -129,6 +143,12 @@ func act(n: String) -> void:
 	if n == "help": hud.show_help = not hud.show_help; return
 	if n == "restart": start(mode); return
 	if paused: return
+	if n in ["slower", "faster"]: var k := TEMPOS.find(tempo); tempo = TEMPOS[clampi(k + (1 if n == "slower" else -1), 0, TEMPOS.size() - 1)]; hud.msgs.clear(); hud.say("Real time" if tempo == 1.0 else "Time runs %d times slower" % roundi(1.0 / tempo), 2); return
+	if n == "replay":
+		if sim.replay_on(): close_replay()
+		else: open_replay()
+		return
+	if sim.replay_on() and not n in ["view", "view1", "view2", "view3", "view4", "next_target", "closer", "further", "units", "markers", "cutaway", "mute", "pause"]: return
 	match n:
 		"gear": gear = not gear; hud.say("Gear down" if gear else "Gear up", 2)
 		"flap_down": flap = minf(1, flap + 0.2)
@@ -137,7 +157,9 @@ func act(n: String) -> void:
 		"autopilot": autopilot = not autopilot; sim.set_autopilot(0, autopilot); hud.say("Autopilot holds this height" if autopilot else "Autopilot off", 2)
 		"assist": cfg.d.assist = not cfg.d.assist; cfg.save_file(); hud.say("Flight help on" if cfg.d.assist else "Flight help off: the bare aircraft", 3)
 		"trim": controls.trim = sim.trim_now(0); hud.say("Trimmed", 2)
-		"pause": paused = true; menu.open("main")
+		"pause":
+			if sim.replay_on(): halted = not halted
+			else: paused = true; menu.open("main")
 		"view": set_view((view + 1) % (4 if target_id > 0 else 3)); hud.say(VIEWS[view], 1.5)
 		"view1": set_view(0)
 		"view2": set_view(1)
@@ -156,18 +178,42 @@ func act(n: String) -> void:
 			if cutaway: hud.msgs.clear(); hud.say(["", "Systems: what flows and how fast", "Stress: how hard the metal works", "Engine: every cylinder, slowed down"][cutaway], 3)
 		"mute": snd.silent = not snd.silent
 
+func open_replay() -> void:
+	if mode == "demo" or not sim.replay_begin(): hud.say("Fly for a moment first.", 2); return
+	hud.msgs.clear(); halted = false; bar.visible = true; if autopilot: autopilot = false
+	replay_to(maxf(0, sim.replay_length() - 20.0)); if view == 0: set_view(1)
+func close_replay() -> void: sim.replay_end(); bar.visible = false; halted = false; tempo = 1.0; resync()
+func replay_to(t: float) -> void: sim.replay_seek(clampf(t, 0, sim.replay_length())); resync()
+
+## after a jump in time: make every aircraft look the way it is at that moment
+func resync() -> void:
+	sim.take_events(); fx.clear(); told.clear()
+	for a in planes:
+		a.t = {}; var rd := sim.readings(a.id); var c := int(rd.crashed); var sea := sim.ground(rd.x, rd.z) <= 0.01; a.dead = not sim.alive(a.id); a.gone = c != 0 and (sea or c in [6, 7]); a.wreck = c != 0 and not sea; a.model.visible = not a.gone
+		if a.gone: continue
+		a.model.restore(); if a.id == 0: a.model.set_inside(view == 0); a.model.cutaway(cutaway)
+		var dm := sim.damage(a.id); a.model.damage(sim.sections(a.id), clampf(dm.fire * 0.6, 0, 1)); a.model.tear(sim.torn(a.id)); a.model.parts["body"].set_instance_shader_parameter("hurt", clampf(dm.hits * 0.012, 0, 0.5))
+	chase = sim.basis(0); over = 0.01 if planes[0].dead else 0.0
+
 func _process(dt: float) -> void:
-	var real := dt; dt = minf(dt, 0.1); var run := not paused
-	if flying and run:
+	var real := dt; dt = minf(dt, 0.1); var again := sim.replay_on(); var run := not paused and not (again and halted); var world_dt := dt * tempo
+	if again and not paused:
+		var tap := (1 if Input.is_action_just_pressed("ui_right") else 0) - (1 if Input.is_action_just_pressed("ui_left") else 0)
+		if tap and Input.is_key_pressed(KEY_SHIFT): halted = true; run = false; replay_to(sim.replay_time() + tap / 240.0)
+		elif tap: replay_to(sim.replay_time() + tap * 5.0)
+		if run and sim.replay_time() >= sim.replay_length() - 0.005: halted = true; run = false
+		controls.looking(dt)
+	if flying and run and not again:
 		controls.update(dt); var c := controls
 		if not autopilot and planes[0].get("auto") == null: sim.set_controls(0, c.roll, c.pitch, c.yaw, cfg.d.assist)
 		sim.set_levers(0, c.throttle, wep, flap, gear, c.brake, c.fire, c.rpm); if not autopilot: sim.set_trim(0, c.trim.x, c.trim.y, c.trim.z)
 		if autopilot and (absf(c.roll) > 0.3 or absf(c.pitch) > 0.3): act("autopilot")
-	if run: sim.advance(dt)
-	r = sim.readings(0); events(); camera(dt if run else 0.0); draw_planes(dt if run else 0.0); fx.update(dt if run else 0.0, sim.velocity(0) if view != 2 else Vector3.ZERO)
-	if run: rules(dt); senses(dt)
+	if run: sim.advance(world_dt)
+	r = sim.readings(0); events(); camera(dt if run or again and not paused else 0.0); draw_planes(world_dt if run else 0.0); fx.update(world_dt if run else 0.0, sim.velocity(0) if view != 2 else Vector3.ZERO)
+	if run and not again: rules(world_dt)
+	if run: senses(world_dt)
 	if planes.size() > 0:
-		var order := planes.filter(func(p: Dictionary) -> bool: return p.id != 0 and not p.gone).map(func(p: Dictionary) -> Array: return [p.id, p.model.global_position.distance_to(cam.global_position), false]); order.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1]); order.push_front([0, 0.0 if view == 0 else planes[0].model.global_position.distance_to(cam.global_position), view == 0]); snd.update(order.slice(0, 2), run)
+		var order := planes.filter(func(p: Dictionary) -> bool: return p.id != 0 and not p.gone).map(func(p: Dictionary) -> Array: return [p.id, p.model.global_position.distance_to(cam.global_position), false]); order.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1]); order.push_front([0, 0.0 if view == 0 else planes[0].model.global_position.distance_to(cam.global_position), view == 0]); snd.update(order.slice(0, 2), run, tempo)
 	performance(real); hud.tick(dt)
 
 func rules(dt: float) -> void:
@@ -218,11 +264,11 @@ func camera(dt: float) -> void:
 func draw_planes(dt: float) -> void:
 	for a in planes:
 		var id: int = a.id; var m: AircraftModel = a.model; var p := sim.position(id); m.basis = sim.basis(id); m.position = world.local(p[0], p[1], p[2]); if a.gone: continue
-		var rd := r if id == 0 else sim.readings(id); m.pose(sim.surfaces(id), dt, rd.tas if rd.on_ground else 0.0); var dm := sim.damage(id)
+		var rd := r if id == 0 else sim.readings(id); m.pose(sim.surfaces(id), dt, rd.tas if rd.on_ground else 0.0, tempo); var dm := sim.damage(id)
 		if id == 0:
 			dmg = dm
 			dm["sys"] = sim.systems(0); warn(dm.sys)
-			if cutaway: m.show_parts(dm.parts); m.works.update(sim, 0, rd, dt)
+			if cutaway: m.show_parts(dm.parts); m.works.update(sim, 0, rd, dt, false, tempo)
 		m.tear(sim.torn(id)) # skin can also tear from pulling too hard
 		if dm.hits > 0:
 			m.parts["body"].set_instance_shader_parameter("hurt", clampf(dm.hits * 0.012, 0, 0.5))
@@ -242,10 +288,19 @@ func draw_planes(dt: float) -> void:
 
 func find(id: int) -> Dictionary: return planes[id] if id >= 0 and id < planes.size() else {}
 
+func note_mark(kind: int, id: int, by: int) -> void: ## for the replay bar and the presence
+	var k := -1
+	if kind == 1: k = 0 if id == 0 else 1 if by == 0 else -1
+	elif kind == 7 or kind == 6: k = 2
+	elif kind in [2, 9, 10] and id == 0: k = 4
+	var t := sim.replay_time(); if k >= 0 and (bar.marks.is_empty() or bar.marks[-1][1] != k or t - bar.marks[-1][0] > 1.5): bar.marks.append([t, k])
+
 func events() -> void:
+	var again := sim.replay_on()
 	var e := sim.take_events(); var me := cam.global_position; var bang := 0
 	for i in range(0, e.size(), 8):
-		var id := int(e[i + 1]); var at := Vector3(e[i + 4], e[i + 5], e[i + 6]); var by := int(e[i + 7]); var dist := world.local(at.x, at.y, at.z).distance_to(me); var a := find(id)
+		var id := int(e[i + 1]); var at := Vector3(e[i + 4], e[i + 5], e[i + 6]); var by := int(e[i + 7]); if not again: note_mark(int(e[i]), id, by)
+		var dist := world.local(at.x, at.y, at.z).distance_to(me); var a := find(id)
 		match int(e[i]):
 			0:
 				if dist < 2500: fx.flash(at, sim.velocity(id))
@@ -281,7 +336,7 @@ func performance(real: float) -> void:
 	drawn += 1; if drawn in [1, 3, 10, 60, 300]: mark(true, "starting, %d frames drawn" % drawn if drawn < 300 else "")
 	mark_t += real; if mark_t > 5 and drawn > 300: mark_t = 0; mark(true)
 	var vr := get_viewport().get_viewport_rid(); gpu = maxf(gpu * 0.995, RenderingServer.viewport_get_measured_render_time_gpu(vr)); cpu = maxf(cpu * 0.995, RenderingServer.viewport_get_measured_render_time_cpu(vr) + RenderingServer.get_frame_setup_time_cpu())
-	presence.tick(real, {"flying": flying, "mode": mode, "alt": r.get("alt", 0.0), "ias": r.get("ias", 0.0), "metric": cfg.d.units == "metric", "kills": kills, "left": enemies_left, "ground": r.get("on_ground", false), "dead": planes[0].dead})
+	presence.tick(real, self)
 	hud.frame_ms = lerpf(hud.frame_ms, real * 1000, 0.08); if not flying or paused: return
 	frames.append(real * 1000); log_t += real; if log_t > 20: write_log()
 	if not cfg.d.auto_res or test: return
@@ -311,7 +366,7 @@ func mark(on: bool, stage := "") -> void:
 
 ## what the gauges would make a pilot worry about, each said once
 func warn(s: Dictionary) -> void:
-	if not flying or planes[0].dead: return
+	if not flying or planes[0].dead or sim.replay_on(): return
 	for w in [["oil", s.oil_psi < 40 and r.rpm > 1500 and r.time > 8, "Oil pressure is dropping"], ["cool", s.cool_c > 121, "Coolant too hot"], ["steam", s.steam > 0.02, "The coolant is boiling away"], ["head", s.head_c > 320, "Engine overheating: throttle back"], ["fuel", s.fuel_psi < 9 and r.fuel_l + r.fuel_r > 1, "Fuel pressure is gone"], ["hyd", s.hyd_psi < 200, "No hydraulic pressure: flaps are stuck, wheels only fall down"], ["bear", s.bearing_c > 175, "The engine bearings are failing"], ["g", s.g_worst > 0.92 and r.g > 5, "The wings can't take much more"]]:
 		if w[1] and not told.has(w[0]): told[w[0]] = true; hud.say(w[2], 5)
 
@@ -356,6 +411,9 @@ func one_test() -> void:
 	if test.has("sys"): for q in test.sys.split(","): sim.hurt_system(0, q.split(":")[0], float(q.split(":")[1]))
 	if test.has("tear"): for q in test.tear.split(","): sim.hurt_element(0, int(q), 1.0)
 	if test.has("cut"): for i in int(test.cut): act("cutaway")
+	if test.has("do"): for q in test.do.split(","): act(q)
+	if test.has("seek"): replay_to(float(test.seek))
+	if test.has("open"): paused = true; menu.open(test.open)
 	if test.has("near"): chase_d = float(test.near)
 	if test.has("break"): var q: PackedStringArray = test["break"].split(","); sim.break_part(int(q[0]), int(q[1]), int(q[2]), int(q[3]))
 	if test.has("watch"): planes[0]["watch"] = int(test.watch)
