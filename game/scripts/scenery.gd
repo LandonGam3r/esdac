@@ -95,4 +95,4 @@ func _airfield() -> void:
 	_put(pm, px, 1500.0)
 
 ## tail-down attitude of a P-51D standing on its wheels
-static func parked_pose() -> Transform3D: return Transform3D(Basis(Vector3.RIGHT, 0.207), Vector3(0, 1.98, 0))
+static func parked_pose() -> Transform3D: return Transform3D(Basis(Vector3.RIGHT, 0.237), Vector3(0, 1.38, 0))

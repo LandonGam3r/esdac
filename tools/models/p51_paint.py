@@ -57,10 +57,10 @@ for up in (1, -1):
         for i in range(9):
             for j in range(6): m = s.poly([at(E[i], C[j]), at(E[i + 1], C[j]), at(E[i + 1], C[j + 1]), at(E[i], C[j + 1])]).astype(np.float32) / 255 * V[i, j]; s.a *= (1 + m)[..., None]; s.r -= m * 1.2
         sp = [[at(e, c) for e in np.linspace(.06, 1, 12)] for c in (.13, .46, .62)]; rb = [[at(e, c) for c in (.0, .77)] for e in E[1:-1]]; s.lines(sp + rb, .9); s.rivets(sp + rb + [[at(e, c) for c in (.13, .62)] for e in (.125, .235, .33, .415, .515, .625, .735, .845, .95)], .030)
-        s.lines([[at(e, .772) for e in np.linspace(.095, .966, 10)]], 1.6, 4); s.lines([[at(e, c) for c in (.772, 1)] for e in (.095, .555, .966)], 1.5, 3); s.rivets([[at(e, c) for e in np.linspace(.1, .55, 6)] for c in (.81, .96)] + [[at(e, c) for e in np.linspace(.57, .96, 6)] for c in (.80, .95)], .026)
+        s.lines([[at(e, .772) for e in np.linspace(.095, .976, 10)]], 1.6, 4); s.lines([[at(e, c) for c in (.772, 1)] for e in (.095, .602, .976)], 1.5, 3); s.rivets([[at(e, c) for e in np.linspace(.1, .595, 6)] for c in (.81, .96)] + [[at(e, c) for e in np.linspace(.61, .97, 6)] for c in (.80, .95)], .026)
         s.lines([[at(a, .905), at(b, .905), at(b, .995)] for a, b in ((.60, .74),)], 1.2) if up > 0 else None
         if up > 0: # gun bay and ammunition doors, filler cap, walkway
-            s.lines([[at(.352, .17), at(.468, .17), at(.468, .44), at(.352, .44), at(.352, .17)], [at(.352, .30), at(.468, .30)], [at(.474, .19), at(.565, .19), at(.565, .42), at(.474, .42), at(.474, .19)]], 1.2, 3); t = np.linspace(0, 6.283, 24); c = at(.205, .36); s.lines([[(c[0] + .075 * np.cos(a), c[1] + .075 * np.sin(a)) for a in t]], 1.2, 3); s.paint(s.poly([(c[0] + .05 * np.cos(a), c[1] + .05 * np.sin(a)) for a in t]), RED, .5, 0, .2)
+            s.lines([[at(.345, .17), at(.463, .17), at(.463, .44), at(.345, .44), at(.345, .17)], [at(.345, .30), at(.463, .30)], [at(.474, .19), at(.565, .19), at(.565, .42), at(.474, .42), at(.474, .19)]], 1.2, 3); t = np.linspace(0, 6.283, 24); c = at(.205, .36); s.lines([[(c[0] + .075 * np.cos(a), c[1] + .075 * np.sin(a)) for a in t]], 1.2, 3); s.paint(s.poly([(c[0] + .05 * np.cos(a), c[1] + .05 * np.sin(a)) for a in t]), RED, .5, 0, .2)
             s.paint(s.poly([at(.062, .16), at(.115, .14), at(.115, .74), at(.062, .76)]), (.02, .02, .021), .85, 0, .16)
             for e in (.36, .40, .44, .50, .54):
                 for q in (.185, .425): c = at(e, q); s.lines([[(c[0] + .012 * np.cos(a), c[1] + .012 * np.sin(a)) for a in t[::3]]], .9, 1)
@@ -68,29 +68,29 @@ for up in (1, -1):
             for i in range(5): a = .295 + i * .0555; s.paint(s.poly([at(a, -.02), at(a + .0555, -.02), at(a + .0555, 1.0), at(a, 1.0)]), WHT if i % 2 == 0 else BLK, .6, 0, .13, 20 + i)
             s.lines(sp + rb, .5); s.lines([[at(.055, .20), at(.165, .20), at(.165, .60), at(.055, .60)], [at(.165, .20), at(.335, .20), at(.335, .42), at(.165, .42)]], 1.3, 3)
         if (up > 0) == (sd < 0): s.star(at(.735, .42), .43, rot=0)
-        g = [(X(e), cho(e)[0] + .02, 1.7 if up > 0 else 1.0, .030, .55, 1) for e in (.372, .411, .450)]; s.streaks(g, (.045, .042, .040), 3 + up)
+        g = [(X(e), cho(e)[0] + .02, 1.7 if up > 0 else 1.0, .030, .55, 1) for e in GUNS]; s.streaks(g, (.045, .042, .040), 3 + up)
         s.streaks([(X(.205) + .03, at(.205, .38)[1], .9, .03, .28, 1)] if up > 0 else [(X(e), at(e, .60)[1], .8, .03, .3, 1) for e in (.11, .16, .25)], (.05, .045, .035), 9)
 for up in (0, 1):
     s.ox, s.oy, s.fx = 2.15 + 4.35 * up, 5.90 - 4.5, 1; ht = lambda e, c: (e * 2.0, lerp(htail(1, abs(e))['le'], htail(1, abs(e))['te'], c)); L = [[ht(e, c) for e in np.linspace(-1, 1, 14)] for c in (.12, .40)] + [[ht(e * q, c) for c in (0, .65)] for e in (.2, .42, .63, .82) for q in (1, -1)]; s.lines(L, .9); s.rivets(L, .030); s.lines([[ht(e, .66) for e in np.linspace(-1, 1, 14)]], 1.6, 4); s.lines([[ht(q * a, .88), ht(q * b, .88), ht(q * b, 1)] for q in (1, -1) for a, b in ((.08, .52),)], 1.2); m = s.poly([ht(e, .665) for e in np.linspace(-1, 1, 14)] + [ht(e, 1.0) for e in np.linspace(1, -1, 14)]); s.paint(m, (.50, .505, .50), .62, .15, .0)
 for sd in (0, 1):
-    s.ox, s.oy, s.fx = -2.7 + 3.95 * sd, 7.60 + 1.95, 1; F = lambda e, c: (lerp(fin(e)['le'], fin(e)['te'], c), -fin(e)['h']); L = [[F(e, c) for e in np.linspace(0, 1, 6)] for c in (.16, .42)] + [[F(e, c) for c in (0, .6)] for e in (.18, .42, .66, .86)]; s.lines(L, .9); s.rivets(L, .030); s.lines([[F(e, .605) for e in np.linspace(-.1, 1, 6)]], 1.6, 4); s.paint(s.poly([F(e, .615) for e in np.linspace(-.15, 1, 6)] + [F(e, 1) for e in np.linspace(1, -.15, 6)]), RED if False else (.52, .32, .018), .58, 0, .06); s.lines([[F(.05, .88), F(.42, .88), F(.42, 1)]], 1.0); s.text('413906', (5.30, -.86), .17, BLK, flip=sd == 0, wear=0, sx=.80)
+    s.ox, s.oy, s.fx = -2.7 + 3.95 * sd, 7.60 + 1.95, 1; F = lambda e, c: (lerp(fin(e)['le'], fin(e)['te'], c), -fin(e)['h']); L = [[F(e, c) for e in np.linspace(0, 1, 6)] for c in (.16, .42)] + [[F(e, c) for c in (0, .6)] for e in (.18, .42, .66, .86)]; s.lines(L, .9); s.rivets(L, .030); s.lines([[F(e, .605) for e in np.linspace(-.1, 1, 6)]], 1.6, 4); s.paint(s.poly([F(e, .615) for e in np.linspace(-.15, 1, 6)] + [F(e, 1) for e in np.linspace(1, -.15, 6)]), RED if False else (.52, .32, .018), .58, 0, .06); s.lines([[F(.05, .88), F(.42, .88), F(.42, 1)]], 1.0); s.text('413906', (5.42, -.86), .17, BLK, flip=sd == 0, wear=0, sx=.80)
 s.save('p51_wing')
 # ================= fuselage =================
-s = Sheet(FW, FH, FPX, ALU[::-1], 1.0, .27); Zs = [-2.63, -2.42, -1.62, -.62, -.44, .35, 1.16, 1.75, 2.35, 3.05, 3.75, 4.45, 5.05, 5.66]; arcs = [0, .16, .34, .56, .80, 1.06, 1.36, 1.72, 2.2]
+s = Sheet(FW, FH, FPX, ALU[::-1], 1.0, .27); Zs = [Zs_(f) for f in (-7.25, 1, 41.6, 89.75, 97.7, 127.9, 148, 168, 184, 200, 216, 232, 248, 264, 281, 300, 327)]; CF, CB = Zs[0], Zs[3]; arcs = [0, .16, .34, .56, .80, 1.06, 1.36, 1.72, 2.2]
 for sd in (0, 1):
     s.ox, s.oy, s.fx = 3.35, .03 + 2.30 * sd, 1
     for i in range(len(Zs) - 1):
         for j in range(len(arcs) - 1): v = rng.normal(0, .055); m = s.poly([(Zs[i], arcs[j]), (Zs[i + 1], arcs[j]), (Zs[i + 1], arcs[j + 1]), (Zs[i], arcs[j + 1])]).astype(np.float32) / 255; s.a *= (1 + m * v)[..., None]; s.r += m * rng.normal(.02, .055)
-    cow = [[(z, 0), (z, 2.2)] for z in (-2.42, -.62, -.44)] + [[(-2.63, a), (-.62, a)] for a in (.34, .62, .86, 1.20)] + [[(-1.62, .34), (-1.62, 1.6)]]; aft = [[(z, 0), (z, 2.2)] for z in Zs[5:-1]] + [[(-.44, a), (5.66, a * .55 if a > .5 else a)] for a in (.18, .56, 1.06, 1.36)]; s.lines(cow, 1.4, 3); s.lines(aft, .9); s.rivets(aft, .026); s.rivets(cow, .075, .02, .9)
-    s.lines([[(-2.3, .92), (-1.75, .92), (-1.75, 1.12), (-2.3, 1.12), (-2.3, .92)], [(1.35, .52), (1.72, .52), (1.72, .86), (1.35, .86), (1.35, .52)], [(3.2, .55), (3.5, .55), (3.5, .78), (3.2, .78), (3.2, .55)]], 1.2)
-    dots = s.mask(); [cv2.circle(dots, s.p(x, y), int(2.6 * 16), 255, -1, cv2.LINE_AA, 4) for x in np.arange(-2.27, -1.78, .026) for y in np.arange(.945, 1.11, .026)]; s.paint(dots, (.01, .01, .01), .9, 0); s.z -= dots / 255. * 1.
-    s.paint(s.poly([(-2.63, -.03), (-.40, -.03), (-.40, .30), (-1.2, .27), (-2.63, .20)]), OD, .82, 0, .10, 31); s.paint(s.poly([(1.1, -.03), (2.35, -.03), (2.2, .10), (1.1, .16)]), OD, .8, 0, .1, 32)
-    s.paint(s.poly([(-2.64, -.03), (-2.30, -.03), (-2.30, 2.3), (-2.64, 2.3)]), YEL, .5, 0, .10, 33)
-    for i in range(5): a = 2.52 + i * .235; s.paint(s.poly([(a, .93 - i * .03), (a + .235, .93 - i * .03 - .03), (a + .235, 2.3), (a, 2.3)]), WHT if i % 2 == 0 else BLK, .6, 0, .13, 34 + i)
+    cow = [[(z, 0), (z, 2.2)] for z in (Zs[1], CB, Zs[4])] + [[(CF, a), (CB, a)] for a in (.34, .62, .86, 1.20)] + [[(Zs[2], .34), (Zs[2], 1.6)]]; aft = [[(z, 0), (z, 2.2)] for z in Zs[5:-1]] + [[(Zs[4], a), (Zs[-1], a * .55 if a > .5 else a)] for a in (.18, .56, 1.06, 1.36)]; s.lines(cow, 1.4, 3); s.lines(aft, .9); s.rivets(aft, .026); s.rivets(cow, .075, .02, .9)
+    s.lines([[(-2.5, 1.12), (-1.95, 1.12), (-1.95, 1.32), (-2.5, 1.32), (-2.5, 1.12)], [(1.35, .52), (1.72, .52), (1.72, .86), (1.35, .86), (1.35, .52)], [(3.2, .55), (3.5, .55), (3.5, .78), (3.2, .78), (3.2, .55)]], 1.2)
+    dots = s.mask(); [cv2.circle(dots, s.p(x, y), int(2.6 * 16), 255, -1, cv2.LINE_AA, 4) for x in np.arange(-2.47, -1.98, .026) for y in np.arange(1.145, 1.31, .026)]; s.paint(dots, (.01, .01, .01), .9, 0); s.z -= dots / 255. * 1.
+    s.paint(s.poly([(CF, -.03), (Zs[4], -.03), (Zs[4], .30), (-1.2, .27), (CF, .20)]), OD, .82, 0, .10, 31); s.paint(s.poly([(Zs_(148), -.03), (Zs_(200), -.03), (Zs_(194), .10), (Zs_(148), .16)]), OD, .8, 0, .1, 32)
+    s.paint(s.poly([(CF - .01, -.03), (CF + .30, -.03), (CF + .30, 2.3), (CF - .01, 2.3)]), YEL, .5, 0, .10, 33)
+    for i in range(5): a = Zs_(206) + i * .235; s.paint(s.poly([(a, .93 - i * .03), (a + .235, .93 - i * .03 - .03), (a + .235, 2.3), (a, 2.3)]), WHT if i % 2 == 0 else BLK, .6, 0, .13, 34 + i)
     s.lines(aft, .5); s.lines(cow, .7); fl = sd == 1; yy = .60
-    s.star((2.02, yy), .285); [s.text(t, (z, yy - .01), .52, BLK, flip=sd == 0, wear=.02, sx=.92) for t, z in ((('TQ', 1.02), ('M', 2.98)) if sd == 1 else (('M', 1.05), ('TQ', 3.02)))]
-    s.text('Second Dawn', (-1.52, .385), .115, YEL, font='DejaVuSans-BoldOblique.ttf', wear=0) if sd == 1 else None
-    s.streaks([(-2.0 + i * .232 + .09, .52, 2.5 - i * .15, .050, .85, 0) for i in range(6)], (.085, .070, .058), 50 + sd); s.streaks([(rng.uniform(-2.2, -.7), rng.uniform(.9, 1.5), rng.uniform(.4, 1.6), .012, rng.uniform(.15, .4), 0) for _ in range(16)], (.030, .024, .018), 55 + sd)
+    s.star((Zs_(215), yy), .285); [s.text(t, (z, yy - .01), .52, BLK, flip=sd == 0, wear=.02, sx=.92) for t, z in ((('TQ', Zs_(176)), ('M', Zs_(251))) if sd == 1 else (('M', Zs_(178)), ('TQ', Zs_(253))))]
+    s.text('Second Dawn', (-1.45, .40), .115, YEL, font='DejaVuSans-BoldOblique.ttf', wear=0) if sd == 1 else None
+    s.streaks([(Zs_(13) + i * .188 + .09, .58, 2.4 - i * .15, .050, .85, 0) for i in range(6)], (.085, .070, .058), 50 + sd); s.streaks([(rng.uniform(-2.2, -.7), rng.uniform(.9, 1.5), rng.uniform(.4, 1.6), .012, rng.uniform(.15, .4), 0) for _ in range(16)], (.030, .024, .018), 55 + sd)
     s.streaks([(rng.uniform(-.4, 4.8), rng.uniform(.2, 1.2), rng.uniform(.15, .5), .008, rng.uniform(.05, .16), 0) for _ in range(40)], (.10, .10, .10), 60 + sd)
 y = int(4.60 * FPX); s.lines([], 1); s.save('p51_fus')
 # rubber, blade, hub are plain materials set in the game

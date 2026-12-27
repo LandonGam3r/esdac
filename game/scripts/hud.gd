@@ -5,7 +5,7 @@ var font := SystemFont.new()
 var msgs := []
 var frame_ms := 0.0
 var show_help := false
-const HELP := [["W S A D or arrows", "Stick"], ["Q  E", "Rudder"], ["R  X", "Throttle up, down"], ["Space or left mouse", "Fire"], ["Right mouse drag, hat", "Look around (middle: centre)"], ["F (hold)", "Eyes on the enemy"], ["N", "Next enemy"], ["Z (hold)", "Zoom"], ["1 2 3 4, Tab", "Cockpit, chase, fly-by, target view"], ["G", "Landing gear"], ["V  C", "Flaps down, up"], ["B", "Brakes"], ["T", "War emergency power"], ["H", "Flight help on or off"], ["L", "Autopilot"], ["K", "Trim for this moment"], ["F2  F3", "Markers, gunsight lead"], ["U", "Metric or imperial"], ["P, Esc", "Pause, menu"], ["Backspace", "Start again"], ["F11  F12", "Full screen, save a picture"]]
+const HELP := [["W S A D or arrows", "Stick"], ["Q  E", "Rudder"], ["R  X", "Throttle up, down"], ["Space or left mouse", "Fire"], ["Right mouse drag, hat", "Look around (middle: centre)"], ["F (hold)", "Eyes on the enemy"], ["N", "Next enemy"], ["Z (hold)", "Zoom"], ["1 2 3 4, Tab", "Cockpit, chase, fly-by, target view"], ["G", "Landing gear"], ["V  C", "Flaps down, up"], ["B", "Brakes"], ["T", "War emergency power"], ["H", "Flight help on or off"], ["L", "Autopilot"], ["K", "Trim for this moment"], ["F2  F3", "Markers, gunsight lead"], ["F4", "Look inside your aircraft"], ["U", "Metric or imperial"], ["P, Esc", "Pause, menu"], ["Backspace", "Start again"], ["F11  F12", "Full screen, save a picture"]]
 
 func _ready() -> void: font.font_names = ["Bahnschrift", "Segoe UI", "DejaVu Sans"]; set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
 func say(t: String, secs := 4.0) -> void:
@@ -48,5 +48,10 @@ func _draw() -> void:
 		if v.length() < 1100:
 			var g: Vector3 = cam.global_position + v
 			if not cam.is_position_behind(g): draw_arc(cam.unproject_position(g), 7, 0, TAU, 24, Color(1, 0.9, 0.3, 0.95), 2.0, true)
+	if game.cutaway:
+		var y0 := 130.0; t(Vector2(34, y0), "Damage", 22, Color(1, 0.85, 0.5)); var any := false; var h: PackedFloat32Array = game.dmg.parts
+		for i in h.size():
+			if h[i] < 0.98: any = true; y0 += 26; t(Vector2(34, y0), "%s: %s" % [AircraftModel.part_name(i), "failed" if h[i] <= 0 else "%d%%" % roundi(h[i] * 100)], 18, Color(1, 0.45, 0.35) if h[i] <= 0 else Color(1, 0.9, 0.75))
+		if not any: t(Vector2(34, y0 + 28), "Everything works", 18)
 	if show_help:
 		var b := Rect2(size.x / 2 - 330, 70, 660, 30 * HELP.size() + 40); draw_rect(b, Color(0.05, 0.06, 0.05, 0.84)); for i in HELP.size(): t(b.position + Vector2(30, 42 + i * 30), HELP[i][0], 19, Color(1, 0.85, 0.5)); t(b.position + Vector2(300, 42 + i * 30), HELP[i][1], 19)

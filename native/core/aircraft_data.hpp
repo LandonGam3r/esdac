@@ -11,11 +11,11 @@ struct WaveData { double m0, k1, m1, k2; };
 struct ControlData { double aileron, elevUp, elevDown, rudder, qAileron, qElevator, qRudder, rate; };
 struct Blower { double k, m0, pCrit; };
 struct EngineData { double gear, idleRpm, maxRpm, milMap, wepMap; Blower low, high; double ram, altLoss, switchUpHp, frictionHp, exhaustN; };
-struct PropData { double diameter, inertia, profile, tipM0, tipLoss, cpFine, jWind; };
+struct PropData { double diameter, inertia, profile, tipM0, tipLoss, cpFine, jWind, z; };
 struct Wheel { double x, y, z, k, c; bool brake, tail; };
 struct AircraftData {
   int schema = 1; std::string name; double gross, fuel, ixx, iyy, izz, ixz;
-  WingData wing; TailData htail, vtail; BodyData body; WaveData wave; ControlData ctl; EngineData engine; PropData prop;
+  WingData wing; TailData htail, vtail; BodyData body; WaveData wave; ControlData ctl; EngineData engine; PropData prop; double cgBelow = 0;
   double gearTime; std::vector<Wheel> wheels; std::vector<V3> hard; double vne, gearSpeed;
 };
 }

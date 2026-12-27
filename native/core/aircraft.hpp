@@ -1,6 +1,8 @@
 // Six-degree-of-freedom aircraft built from separate sections, with engine heat, fuel and
 // battle damage. World axes: north, east, down. Body axes: forward, right, down. SI units.
 #pragma once
+#include <array>
+#include "p51d_parts.hpp"
 #include <functional>
 #include <vector>
 #include "aircraft_data.hpp"
@@ -19,6 +21,9 @@ struct Controls { double roll = 0, pitch = 0, yaw = 0, throttle = 0.7, rpm = 300
 struct Damage {
   double engine = 1, coolant = 1, oil = 1, coolantLeak = 0, oilLeak = 0, fuelLeak[2] = {0, 0}, pilot = 1, aileron = 1, elevator = 1, rudder = 1, fire = 0; int hits = 0;
   bool engineDead = false;
+  // What is left of each internal part (1 = whole, 0 = failed), in the order of PARTS
+  std::array<float, NPARTS> part; double seal[2] = {0, 0}; bool gearStuck = false; int longerons = 0;
+  Damage() { part.fill(1); }
 };
 struct Readings { double V = 0, mach = 0, ias = 0, alt = 0, agl = 0, alpha = 0, beta = 0, climb = 0, pitch = 0, roll = 0, heading = 0, gLoad = 1, gSide = 0, gLong = 0, buffet = 0, rho = 1.225, map = 10, hp = 0, thrust = 0, vi = 0, CL = 0, propEff = 0; bool valid = false; };
 struct Weather { V3 wind; double turbulence = 0; }; // turbulence: rms gust in m/s near the ground
@@ -50,16 +55,16 @@ public:
     V3 va = vel - wx.wind; if (wx.turbulence > 0) va = va - gustStep(dt, std::max(5.0, out.agl), va.len());
     const V3 vb = R.in(va); const double p = w.x, qq = w.y, r = w.z, V = vb.len(), Mach = V / air.a, qbar = 0.5 * air.rho * V * V;
     F = {}; M = {};
-    flap += clampd(ctl.flap - flap, -dt * 0.12, dt * 0.12); gear += clampd((ctl.gearDown ? 1 : 0) - gear, -dt / data.gearTime, dt / data.gearTime);
+    if (!dmg.gearStuck) flap += clampd(ctl.flap - flap, -dt * 0.12, dt * 0.12); gear += clampd((ctl.gearDown ? 1 : 0) - gear, dmg.gearStuck ? 0 : -dt / data.gearTime, dt / data.gearTime * (dmg.gearStuck ? 0.5 : 1)); // without hydraulics the wheels only fall down
     const auto &C = data.ctl; auto lim = [&](double v, double qr) { return std::min(1.0, qr / std::max(qbar, 1.0)) * clampd(v, -1, 1); };
     const double pilotOk = dmg.pilot > 0.05 ? 1 : 0;
-    const double want[3] = {(lim(ctl.roll, C.qAileron) + ctl.trimRoll * 0.2) * dmg.aileron * pilotOk, (lim(ctl.pitch, C.qElevator) + ctl.trimPitch * 0.35) * dmg.elevator * pilotOk, (lim(ctl.yaw, C.qRudder) + ctl.trimYaw * 0.35) * dmg.rudder * pilotOk};
+    const double want[3] = {(lim(ctl.roll, C.qAileron) * dmg.aileron + ctl.trimRoll * 0.2) * pilotOk, (lim(ctl.pitch, C.qElevator) * dmg.elevator + ctl.trimPitch * 0.35) * pilotOk, (lim(ctl.yaw, C.qRudder) * dmg.rudder + ctl.trimYaw * 0.35) * pilotOk};
     for (int i = 0; i < 3; i++) defl[i] += clampd(clampd(want[i], -1, 1) - defl[i], -C.rate * dt, C.rate * dt);
     const double dA = defl[0] * C.aileron, dE = defl[1] * (defl[1] > 0 ? C.elevUp : C.elevDown), dR = defl[2] * C.rudder;
 
     const double hp = engine(dt, std::max(0.0, vb.x), Mach), T = propeller(hp, std::max(0.0, vb.x), air.rho);
     const double jet = hp > 0 ? data.engine.exhaustN * hp * std::pow(1.225 / air.rho, 0.25) * clampd(rpm / 3000, 0, 1) : 0;
-    push({T + jet, 0, 0}, {2.6, 0, -0.05});
+    push({T + jet, 0, 0}, {2.6, 0, data.prop.z});
     const double om = std::max(rpm, 100.0) * data.engine.gear * 2 * PI / 60, tq = hp * HP / om; M.x -= tq;
     const double H = data.prop.inertia * om; M.y -= r * H; M.z += qq * H;
     const double aP = clampd(std::atan2(vb.z, std::max(20.0, vb.x)), -0.5, 0.5), bP = clampd(std::atan2(vb.y, std::max(20.0, vb.x)), -0.5, 0.5), pf = std::max(0.0, T) * data.prop.diameter * 0.16; M.z -= pf * aP; M.y -= pf * bP;
@@ -138,6 +143,7 @@ private:
   void structure(double qbar) {
     const int n = data.wing.sections; const double ult = 13.0 * data.gross * G0 / 2 * 2.35; // root bending at 13 g
     for (int s = 0; s < 2; s++) { double bend = 0, shear = 0; const double dy = data.wing.span / 2 / n; for (int i = n - 1; i >= 0; i--) { const Section &c = sec[s * n + i]; if (c.gone) continue; bend += shear * dy + std::fabs(c.lift) * dy * 0.5; shear += std::fabs(c.lift); const double at = 1 - double(i) / n, cap = ult * (0.06 + 0.94 * at * at) * c.spar; if (bend > cap) { breakOff(Section::Wing, c.side, i); break; } } }
+    if (dmg.longerons >= 3 || (dmg.longerons == 2 && std::fabs(out.gLoad) > 4)) { breakOff(Section::HTail, -1, 0); breakOff(Section::HTail, 1, 0); breakOff(Section::VTail, 1, 0); }
     for (auto &s : sec) if (s.kind != Section::Wing && !s.gone && std::fabs(s.lift) > 34000 * s.area * s.spar + 200 * s.spar) { breakOff(s.kind, s.side, s.index); break; }
     if (out.ias > data.vne * 1.16 && rng.u() < (out.ias / data.vne - 1.16) * 0.05) breakOff(rng.u() < 0.6 ? Section::HTail : Section::Wing, rng.u() < 0.5 ? -1 : 1, 0); (void)qbar;
   }
@@ -149,6 +155,7 @@ private:
     const double oilTarget = 62 + 16 * load + (coolantT - 100) * 0.5 + (1 - dmg.oil) * 90; oilT += (std::min(oilTarget, 190.0) - oilT) * dt * 0.02;
     dmg.coolant = std::max(0.0, dmg.coolant - dmg.coolantLeak * dt); dmg.oil = std::max(0.0, dmg.oil - dmg.oilLeak * dt);
     if (!dmg.engineDead) { const double hot = std::max(0.0, coolantT - 124) * 0.00055 + std::max(0.0, oilT - 98) * 0.0006; dmg.engine -= hot * dt; if (dmg.engine <= 0) { dmg.engine = 0; dmg.engineDead = true; } }
+    for (int i = 0; i < 2; i++) dmg.fuelLeak[i] += (dmg.seal[i] - dmg.fuelLeak[i]) * std::min(1.0, dt / 5); // self-sealing rubber swells shut in a few seconds
     for (int i = 0; i < 2; i++) if (dmg.fuelLeak[i] > 0 && fuel[i] > 0) { const double l = std::min(fuel[i], dmg.fuelLeak[i] * dt); fuel[i] -= l; mass -= l; }
     if (dmg.fire > 0) { dmg.fire = std::min(1.0, dmg.fire + dt * 0.05); dmg.pilot -= dt * 0.012 * dmg.fire; for (auto &s : sec) if (s.kind == Section::Wing && s.index < 3) s.spar -= dt * 0.010 * dmg.fire; if (out.V > 185 && rng.u() < dt * 0.10) dmg.fire = 0; else if (fuelTotal() > 5 && rng.u() < dt * 0.014 * dmg.fire) crashed = Crash::Exploded; }
     if (dmg.pilot < 0) dmg.pilot = 0;

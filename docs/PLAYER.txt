@@ -1,4 +1,4 @@
-WW2 FLIGHT TEST BED 0.2.1
+WW2 FLIGHT TEST BED 0.3.0
 
 START
 Unzip the whole folder and run WW2FlightTestBed.exe.

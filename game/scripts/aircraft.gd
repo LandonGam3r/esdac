@@ -1,9 +1,15 @@
 class_name AircraftModel extends Node3D
 ## The visible P-51D: assembles the parts, moves them, tears them off and drives the cockpit.
+const CG := Vector3(0, 0.356, 0) ## the reference line runs this far above the centre of gravity (cgBelow in data/p51d.js)
+const COCKPIT := Vector3(0, -0.21, 0.19) ## same as CKP in tools/models/p51_shape.py
 static var _mats := {}
 static var _rig := {}
 static var _ck := {}
 var parts := {}
+var frame := Node3D.new() ## everything that is drawn, moved so that the centre of gravity is at the origin
+var inner: Node3D ## the internal parts, built when first looked at
+var inner_mats: Array[StandardMaterial3D] = []
+var panel_dead := false
 var cockpit: Node3D
 var inside := false
 var spin := 0.0
@@ -43,17 +49,17 @@ func _add(parent: Node3D, file: String, part: String, rig: Dictionary) -> MeshIn
 	mi.set_meta("mi", true); return mi
 
 func setup(player: bool, nose := Color(1, 1, 1)) -> void:
-	mats(); glass_mat = ShaderMaterial.new(); glass_mat.shader = load("res://shaders/glass.gdshader"); glass_mat.render_priority = 20; disc_mat = ShaderMaterial.new(); disc_mat.shader = load("res://shaders/disc.gdshader"); disc_mat.render_priority = 10
+	mats(); frame.position = CG; add_child(frame); glass_mat = ShaderMaterial.new(); glass_mat.shader = load("res://shaders/glass.gdshader"); glass_mat.render_priority = 20; disc_mat = ShaderMaterial.new(); disc_mat.shader = load("res://shaders/disc.gdshader"); disc_mat.render_priority = 10
 	for f in ResourceLoader.list_directory("res://models"):
 		if f.begins_with("p51_") and f.ends_with(".res"):
-			var p := f.trim_prefix("p51_").trim_suffix(".res"); var m := _add(self, "p51", p, _rig); if nose != Color(1, 1, 1): m.set_instance_shader_parameter("nose", nose)
+			var p := f.trim_prefix("p51_").trim_suffix(".res"); var m := _add(frame, "p51", p, _rig); if nose != Color(1, 1, 1): m.set_instance_shader_parameter("nose", nose)
 	if nose != Color(1, 1, 1): var sp: StandardMaterial3D = mats()["spinner"].duplicate(); sp.albedo_color = nose; var smi: MeshInstance3D = parts["spin"].get_child(0); smi.set_surface_override_material(0, sp)
 	for s in ["L", "R"]: var g: Node3D = parts["gear" + s]; var wh: Node3D = parts["wheel" + s]; wh.get_parent().remove_child(wh); wh.position -= g.position; g.add_child(wh)
 	parts["disc"].get_child(0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if player: _cockpit()
 
 func _cockpit() -> void:
-	cockpit = Node3D.new(); add_child(cockpit)
+	cockpit = Node3D.new(); cockpit.position = COCKPIT; frame.add_child(cockpit)
 	for f in ResourceLoader.list_directory("res://models"):
 		if f.begins_with("cockpit_") and f.ends_with(".res"):
 			var p := f.trim_prefix("cockpit_").trim_suffix(".res"); var m := _add(cockpit, "cockpit", p, _ck)
@@ -105,15 +111,55 @@ func debris(kind: int, side: int, from: int) -> Node3D:
 	if kind == 1 and from == 0: names.append("elev" + s)
 	if kind == 2 and from == 0: names.append("rudder")
 	for n in names:
-		if not broken.has(n): var c: Node3D = parts[n].duplicate(); c.visible = true; o.add_child(c)
+		if not broken.has(n): var c: Node3D = parts[n].duplicate(); c.visible = true; c.position += CG; o.add_child(c)
 	return o
 
 func needle(n: String, v: float) -> void: var r = needles.get(n); if r != null: turn("n_" + n, deg_to_rad(r.a0 + (clampf(v, r.v0, r.v1) - r.v0) / (r.v1 - r.v0) * (r.a1 - r.a0)))
 
 func instruments(r: Dictionary, d: Dictionary, st: Dictionary, dt: float) -> void:
 	if not inside: return
+	if d.has("parts"): panel_dead = d.parts[part_index("panel")] <= 0; sight.visible = d.parts[part_index("sight")] > 0
+	if panel_dead: return # the needles stay where the bullet left them
 	var ft: float = r.alt / 0.3048; needle("ias", r.ias / 0.44704); needle("alt100", fposmod(ft / 100.0, 10.0)); needle("alt1k", fposmod(ft / 1000.0, 10.0)); needle("alt10k", fposmod(ft / 10000.0, 10.0)); needle("vsi", r.climb / 0.3048 * 60.0 / 1000.0); needle("map", r.map); needle("rpm", r.rpm); needle("coolant", r.coolant); needle("carb", 18.0 + r.map * 0.35); needle("gmeter", r.g); needle("suction", 5.0 if r.rpm > 900 else r.rpm / 180.0); needle("fuel", minf(r.fuel_l, r.fuel_r) / 2.72); needle("oxy", 400); needle("oilt", r.oil); needle("oilp", 0.0 if r.rpm < 200 else 75.0 * d.oil + r.rpm / 300.0); needle("fuelp", 15.0 if r.fuel_l + r.fuel_r > 1 else 0.0)
 	var tr: float = 9.81 * tan(clampf(r.roll, -1.3, 1.3)) / maxf(r.tas, 30.0) if r.tas > 25 else 0.0; needle("turn", clampf(tr / 0.0524, -1.6, 1.6)); var b: Node3D = parts["ball"]; b.position.x = b.get_meta("rest").x + clampf(-r.gside * 0.09, -0.020, 0.020)
 	var t := Time.get_time_dict_from_system(); needle("hour", fposmod(t.hour + t.minute / 60.0, 12.0)); needle("minute", t.minute / 5.0); needle("sec", t.second / 5.0)
 	gyro_mats[0].set_shader_parameter("pitch", r.pitch); gyro_mats[0].set_shader_parameter("roll", r.roll); gyro_mats[1].set_shader_parameter("heading", r.heading)
 	turn("l_throttle", 0.55 - st.throttle * 1.1); turn("l_prop", 0.5 - (st.rpm - 1600.0) / 1400.0); turn("l_mix", -0.2); turn("l_flap", 0.5 - st.flap * 1.1); turn("l_gear", 0.0 if st.gear else 0.7); var sk: Node3D = parts["stick"]; sk.basis = Basis(Vector3.RIGHT, st.stick.y * 0.28) * Basis(Vector3.BACK, -st.stick.x * 0.25); parts["pedalL"].position.z = st.stick.z * 0.07; parts["pedalR"].position.z = -st.stick.z * 0.07
+
+static var _inner := {}
+static func inner_data() -> Dictionary:
+	if _inner.is_empty(): _inner = JSON.parse_string(FileAccess.get_file_as_string("res://models/p51_parts.json"))
+	return _inner
+static func part_name(i: int) -> String: var L: Array = inner_data().parts; return L[i].name if i >= 0 and i < L.size() else ""
+static var _index := {}
+static func part_index(id: String) -> int:
+	if _index.is_empty():
+		var L: Array = inner_data().parts
+		for i in L.size(): _index[L[i].id] = i
+	return _index[id]
+
+const TINT := {"armour": Color(0.45, 0.47, 0.50), "glass": Color(0.55, 0.85, 0.85), "gear": Color(0.55, 0.55, 0.58), "block": Color(0.40, 0.41, 0.43), "bank": Color(0.16, 0.16, 0.18), "blower": Color(0.50, 0.50, 0.46), "carb": Color(0.62, 0.52, 0.30), "mount": Color(0.35, 0.42, 0.22), "coolant": Color(0.20, 0.75, 0.45), "oil": Color(0.55, 0.36, 0.12), "fuel": Color(0.90, 0.62, 0.15), "fuel_empty": Color(0.45, 0.38, 0.24), "fuel_line": Color(0.95, 0.70, 0.20), "pilot": Color(0.80, 0.55, 0.42), "panel": Color(0.10, 0.10, 0.11), "sight": Color(0.12, 0.12, 0.13), "elevator": Color(0.30, 0.65, 1.0), "rudder": Color(0.70, 0.50, 1.0), "aileron": Color(0.30, 0.90, 0.95), "gun": Color(0.15, 0.15, 0.17), "ammo": Color(0.78, 0.62, 0.25), "spar": Color(0.62, 0.66, 0.45), "spar2": Color(0.52, 0.56, 0.38), "longeron": Color(0.55, 0.60, 0.42), "hydraulic": Color(0.75, 0.25, 0.45), "radio": Color(0.22, 0.24, 0.26), "battery": Color(0.18, 0.18, 0.20), "oxygen": Color(0.85, 0.85, 0.35)}
+
+func _build_inner() -> void:
+	inner = Node3D.new(); add_child(inner); var D := inner_data(); var box := BoxMesh.new(); box.size = Vector3.ONE; var rod := CylinderMesh.new(); rod.top_radius = 1; rod.bottom_radius = 1; rod.height = 1; rod.radial_segments = 10; rod.rings = 1
+	for p in D.parts: var m := StandardMaterial3D.new(); m.albedo_color = TINT.get(p.sys, Color.GRAY); m.roughness = 0.5; m.metallic = 0.3 if p.sys in ["armour", "gun", "block", "gear"] else 0.0; m.emission_enabled = true; m.emission = m.albedo_color * 0.25; inner_mats.append(m)
+	for c in D.cells: # body axes (forward, right, down) to the engine's (right, up, back)
+		var mi := MeshInstance3D.new(); mi.material_override = inner_mats[c.p]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var a := Vector3(c.a[1], -c.a[2], -c.a[0])
+		if c.line:
+			var b := Vector3(c.b[1], -c.b[2], -c.b[0]); var y := (b - a).normalized(); var x := y.cross(Vector3.RIGHT if absf(y.x) < 0.9 else Vector3.UP).normalized(); var r: float = maxf(c.s[0], 0.012); mi.mesh = rod; mi.transform = Transform3D(Basis(x * r, y * a.distance_to(b), x.cross(y) * r), (a + b) / 2)
+		else: mi.mesh = box; mi.transform = Transform3D(Basis(Vector3(1, -c.s[2], -c.s[0]) * c.b[1] * 2, Vector3(0, 1, c.s[1]) * c.b[2] * 2, Vector3(0, 0, 1) * c.b[0] * 2), a)
+		inner.add_child(mi)
+
+static var _ghost: ShaderMaterial
+## look through the skin at the parts inside; damaged ones turn red, failed ones glow
+func cutaway(on: bool) -> void:
+	if on and inner == null: _build_inner()
+	if inner: inner.visible = on
+	if _ghost == null: _ghost = ShaderMaterial.new(); _ghost.shader = Shader.new(); _ghost.render_priority = 5; _ghost.shader.code = "shader_type spatial; render_mode unshaded, cull_back, depth_draw_never, blend_mix, shadows_disabled; void fragment(){ float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5); ALBEDO = vec3(0.75, 0.88, 1.0); ALPHA = 0.05 + 0.45 * f; }"
+	for p in parts:
+		if p in ["pilot", "head", "disc", "blades"]: parts[p].visible = not on and not (inside and p in HIDE_INSIDE) and p in ["pilot", "head"]
+		for m in ([parts[p]] if parts[p] is MeshInstance3D else parts[p].find_children("*", "MeshInstance3D", true, false)):
+			if m != sight: m.material_override = _ghost if on else null
+
+func show_parts(health: PackedFloat32Array) -> void:
+	for i in inner_mats.size(): var h := health[i]; var c: Color = TINT.get(inner_data().parts[i].sys, Color.GRAY); inner_mats[i].albedo_color = c.lerp(Color(0.9, 0.05, 0.02), 1.0 - h); inner_mats[i].emission = c * 0.25 if h > 0.98 else Color(1, 0.08, 0.02) * (2.6 if h <= 0 else 1.2 * (1.0 - h))

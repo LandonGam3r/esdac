@@ -151,7 +151,7 @@
       /* power */
       const hp = engine(dt, Math.max(0, vb[0]), Mach), T = propeller(hp, Math.max(0, vb[0]), air.rho);
       const jet = hp > 0 ? E.exhaustN * hp * Math.pow(1.225 / air.rho, 0.25) * clamp(s.rpm / 3000, 0, 1) : 0;
-      push(T + jet, 0, 0, 2.6, 0, -0.05);
+      push(T + jet, 0, 0, 2.6, 0, P.z);
       const om = Math.max(s.rpm, 100) * E.gear * 2 * Math.PI / 60, tq = hp * HP / om;
       M[0] -= tq;                                             /* propeller turns right, airframe rolls left */
       const H = P.inertia * om; M[1] -= r * H; M[2] += q * H; /* gyroscopic reaction */

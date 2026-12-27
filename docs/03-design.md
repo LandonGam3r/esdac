@@ -13,7 +13,9 @@ app/assist.js ◄ app/input.js  ▼
 
 **How the physics work.** The wings are 14 sections, the tailplane 4 and the fin 2. Each has its own airspeed, angle, lift, drag and stall. Propeller wash, torque, gyroscopic effect, compressibility and ground effect are included. `section.health` scales a section's force and is the hook for milestone 3.
 
-**Known simplifications.** Spins are not validated. Roll rate was tuned by judgement, because no readable figure from the NACA roll charts was found. There is no engine overheating, wind or turbulence. Trees and buildings do not collide. The body shape is a stand-in.
+**Damage (0.3.0).** data/p51d_parts.js -> tools/gen_parts.js -> p51d_parts.hpp (hits) and p51_parts.json (cutaway). `World::strike` follows the bullet through skin and parts; `injure` turns a hit part into an effect on the flight, engine, guns or pilot. Only one thing is chance: whether an incendiary starts a fire. The part list belongs to the P-51D; a second type needs `Damage::part` to take its size from the aircraft data.
+
+**Known simplifications.** The browser version keeps its old drawn shape.  Spins are not validated. Roll rate was tuned by judgement, because no readable figure from the NACA roll charts was found. There is no engine overheating, wind or turbulence. Trees and buildings do not collide. The body shape is a stand-in.
 
 # Native version (0.2.0)
 
@@ -33,4 +35,6 @@ game/scripts: main ─ world, scenery, aircraft, effects, sound, hud, menu, cont
 - **Floating origin:** the simulation uses 64-bit positions; `GameWorld.origin` keeps what is drawn close to zero.
 - **Settings** have a schema number and ordered migrations in settings.gd.
 
-**Known simplifications.** Trees, buildings and parked aircraft cannot be hit. Spins are not validated. Roll rate and AI are tuned by judgement. Every aircraft is a P-51D. The AI has no blackout.
+**Damage (0.3.0).** data/p51d_parts.js -> tools/gen_parts.js -> p51d_parts.hpp (hits) and p51_parts.json (cutaway). `World::strike` follows the bullet through skin and parts; `injure` turns a hit part into an effect on the flight, engine, guns or pilot. Only one thing is chance: whether an incendiary starts a fire. The part list belongs to the P-51D; a second type needs `Damage::part` to take its size from the aircraft data.
+
+**Known simplifications.** The browser version keeps its old drawn shape.  Trees, buildings and parked aircraft cannot be hit. Spins are not validated. Roll rate and AI are tuned by judgement. Every aircraft is a P-51D. The AI has no blackout.

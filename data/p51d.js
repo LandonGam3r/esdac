@@ -10,19 +10,22 @@
   const LB = 0.45359237, D = Math.PI / 180;
   return {
     schema: 1, id: 'p51d', name: 'P-51D Mustang',
+    /* Heights below are measured from the centre of gravity, which sits cgBelow metres under the fuselage reference line.
+       Estimate from the main weights: engine and propeller near the line, wing, gear, guns and wing fuel 24 in below it. */
+    cgBelow: 0.356,
     mass: { source: 'report', gross: 9760 * LB, fuel: 180 * 6 * LB },
     inertia: { source: 'estimate', xx: 10900, yy: 12600, zz: 22300, xz: 400 },
     wing: {
-      source: 'report (span, area, chords); estimate (rest)',
-      span: 11.28, area: 21.65, rootChord: 2.60, tipChord: 1.26,
-      x: 0.09, z: 0.45, dihedral: 5 * D, incRoot: 1.0 * D, incTip: -1.0 * D, sections: 7, oswald: 0.84,
+      source: 'manual AN 01-60JE-2 figures 1 and 2, p.1 (span, area, chords, height, dihedral, flap and aileron extent); estimate (foil)',
+      span: 11.286, area: 22.30, rootChord: 2.642, tipChord: 1.256,
+      x: 0.09, z: 0.317, dihedral: 5 * D, incRoot: 1.0 * D, incTip: -1.0 * D, sections: 7, oswald: 0.84,
       foil: { a0: 5.95, alpha0: -1.1 * D, clmax: 1.60, clmin: -1.05, cd0: 0.0062, k: 0.0045, clD: 0.18, cm0: -0.035, leftStall: 0.98, soft: 1.15 * D },
-      aileron: { from: 0.56, to: 0.96, eff: 0.29 },
-      flap: { from: 0.10, to: 0.55, eff: 0.52, dClmax: 1.05, dCd: 0.105, max: 50 * D }
+      aileron: { from: 0.61, to: 0.976, eff: 0.29 },
+      flap: { from: 0.10, to: 0.60, eff: 0.52, dClmax: 1.05, dCd: 0.105, max: 47 * D }
     },
-    htail: { source: 'report (area, span); estimate (arm)', span: 4.0, area: 4.22, x: -4.95, z: -0.10, inc: -1.0 * D,
+    htail: { source: 'manual p.1 and figure 2 (area, span, place); tuned (incidence)', span: 4.016, area: 3.81, x: -4.78, z: -0.699, inc: -1.0 * D,
       foil: { a0: 5.6, alpha0: 0, clmax: 1.15, clmin: -1.15, cd0: 0.0075, k: 0.008, clD: 0, cm0: 0, soft: 1.6 * D }, eff: 0.52, ar: 3.8 },
-    vtail: { source: 'estimate', height: 1.55, area: 1.95, x: -5.15, z: -0.95, inc: 0.35 * D,
+    vtail: { source: 'manual p.1 and figure 2 (area, place)', height: 1.50, area: 1.86, x: -5.28, z: -1.286, inc: 0.35 * D,
       foil: { a0: 5.6, alpha0: 0, clmax: 1.1, clmin: -1.1, cd0: 0.0075, k: 0.01, clD: 0, cm0: 0, soft: 2.2 * D }, eff: 0.58, ar: 2.2 },
     body: { source: 'tuned', cdA: 0.272, sideArea: 5.6, sideCd: 0.75, sideX: -0.35, munkPitch: 4.2, munkYaw: 6.0, yawDamp: 95,
       gearCdA: 0.62, radiatorCdA: 0.0 },
@@ -37,12 +40,12 @@
       low: { k: 26.9, m0: 4, pCrit: 82800 }, high: { k: 21.3, m0: 1, pCrit: 45700 },
       ram: 0.80, altLoss: 0.045, switchUpHp: 40, frictionHp: 95, exhaustN: 0.45
     },
-    prop: { source: 'report (type); estimate (losses)', diameter: 3.404, blades: 4, inertia: 95, profile: 0.885,
+    prop: { source: 'report (type); estimate (losses)', diameter: 3.404, z: -0.313, blades: 4, inertia: 95, profile: 0.885,
       tipM0: 0.90, tipLoss: 0.62, cpFine: 0.045, jWind: 1.05 },
-    gear: { source: 'estimate', time: 9,
-      wheels: [ { x: 0.72, y: -1.80, z: 2.02, k: 190000, c: 17000, brake: true }, { x: 0.72, y: 1.80, z: 2.02, k: 190000, c: 17000, brake: true },
-                { x: -4.75, y: 0, z: 0.98, k: 90000, c: 8000, tail: true } ],
-      hard: [ [2.9, 0, -0.1], [-5.4, 0, -0.2], [0, -5.6, 0.0], [0, 5.6, 0.0], [0.5, 0, 0.95], [-1.5, 0, 1.0], [-0.8, 0, -1.25], [-5.4, 0, -1.9] ] },
+    gear: { source: 'manual figure 1 (places); estimate (springs)', time: 9,
+      wheels: [ { x: 0.72, y: -1.803, z: 1.654, k: 190000, c: 17000, brake: true }, { x: 0.72, y: 1.803, z: 1.654, k: 190000, c: 17000, brake: true },
+                { x: -4.40, y: 0, z: 0.454, k: 90000, c: 8000, tail: true } ],
+      hard: [ [2.9, 0, -0.46], [-5.4, 0, -0.56], [0, -5.6, -0.18], [0, 5.6, -0.18], [0.5, 0, 0.52], [-1.2, 0, 0.77], [-0.8, 0, -1.27], [-5.9, 0, -2.12] ] },
     limits: { source: 'report', vne: 505 * 0.44704, gPos: 8, gNeg: -4, flapSpeed: [ [10, 400], [20, 275], [30, 225], [40, 180], [50, 165] ], gearSpeed: 170 * 0.44704 }
   };
 });

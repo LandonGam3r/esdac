@@ -27,8 +27,8 @@ test('losing the outer left wing rolls the aircraft left (ready for milestone 3)
   for (let t = 0; t < 0.6; t += B.DT) ac.step(B.DT); assert.ok(ac.state.w[0] < -0.4, 'roll rate ' + ac.state.w[0]);
 });
 test('parks on its wheels without sinking or bouncing', () => {
-  const ac = F.create(P51, { ground: () => 22 }); ac.place({ alt: 24, tas: 0, pitch: 0.19 }); ac.state.gear = 1; Object.assign(ac.controls, { gearDown: true, throttle: 0, brake: 1 }); ac.state.rpm = 800;
-  for (let t = 0; t < 8; t += 1 / 240) ac.step(1 / 240); assert.strictEqual(ac.state.crashed, null); assert.ok(ac.state.onGround); near(Math.hypot(...ac.state.vel), 0, 0.12, 'speed'); near(ac.out.agl, 1.76, 0.2, 'height');
+  const ac = F.create(P51, { ground: () => 22 }); ac.place({ alt: 23.6, tas: 0, pitch: 0.235 }); ac.state.gear = 1; Object.assign(ac.controls, { gearDown: true, throttle: 0, brake: 1 }); ac.state.rpm = 800;
+  for (let t = 0; t < 8; t += 1 / 240) ac.step(1 / 240); assert.strictEqual(ac.state.crashed, null); assert.ok(ac.state.onGround); near(Math.hypot(...ac.state.vel), 0, 0.12, 'speed'); near(ac.out.agl, 1.38, 0.12, 'height');
 });
 test('survives a minute of random control abuse without breaking the maths', () => {
   let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 * 2 - 1;

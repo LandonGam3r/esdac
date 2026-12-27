@@ -39,6 +39,7 @@
 | Part | Command |
 |---|---|
 | Library | `cmake -S native -B build -DGODOT_CPP=...` (Windows from Linux: add `-DCMAKE_TOOLCHAIN_FILE=native/mingw.cmake`), then `cmake --build build` |
+| Parts | `node tools/gen_data.js; node tools/gen_parts.js`, then rebuild the library |
 | Models | `python3 tools/models/p51_shape.py`, `p51_paint.py`, `cockpit.py`, `make_scenery.py`, then `godot --headless --path game -s res://tools/build_meshes.gd` |
 | Land | `gcc` build of tools/world/erode.c, `make_world.py`, `make_airfield.py` |
 

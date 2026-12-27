@@ -20,7 +20,8 @@ inline AircraftData p51d() {
   d.wave = {${[d.wave.m0, d.wave.k1, d.wave.m1, d.wave.k2].map(n).join(', ')}};
   d.ctl = {${[C.aileron, C.elevUp, C.elevDown, C.rudder, C.qAileron, C.qElevator, C.qRudder, C.rate].map(n).join(', ')}};
   d.engine = {${[E.gear, E.idleRpm, E.maxRpm, E.milMap, E.wepMap].map(n).join(', ')}, {${[E.low.k, E.low.m0, E.low.pCrit].map(n).join(', ')}}, {${[E.high.k, E.high.m0, E.high.pCrit].map(n).join(', ')}}, ${[E.ram, E.altLoss, E.switchUpHp, E.frictionHp, E.exhaustN].map(n).join(', ')}};
-  d.prop = {${[P.diameter, P.inertia, P.profile, P.tipM0, P.tipLoss, P.cpFine, P.jWind].map(n).join(', ')}};
+  d.prop = {${[P.diameter, P.inertia, P.profile, P.tipM0, P.tipLoss, P.cpFine, P.jWind, P.z].map(n).join(', ')}};
+  d.cgBelow = ${n(d.cgBelow)};
   d.gearTime = ${n(d.gear.time)};
   d.wheels = {${d.gear.wheels.map(w => `{${[w.x, w.y, w.z, w.k, w.c].map(n).join(', ')}, ${!!w.brake}, ${!!w.tail}}`).join(', ')}};
   d.hard = {${d.gear.hard.map(h => `{${h.map(n).join(', ')}}`).join(', ')}};

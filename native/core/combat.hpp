@@ -1,6 +1,7 @@
 // Guns, bullets, hits and the world that holds several aircraft.
 #pragma once
 #include <memory>
+#include <string>
 #include <vector>
 #include "aircraft.hpp"
 #include "assist.hpp"
@@ -8,11 +9,11 @@ namespace ww2 {
 // Drag coefficient of a .50 calibre API M8 bullet by Mach number (shape follows BRL-MR-3810 style data; values approximate).
 inline double cd50(double m) { static const double M[] = {0, 0.8, 0.95, 1.05, 1.2, 1.6, 2.0, 2.5, 3.0, 4.0}, C[] = {0.13, 0.13, 0.22, 0.40, 0.42, 0.37, 0.33, 0.295, 0.27, 0.23}; for (int i = 1; i < 10; i++) if (m < M[i]) return lerpd(C[i - 1], C[i], (m - M[i - 1]) / (M[i] - M[i - 1])); return 0.23; }
 struct Bullet { V3 pos, vel, prev; int owner; float age; bool tracer; };
-struct GunMount { V3 r; int ammo; double next = 0; int count = 0; };
+struct GunMount { V3 r; int ammo; bool jammed = false; double next = 0; int count = 0; };
+constexpr double SIGHT = 1.0; // the sight line runs this far above the centre of gravity (figure 435)
 struct GunSpec { double muzzle = 875, rate = 800 / 60.0, mass = 0.0429, calibre = 0.0127, spread = 0.0011, converge = 274; int tracerEvery = 5; };
-enum class Ev { Shot, Hit, PartLost, Fire, FireOut, EngineDead, PilotHit, Crash, GroundHit };
+enum class Ev { Shot, Hit, PartLost, Fire, FireOut, EngineDead, PilotHit, Crash, GroundHit, PartOut };
 struct Event { Ev type; int id, a = 0, b = 0; V3 pos; int by = -1; };
-enum Zone { ZWing = 0, ZTailplane, ZFin, ZEngine, ZCockpit, ZTank, ZTail, ZRadiator };
 
 class World {
 public:
@@ -21,10 +22,10 @@ public:
 
   int add(const AircraftData &d, int team) {
     Entry e; e.a = std::make_unique<Aircraft>(d); e.a->ground = ground; e.a->rng.s = 0x1234567ull * (planes.size() + 3) + 77; e.team = team;
-    for (int s : {-1, 1}) for (int i = 0; i < 3; i++) e.guns.push_back({V3{0.95, s * (2.08 + i * 0.22), 0.27 - i * 0.02}, i == 0 ? 400 : 270});
+    for (int s : {-1, 1}) for (int i = 0; i < 3; i++) e.guns.push_back({V3{0.95, s * (79.123 + 7.976 * i) * 0.0254, 0.137}, i == 0 ? 400 : 270});
     planes.push_back(std::move(e)); return int(planes.size()) - 1;
   }
-  void rearm(int id) { auto &g = planes[id].guns; for (size_t i = 0; i < g.size(); i++) g[i].ammo = i % 3 == 0 ? 400 : 270; }
+  void rearm(int id) { auto &g = planes[id].guns; for (size_t i = 0; i < g.size(); i++) { g[i].ammo = i % 3 == 0 ? 400 : 270; g[i].jammed = false; } }
   int ammo(int id) const { int n = 0; for (auto &g : planes[id].guns) n += g.ammo; return n; }
   bool alive(int id) const { const auto &a = *planes[id].a; return a.crashed == Crash::None && a.dmg.pilot > 0.05; }
 
@@ -48,9 +49,9 @@ public:
 private:
   void shoot(int id, double dt) {
     auto &e = planes[id]; Aircraft &a = *e.a; if (!a.ctl.fire || a.dmg.pilot <= 0.05) { for (auto &g : e.guns) g.next = std::max(0.0, g.next - dt); return; }
-    int gi = 0; for (auto &g : e.guns) { const int side = g.r.y > 0; if (a.sec[side * a.data.wing.sections + 2].gone) { gi++; continue; } g.next -= dt; if (g.next <= 0 && g.ammo > 0) { g.next += (1 / gun.rate) * (0.96 + 0.08 * rng.u()); if (g.next < 0) g.next = 0; if (!unlimitedAmmo) g.ammo--; e.shots++; g.count++;
+    int gi = 0; for (auto &g : e.guns) { const int side = g.r.y > 0; if (a.sec[side * a.data.wing.sections + 2].gone) { gi++; continue; } g.next -= dt; if (g.jammed) { gi++; continue; } if (g.next <= 0 && g.ammo > 0) { g.next += (1 / gun.rate) * (0.96 + 0.08 * rng.u()); if (g.next < 0) g.next = 0; if (!unlimitedAmmo) g.ammo--; e.shots++; g.count++;
         // barrels toe in and tilt up slightly to meet the sight line at the chosen distance
-        const double t = flightTime(gun.converge), drop = 0.5 * G0 * t * t; V3 aim{gun.converge, 0, -drop}; V3 d = (aim - g.r).norm(); d = (d + V3{0, gun.spread * rng.n(), gun.spread * rng.n()}).norm();
+        const double t = flightTime(gun.converge), drop = 0.5 * G0 * t * t; V3 aim{gun.converge, 0, -SIGHT - drop}; V3 d = (aim - g.r).norm(); d = (d + V3{0, gun.spread * rng.n(), gun.spread * rng.n()}).norm();
         Bullet b; b.pos = a.pos + a.R.out(g.r + V3{0.4, 0, 0}); b.prev = b.pos; b.vel = a.vel + a.R.out(a.w.cross(g.r)) + a.R.out(d) * gun.muzzle; b.owner = id; b.age = float(-dt * rng.u()); b.tracer = g.count % gun.tracerEvery == 0; bullets.push_back(b); events.push_back({Ev::Shot, id, gi, 0, b.pos, id});
         a.vel += a.R.out(d) * (-gun.mass * gun.muzzle * 1.35 / a.mass); } gi++; }
   }
@@ -61,26 +62,64 @@ private:
       for (int id = 0; !dead && id < int(planes.size()); id++) { if (id == b.owner && b.age < 0.5) continue; Aircraft &a = *planes[id].a; if (a.crashed != Crash::None) continue; const V3 d = b.pos - a.pos; const double L = (b.pos - b.prev).len(); if (d.dot(d) > (9 + L) * (9 + L)) continue; dead = strike(id, b, dt); }
       if (dead) { bullets[i] = bullets.back(); bullets.pop_back(); } else i++; }
   }
-  static bool capsule(const V3 &p, const V3 &d, double x0, double x1, double y, double z, double rad, double &t) { // axis along the fuselage
-    const double py = p.y - y, pz = p.z - z, A = d.y * d.y + d.z * d.z; double t0 = 0, t1 = 1; if (A < 1e-12) { if (py * py + pz * pz > rad * rad) return false; } else { const double B = py * d.y + pz * d.z, C = py * py + pz * pz - rad * rad, D = B * B - A * C; if (D < 0) return false; const double s = std::sqrt(D); t0 = std::max(t0, (-B - s) / A); t1 = std::min(t1, (-B + s) / A); }
-    if (std::fabs(d.x) < 1e-12) { if (p.x < x0 || p.x > x1) return false; } else { double a = (x0 - p.x) / d.x, b = (x1 - p.x) / d.x; if (a > b) std::swap(a, b); t0 = std::max(t0, a); t1 = std::min(t1, b); } if (t0 > t1) return false; t = t0; return true; }
+  // enters and leaves a part: fractions of the path d from p, false when missed
+  static bool cross(const Cell &c, const V3 &p, const V3 &d, double &t0, double &t1) {
+    t0 = 0; t1 = 1; if (!c.line) { const V3 q = p - c.a; const double k = c.lean.z, z = q.z - k * q.y, dz = d.z - k * d.y, x = q.x - c.lean.x * q.y - c.lean.y * z, dx = d.x - c.lean.x * d.y - c.lean.y * dz; // straighten the lean
+      const double P[3] = {x, q.y, z}, V[3] = {dx, d.y, dz}, H[3] = {c.b.x, c.b.y, c.b.z}; for (int i = 0; i < 3; i++) { if (std::fabs(V[i]) < 1e-12) { if (std::fabs(P[i]) > H[i]) return false; continue; } double a = (-H[i] - P[i]) / V[i], b = (H[i] - P[i]) / V[i]; if (a > b) std::swap(a, b); t0 = std::max(t0, a); t1 = std::min(t1, b); } return t0 < t1; }
+    const V3 e = c.b - c.a, w0 = p - c.a; const double A = d.dot(d), B = d.dot(e), C = e.dot(e), D = d.dot(w0), E = e.dot(w0), den = A * C - B * B; double s = den > 1e-12 ? clampd((B * E - C * D) / den, 0, 1) : 0; const double u = clampd((B * s + E) / C, 0, 1); s = clampd((B * u - D) / A, 0, 1); // closest approach of two lines
+    const double r = c.lean.x + 0.00635, g = (p + d * s - (c.a + e * u)).len(); if (g > r) return false; const double h = std::sqrt(r * r - g * g) / std::sqrt(A); t0 = std::max(0.0, s - h); t1 = std::min(1.0, s + h); return t0 < t1; }
+  // the outer skin of the fuselage, as three leaning ellipses along it: enough to know that the skin was holed
+  static bool hull(const V3 &p, const V3 &d, double &t) { static const double H[4][7] = {{2.70, -0.90, -0.10, -0.10, 0.44, 0.68, 0}, {-0.90, -2.75, -0.10, -0.10, 0.42, 0.75, 0}, {-2.75, -5.75, -0.24, -0.50, 0.24, 0.42, 0}, {-0.40, -2.15, -1.00, -0.95, 0.30, 0.30, 0}}; bool any = false; t = 2;
+    for (auto &h : H) for (int i = 0; i <= 160; i++) { const double u = i / 160.0; const V3 q = p + d * u; if (q.x > h[0] || q.x < h[1]) continue; const double m = (h[0] - q.x) / (h[0] - h[1]), z = lerpd(h[2], h[3], m), y = q.y / h[4]; const double k = (q.z - z) / h[5]; if (y * y + k * k < 1) { if (u < t) t = u; any = true; break; } } return any; }
+
+public:
   bool strike(int id, Bullet &b, double dt) {
-    auto &e = planes[id]; Aircraft &a = *e.a; const V3 p1 = a.R.in(b.pos - a.pos), p0 = a.R.in(b.prev - (a.pos - a.vel * dt)), d = p1 - p0; struct H { double t; int zone, sec; }; H hit[6]; int n = 0; double t;
-    for (int i = 0; i < int(a.sec.size()) && n < 3; i++) { const Section &s = a.sec[i]; if (s.gone) continue; const double dn = d.dot(s.down); if (std::fabs(dn) < 1e-9) continue; t = (s.r - p0).dot(s.down) / dn; if (t < 0 || t > 1) continue; const V3 q = p0 + d * t - s.r; if (q.x > 0.27 * s.chord || q.x < -0.75 * s.chord) continue; const double y = s.kind == Section::VTail ? q.z : q.y; if (std::fabs(y) > s.halfSpan) continue; hit[n++] = {t, int(s.kind), i}; }
-    static const struct { double x0, x1, y, z, r; int zone; } Z[] = {{0.55, 2.75, 0, 0, 0.42, ZEngine}, {-1.35, 0.45, 0, -0.22, 0.42, ZCockpit}, {-2.25, -1.35, 0, 0, 0.42, ZTank}, {-5.3, -2.25, 0, 0, 0.27, ZTail}, {-2.1, -0.2, 0, 0.80, 0.27, ZRadiator}};
-    for (auto &z : Z) if (n < 6 && capsule(p0, d, z.x0, z.x1, z.y, z.z, z.r, t)) hit[n++] = {t, z.zone, -1};
-    if (!n) return false; std::sort(hit, hit + n, [](const H &x, const H &y) { return x.t < y.t; });
-    const double energy = clampd(((b.vel - a.vel).len() / 800) * ((b.vel - a.vel).len() / 800), 0.15, 1.5); auto &D = a.dmg; D.hits++; if (b.owner >= 0) { e.lastBy = b.owner; planes[b.owner].hits++; }
-    double pow_ = energy; for (int i = 0; i < std::min(n, 3); i++) { const double u = rng.u(), k = pow_; switch (hit[i].zone) {
-        case ZWing: { Section &s = a.sec[hit[i].sec]; const int side = s.side > 0; s.skin = std::max(0.15, s.skin - 0.042 * k); s.spar -= (u < 0.24 ? 0.19 : 0.015) * k; if (s.index < 3 && u > 0.55) { D.fuelLeak[side] += 0.10 * k * (rng.u() < 0.6 ? 0.25 : 1); if (a.fuel[side] > 10 && rng.u() < 0.035 * k) D.fire = std::max(D.fire, 0.25); } if (s.ail > 0 && u > 0.93) D.aileron *= 0.6; break; }
-        case ZTailplane: { Section &s = a.sec[hit[i].sec]; s.skin = std::max(0.15, s.skin - 0.05 * k); s.spar -= (u < 0.2 ? 0.16 : 0.02) * k; if (u > 0.94) D.elevator *= 0.65; break; }
-        case ZFin: { Section &s = a.sec[hit[i].sec]; s.skin = std::max(0.15, s.skin - 0.05 * k); s.spar -= (u < 0.2 ? 0.14 : 0.02) * k; if (u > 0.92) D.rudder *= 0.6; break; }
-        case ZEngine: D.engine = std::max(0.0, D.engine - (u < 0.35 ? 0.14 : 0.04) * k); if (u > 0.60) D.coolantLeak += 0.012 * k; else if (u > 0.42) D.oilLeak += 0.010 * k; if (D.engine <= 0) D.engineDead = true; if (rng.u() < 0.022 * k) D.fire = std::max(D.fire, 0.2); break;
-        case ZRadiator: D.coolantLeak += (u < 0.55 ? 0.02 : 0.004) * k; break;
-        case ZCockpit: { const double front = std::fabs((b.vel - a.vel).norm().dot(a.R.out({1, 0, 0}))); if (u < (front > 0.93 ? 0.10 : 0.26)) D.pilot -= (0.35 + 0.6 * rng.u()) * k; break; } // armour plate and engine shield from behind and ahead
-        case ZTank: if (u > 0.5) { D.fuelLeak[0] += 0.05 * k; D.fuelLeak[1] += 0.05 * k; } if (rng.u() < 0.03 * k) D.fire = std::max(D.fire, 0.25); break;
-        case ZTail: if (u > 0.93) D.elevator *= 0.6; else if (u > 0.88) D.rudder *= 0.6; for (auto &s : a.sec) if (s.kind != Section::Wing) s.spar -= 0.006 * k; break; } pow_ *= 0.55; }
-    if (D.pilot < 0) D.pilot = 0; const V3 at = a.pos + a.R.out(p0 + d * hit[0].t); events.push_back({Ev::Hit, id, hit[0].zone, hit[0].sec, at, b.owner}); return true;
+    auto &e = planes[id]; Aircraft &a = *e.a; const V3 rel = b.vel - a.vel, p1 = a.R.in(b.pos - a.pos), p0 = a.R.in(b.prev - (a.pos - a.vel * dt)), step = p1 - p0; if (step.len() < 1e-6) return false;
+    // follow the bullet's straight line right through the aircraft, and settle everything at once when it first touches
+    const V3 u = step.norm(), d = u * 14.0; const double reach = step.len() / 14.0; struct H { double t0, t1; int kind, i, cell; }; H hit[48]; int n = 0; double t0, t1;
+    for (int i = 0; i < int(a.sec.size()) && n < 40; i++) { const Section &s = a.sec[i]; if (s.gone) continue; const double dn = d.dot(s.down); if (std::fabs(dn) < 1e-9) continue; const double t = (s.r - p0).dot(s.down) / dn; if (t < 0 || t > 1) continue; const V3 q = p0 + d * t - s.r; if (q.x > 0.27 * s.chord || q.x < -0.75 * s.chord) continue; const double y = s.kind == Section::VTail ? q.z : q.y; if (std::fabs(y) > s.halfSpan) continue; hit[n++] = {t, t, 0, i, -1}; }
+    const bool body = hull(p0, d, t0); if (body) hit[n++] = {t0, t0, 1, 0, -1}; if (!n) return false; int last = -1;
+    for (int i = 0; i < int(sizeof CELLS / sizeof CELLS[0]) && n < 47; i++) { const Cell &c = CELLS[i]; if (c.sec >= 0 && a.sec[(c.a.y > 0) * a.data.wing.sections + std::min(c.sec, a.data.wing.sections - 1)].gone) continue; if (!cross(c, p0, d, t0, t1)) continue; if (c.part == last && hit[n - 1].kind == 2) { hit[n - 1].t0 = std::min(hit[n - 1].t0, t0); hit[n - 1].t1 = std::max(hit[n - 1].t1, t1); continue; } hit[n++] = {t0, t1, 2, c.part, i}; last = c.part; }
+    std::sort(hit, hit + n, [](const H &x, const H &y) { return x.t0 < y.t0; }); if (hit[0].t0 > reach) return false; // not there yet: the next step finds it
+    auto &D = a.dmg; D.hits++; if (b.owner >= 0) { e.lastBy = b.owner; planes[b.owner].hits++; }
+    // armour the bullet can still go through, in millimetres: about 22 mm of steel close in for a .50 API round, less as it slows
+    double power = 22 * std::pow(rel.len() / 870, 1.6); int first = -1; const V3 at = a.pos + a.R.out(p0 + d * hit[0].t0);
+    for (int i = 0; i < n && power > 0.3; i++) { const H &h = hit[i];
+      if (h.kind == 0) { Section &s = a.sec[h.i]; const double k = std::min(1.3, power / 16); s.skin = std::max(0.15, s.skin - (s.kind == Section::Wing ? 0.042 : 0.05) * k); if (s.kind != Section::Wing) s.spar -= (rng.u() < 0.2 ? 0.14 : 0.02) * k; power -= 0.8 / std::max(0.15, std::fabs(u.dot(s.down))); continue; }
+      if (h.kind == 1) { power -= 0.8; continue; }
+      const Part &p = PARTS[h.i]; const double need = p.stop * (h.t1 - h.t0) * 14.0, took = std::min(power, need); if (took < 0.25 && p.sys != Sys::pilot && p.stop > 30) { power -= took; continue; } const double bite = std::min(1.0, 0.35 + took / 8); if (first < 0) first = h.i; injure(id, h.i, CELLS[h.cell], p0 + d * h.t0, bite, power, at); power -= need; }
+    if (D.pilot < 0) D.pilot = 0; events.push_back({Ev::Hit, id, first, 0, at, b.owner}); return true;
+  }
+private:
+  void spark(Damage &D, double chance) { if (rng.u() < chance) D.fire = std::max(D.fire, 0.25); } // the one thing still left to chance: whether an incendiary lights what it hits
+  void injure(int id, int part, const Cell &c, const V3 &q, double bite, double power, const V3 &at) {
+    auto &e = planes[id]; Aircraft &a = *e.a; auto &D = a.dmg; const Part &p = PARTS[part]; const int side = p.side > 0; float &left = D.part[part]; const bool was = left > 0; left = std::max(0.0f, left - float(bite / p.hp)); const bool out = was && left <= 0.001f; if (out) left = 0;
+    const double fuelThere = a.fuel[side];
+    switch (p.sys) {
+      case Sys::armour: case Sys::glass: case Sys::radio: case Sys::battery: case Sys::panel: case Sys::sight: case Sys::oxygen: break; // plates only stop; the game reads the others
+      case Sys::gear: D.engine -= 0.10 * bite; D.oilLeak += 0.008 * bite; if (out) D.engine = 0; break;
+      case Sys::block: D.engine -= 0.10 * bite; if (power > 12) D.oilLeak += 0.006 * bite; if (out) D.engine = 0; spark(D, 0.010); break;
+      case Sys::bank: D.engine -= 0.09 * bite; D.coolantLeak += 0.009 * bite; if (out) D.engine -= 0.25; spark(D, 0.010); break;
+      case Sys::blower: D.engine -= 0.06 * bite; if (out) D.engine -= 0.30; break;
+      case Sys::carb: spark(D, 0.06); if (out) D.engine = 0; break;
+      case Sys::mount: if (out) D.engine -= 0.15; break;
+      case Sys::coolant: D.coolantLeak += p.leak * bite; break;
+      case Sys::oil: D.oilLeak += p.leak * bite; break;
+      case Sys::fuel: if (fuelThere > 5) { D.fuelLeak[side] += p.leak * bite; D.seal[side] += out || left <= 0 ? 0.30 : 0.004; spark(D, left <= 0 ? 0.10 : 0.030); } break; // sealed until the rubber is shot to pieces
+      case Sys::fuel_empty: spark(D, 0.010); break;
+      case Sys::fuel_line: if (out) { D.engine = 0; D.seal[0] += 0.25; } spark(D, 0.07); break;
+      case Sys::pilot: { const double hurt = std::min(1.0, power / 8); D.pilot -= hurt * (std::string(p.id) == "pilot_head" ? 0.95 : std::string(p.id) == "pilot_body" ? 0.50 : 0.22); break; }
+      case Sys::elevator: if (out) D.elevator = D.elevator > 0.9 ? 0.7 : 0; break;
+      case Sys::rudder: if (out) D.rudder = std::max(0.0, D.rudder - 0.5); break;
+      case Sys::aileron: if (out) D.aileron = std::max(0.0, D.aileron - 0.5); break;
+      case Sys::gun: if (out) e.guns[p.n].jammed = true; break;
+      case Sys::ammo: if (out) e.guns[p.n].ammo = 0; break;
+      case Sys::spar: case Sys::spar2: { const double z = std::fabs((q.z - c.a.z) - c.lean.z * (q.y - c.a.y)) / c.b.z; Section &s = a.sec[side * a.data.wing.sections + std::min(c.sec, a.data.wing.sections - 1)]; s.spar -= (z > 0.68 ? 0.17 : 0.030) * bite * (p.sys == Sys::spar ? 1 : 0.35); left = std::max(0.02f, float(s.spar)); return; } // the caps carry the load, the web between them little
+      case Sys::longeron: if (out) D.longerons++; break;
+      case Sys::hydraulic: if (out) D.gearStuck = true; break;
+    }
+    if (D.engine <= 0) { D.engine = 0; D.engineDead = true; }
+    if (out) events.push_back({Ev::PartOut, id, part, 0, at, int(e.lastBy)});
   }
 };
 }

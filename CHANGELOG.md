@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 (2026-12-27)
+- The P-51D is rebuilt from the maintenance manual AN 01-60JE-2 (1945): outline, stations, wing, tail, wheels, canopy. The old shape was up to 9 inches off.
+- Wing, tail and wheel dimensions in the flight model come from the manual too. The centre of gravity and the line of thrust sit at their own heights.
+- 62 internal parts with places, materials and sources (data/p51d_parts.js). Bullets pass through them in order and lose energy in each.
+- Fuel tanks seal themselves until shot to pieces. Control cables, guns, ammunition, armour, longerons, hydraulics, gunsight, instruments and oxygen can each fail.
+- F4 shows the inside of your aircraft and what is damaged.
+- Gun positions and the sight line follow the bore-sighting diagram.
+- High and Ultra: removed a shading effect that made dark smears. Trees and clouds are cut back when a lower resolution is not enough.
+
 ## 0.2.1 (2026-12-27)
 - Fixed: the fuselage and pilot were inside out, so you could look through the aircraft. Every build is now checked for this.
 - Fixed: rudder pedals also moved roll and pitch. Each control now follows exactly one axis.

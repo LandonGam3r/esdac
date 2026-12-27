@@ -24,7 +24,7 @@ var _was := {}
 const AXES := ["roll", "pitch", "yaw", "throttle"]
 const HELD := ["fire", "brake", "target"]
 var dragging := false
-const KEYS := {KEY_G: "gear", KEY_V: "flap_down", KEY_C: "flap_up", KEY_T: "wep", KEY_L: "autopilot", KEY_H: "assist", KEY_P: "pause", KEY_ESCAPE: "menu", KEY_1: "view1", KEY_2: "view2", KEY_3: "view3", KEY_4: "view4", KEY_TAB: "view", KEY_U: "units", KEY_M: "mute", KEY_K: "trim", KEY_BACKSPACE: "restart", KEY_N: "next_target", KEY_F2: "markers", KEY_F3: "lead", KEY_F11: "fullscreen", KEY_F12: "photo", KEY_F1: "help"}
+const KEYS := {KEY_G: "gear", KEY_V: "flap_down", KEY_C: "flap_up", KEY_T: "wep", KEY_L: "autopilot", KEY_H: "assist", KEY_P: "pause", KEY_ESCAPE: "menu", KEY_1: "view1", KEY_2: "view2", KEY_3: "view3", KEY_4: "view4", KEY_TAB: "view", KEY_U: "units", KEY_M: "mute", KEY_K: "trim", KEY_BACKSPACE: "restart", KEY_N: "next_target", KEY_F2: "markers", KEY_F4: "cutaway", KEY_F3: "lead", KEY_F11: "fullscreen", KEY_F12: "photo", KEY_F1: "help"}
 
 static func shape(v: float, dead: float, curve: float) -> float:
 	var a: float = maxf(0.0, absf(v) - dead) / (1.0 - dead)
