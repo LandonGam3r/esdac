@@ -11,6 +11,8 @@
 
 **Your fights** count in their records and in who retires. They do not teach a pilot anything directly yet.
 
+**Result for 0.7.0 (2026-12-27).** The aircraft rolls differently since the measured ailerons, so the squadron trained on for 30 minutes (14,694 fights). On 300 new fights per level the six best win 81 to 14 at skill 0.45, 37 to 26 at 0.75, and 25 to 31 at full skill, against 83 to 18, 37 to 27 and 27 to 30 before: no real difference. At full skill they are about even with the written rules, and most fights between equals end undecided.
+
 **Result for 0.6.1 (2026-12-27).** Trained again for 45 minutes on two cores (26,303 fights, 1,088 changes tried, 78 kept, 4 retired) after a mistake in the shared rules was fixed. The six best against the written rules, same body, on fights not used in training:
 
 | Skill of both bodies | Squadron won | Rules won | Hits given, taken |
