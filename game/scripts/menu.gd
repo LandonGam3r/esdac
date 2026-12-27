@@ -81,9 +81,10 @@ func _sticks() -> void:
 	var c: Controls = game.controls; head("Joystick and controls")
 	if c.devs.is_empty(): note("No joystick found. Plug it in and this page fills itself. Keyboard and mouse always work.")
 	elif not c.listening: note("Each control follows one axis. If a bar doesn't follow your hand, press Set and move the right axis all the way. Use Flip if it runs backwards.")
-	for a in [["roll", "Roll"], ["pitch", "Pitch (pull = right)"], ["yaw", "Rudder"], ["throttle", "Throttle"]]:
+	for a in [["roll", "Roll"], ["pitch", "Pitch (pull = right)"], ["yaw", "Rudder"], ["throttle", "Throttle"], ["propeller", "Propeller (engine speed)"]]:
 		var m := c.axis_for(a[0]); var h := row(a[1]); h.add_child(_bar(a[0])); btn("Set", _listen.bind("axis:" + a[0]), h); var fl := CheckBox.new(); fl.text = "Flip"; fl.button_pressed = m[2] if m else false; fl.disabled = m.is_empty(); fl.toggled.connect(func(b: bool) -> void: c.flip(a[0], b)); h.add_child(fl)
 		btn("Clear", func() -> void: cfg.d.axes[a[0]] = ["", -1, false]; cfg.save_file(); open("sticks"), h); note("      " + c.label(m))
+	check("Propeller follows the throttle", "prop_link"); note("A P-51 has a separate lever for engine speed; the propeller then holds that speed by itself, whatever the throttle does. With this on, the lever moves along by the book: 61 inHg with 3000 rpm, 46 with 2700, 36 with 2400. An axis above, or the keys for the propeller, always go first.")
 	slide("Dead zone", 0, 0.25, func() -> float: return cfg.d.deadzone, func(v: float) -> void: cfg.d.deadzone = v); slide("Softness in the middle", 0, 1, func() -> float: return cfg.d.curve, func(v: float) -> void: cfg.d.curve = v); gap(4)
 	note("The hat looks around and the trigger fires by themselves."); btn("Buttons and hat: choose what they do", open.bind("keys")); btn("Forget my axes and guess again", func() -> void: cfg.d.axes = {}; cfg.save_file(); c.scan(); open("sticks"))
 	for d in c.devs:

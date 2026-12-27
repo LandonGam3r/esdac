@@ -6,7 +6,8 @@ var roll := 0.0
 var pitch := 0.0
 var yaw := 0.0
 var throttle := 0.75
-var rpm := 3000.0
+var rpm := 3000.0 ## where the propeller lever stands
+var own_prop := false ## the player moved the propeller lever himself; it stays his until the next start
 var brake := 0.0
 var fire := false
 var target := false
@@ -21,7 +22,7 @@ var sticks: Object = FlightSticks.new()
 var devs := [] ## every device: id, name, axes (names), values, buttons, hat
 var fake := [] ## used by the tests in place of real hardware
 var _was := {}
-const AXES := ["roll", "pitch", "yaw", "throttle"]
+const AXES := ["roll", "pitch", "yaw", "throttle", "propeller"]
 var dragging := false
 ## every action: group, name in the settings, text, usual keys. Mouse buttons are negative (-1 left, -2 right, -3 middle).
 ## Joystick buttons are text: "joy|device|button" or "joy|device|up" (down, left, right) for the hat
@@ -130,7 +131,7 @@ func axis(fn: String) -> float: ## -1 to 1, NAN when nothing moves this control
 	return clampf(d.values[m[1]], -1, 1) * (-1.0 if m[2] else 1.0)
 
 func set_axis(fn: String, id: String, i: int) -> void: ## one axis, one control
-	var flip: bool = axis_for(fn)[2] if axis_for(fn) else fn == "throttle"
+	var flip: bool = axis_for(fn)[2] if axis_for(fn) else fn in ["throttle", "propeller"]
 	for o in AXES: var m := axis_for(o); if o != fn and m and m[0] == id and m[1] == i: cfg.d.axes[o] = ["", -1, false]
 	cfg.d.axes[fn] = [id, i, flip]; _lever = NAN; _lever_on = false; cfg.save_file()
 
@@ -141,8 +142,15 @@ func label(m: Array) -> String:
 	var d := dev(m[0]); if d.is_empty(): return "not connected"
 	return "%s, %s axis" % [d.name, d.axes[m[1]]]
 
+## the propeller setting that belongs to a throttle setting: 61 inHg with 3000 rpm, 46 with 2700, 36 with 2400, and 1800 as the lowest the governor holds
+static func book_rpm(t: float) -> float:
+	var m := lerpf(12, 61, clampf(t, 0, 1)); var B := [[24.0, 1800.0], [36.0, 2400.0], [46.0, 2700.0], [58.0, 3000.0]]
+	if m <= B[0][0]: return B[0][1]
+	for i in 3: if m < B[i + 1][0]: return lerpf(B[i][1], B[i + 1][1], (m - B[i][0]) / (B[i + 1][0] - B[i][0]))
+	return 3000.0
+
 func reset(t: float) -> void:
-	roll = 0; pitch = 0; yaw = 0; throttle = t; rpm = 3000; brake = 0; look = Vector2.ZERO; trim = Vector3.ZERO; _lever = NAN; _lever_on = false
+	roll = 0; pitch = 0; yaw = 0; throttle = t; own_prop = false; rpm = book_rpm(t) if cfg == null or cfg.d.prop_link else 3000.0; brake = 0; look = Vector2.ZERO; trim = Vector3.ZERO; _lever = NAN; _lever_on = false
 
 func _unhandled_input(e: InputEvent) -> void:
 	if _map.is_empty(): rebuild()
@@ -193,6 +201,13 @@ func _process(_dt: float) -> void:
 			else: action.emit(a)
 		_was[c] = h
 
+func _propeller(dt: float) -> void: ## its own axis, its own keys, or along with the throttle
+	var a := axis("propeller"); var k := on("rpm_up") - on("rpm_down")
+	if not is_nan(a): rpm = lerpf(1800, 3000, (a + 1) / 2); return
+	if k != 0 and not own_prop: own_prop = true; if cfg.d.prop_link: action.emit("own_prop")
+	if own_prop or not cfg.d.prop_link: rpm = clampf(rpm + k * 500 * dt, 1800, 3000)
+	else: rpm = move_toward(rpm, book_rpm(throttle), 900 * dt)
+
 static func go(cur: float, tgt: float, up: float, down: float) -> float: return move_toward(cur, tgt, down if tgt == 0.0 or signf(tgt) != signf(cur) else up)
 
 func hats(dt: float) -> void: ## a hat looks around, except in the directions that were given another job
@@ -212,5 +227,5 @@ func update(dt: float) -> void:
 		if _lever_on: throttle = (at + 1) / 2
 	hats(dt)
 	roll = shape(ar, dz, cv) if not is_nan(ar) and kr == 0 else go(roll, kr, 2.6 * dt, 5 * dt); pitch = shape(ap, dz, cv) if not is_nan(ap) and kp == 0 else go(pitch, kp, 1.7 * dt, 4 * dt); yaw = shape(ay, dz, cv) if not is_nan(ay) and ky == 0 else go(yaw, ky, 2.2 * dt, 4 * dt)
-	throttle = clampf(throttle + (on("throttle_up") - on("throttle_down")) * dt * 0.45, 0, 1); rpm = clampf(rpm + (on("rpm_up") - on("rpm_down")) * 500 * dt, 1600, 3000); brake = move_toward(brake, br, dt * 3)
+	throttle = clampf(throttle + (on("throttle_up") - on("throttle_down")) * dt * 0.45, 0, 1); _propeller(dt); brake = move_toward(brake, br, dt * 3)
 	trim.x = clampf(trim.x + (on("trim_down") - on("trim_up")) * dt * 0.25, -1, 1); trim.y = clampf(trim.y + (on("trim_right") - on("trim_left")) * dt * 0.25, -1, 1)

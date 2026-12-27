@@ -44,6 +44,8 @@
 | FR-29 | The structure of the wing follows the factory drawings: rib stations, webs, rivets | Must | native/tests, docs/04-p51-sources.md |
 | FR-30 | The presence opens with a moving intro in its first updates | Should | game/tools/test_settings.gd |
 | FR-31 | Roll follows wartime measurements | Must | native/tests |
+| FR-32 | The propeller lever follows the throttle by the book, unless the player takes it over or turns this off | Should | game/tools/test_settings.gd |
+| FR-33 | The tone of the engine changes with its load, not only its loudness | Must | native/tests |
 | NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground |
 | NFR-5 | All physics under 1 ms a frame with ten aircraft | Must | measured 0.34 ms on the build machine |
 | UP-4 | Old settings files are migrated, newer ones still load, the old file is backed up | Must | game/tools/test_settings.gd |

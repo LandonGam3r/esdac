@@ -1,4 +1,4 @@
-E.S.D.A.C. AI RESEARCH APPLICATION 0.7.0
+E.S.D.A.C. AI RESEARCH APPLICATION 0.7.1
 
 START
 Unzip the whole folder and run ESDAC.exe.
@@ -12,6 +12,11 @@ If a bar does not follow your hand, press Set and move the right axis all the wa
 
 KEYS
 F1 in flight shows them all. Change them in the menu under Keys. F4 looks inside the aircraft: systems, stress, engine. The mouse wheel moves closer.
+
+ENGINE
+The throttle sets manifold pressure; the propeller holds the engine speed of its own lever, as in the real aircraft. That lever follows the throttle by itself.
+[ and ] make it yours until the next start. An axis for it, or no following at all, is under Joystick and controls.
+Full power is 61 inHg with 3000 rpm. For cruising use 46 with 2700 or 36 with 2400.
 
 SLOW MOTION AND REPLAY
 - and = make time slower and faster, down to 1000 times slower. With F4 on Engine you then see the crank at its true angle.

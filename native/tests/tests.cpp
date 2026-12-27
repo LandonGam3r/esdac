@@ -5,6 +5,7 @@
 #include "../core/p51d_data.hpp"
 #include "../core/ai.hpp"
 #include "../core/moves.hpp"
+#include "../core/synth.hpp"
 #include "../core/squadron.hpp"
 #include <functional>
 using namespace ww2;
@@ -67,6 +68,8 @@ static void pipes() {
   { Aircraft a(D); a.place(0, 0, 1000, 80, 0, 0.02); cruise(a, 0.7, false, 10, 1000); AutoPilot p; auto move = [&](double &x, double to) { const double t = a.time; while (std::fabs(x - to) > 1e-3 && a.time - t < 60) { a.step(DT); p.fly(a, DT, 0, 1000); } return a.time - t; }; a.ctl.gearDown = true; const double d = move(a.gear, 1); a.ctl.gearDown = false; const double u = move(a.gear, 0); CHECK(d > 4 && d < 12 && u > 8 && u < 18, "wheels down %.1f s, up %.1f s", d, u);
     a.sys.hydHole = 1.2e-5; cruise(a, 0.7, false, 60, 1000); CHECK(a.sys.hydP < 100 * PSI, "hydraulic leak empties the system"); a.ctl.flap = 1; cruise(a, 0.7, false, 10, 1000); CHECK(a.flap < 0.02, "no pressure, no flaps"); a.ctl.gearDown = true; cruise(a, 0.7, false, 30, 1000); CHECK(a.gear > 0.95, "but the wheels still fall down"); }
 }
+static void tone() { float bang[12]; for (float &b : bang) b = 1; auto listen = [&](double map, bool in) { EngineSynth s(1); std::vector<float> o(44100 * 4); s.render(o.data(), 88200, 44100, 2700, map, 110, 0, 0, 0, 1, bang, in, 0); double e = 0, h = 0, p = 0; for (int i = 44100; i < 88200; i++) { const double v = o[i * 2]; e += v * v; h += (v - p) * (v - p); p = v; } return std::pair<double, double>(std::sqrt(e / 44100), std::sqrt(h / e)); };
+  for (bool in : {true, false}) { const auto lo = listen(12, in), hi = listen(61, in); CHECK(hi.first > lo.first * 2.5 && hi.second > lo.second * 1.8 && hi.first < 0.5, "the engine sounds different under load: loudness %.3f to %.3f, brightness %.3f to %.3f", lo.first, hi.first, lo.second, hi.second); } }
 static void metal() {
   { auto roll = [](double mph) { Aircraft a(D); a.place(0, 0, 3048, mph * MPH * 1.163, 0, 0); a.ctl.throttle = 0.8; double best = 0; for (int i = 0; i < 1200; i++) { a.ctl.roll = i > 60; a.step(DT); best = std::max(best, std::fabs(a.w.x)); } return best * D.wing.span / 2 / a.out.V; }; const double lo = roll(150), hi = roll(400); CHECK(std::fabs(lo / 0.072 - 1) < 0.08 && hi < lo * 0.6, "ailerons as measured on the XP-51: roll helix %.3f at 150 mph, %.3f at 400", lo, hi); }
   auto pull = [](Airframe &f, double g, int steps) { double L[Airframe::WB], m[Airframe::WB], all = 0, half = g * 9760 * LB * G0 / 2; auto sh = [](int b) { const double y = (Airframe::rib(b) + Airframe::rib(b + 1)) / 2; return Airframe::chord(y) * std::sqrt(1 - 0.72 * y * y / Airframe::HALF / Airframe::HALF); }; for (int b = 0; b < Airframe::WB; b++) all += sh(b) * (Airframe::rib(b + 1) - Airframe::rib(b)); for (int b = 0; b < Airframe::WB; b++) { L[b] = half * sh(b) / all; m[b] = -L[b] * 0.04; } for (int i = 0; i < steps; i++) { f.offs = 0; f.stepWing(1, 1 / 120.0, L, m, 245, 100, g); if (f.collapse[1] >= 0) return true; } return false; };
@@ -104,4 +107,4 @@ static void squadron() { Squadron a(D), b(D); a.found(Brain{}); const std::strin
 static void grounded() { int down = 0; for (int k = 0; k < 60; k++) { World w; w.ground = [](double x, double y) { return 60 + 50 * std::sin(x / 1900) * std::cos(y / 2300); }; AiPilot ai[2]; for (int i = 0; i < 2; i++) { w.add(D, i); ai[i].skill = 0.4 + 0.1 * (k % 7); ai[i].homeAlt = 1500; ai[i].rng.s = k * 31 + i; w.planes[i].a->place(i * 500, i * 200 * (k % 3), 1200 + 25 * k, 150 + k % 40, 0.3 * k * i, 0); ai[i].station = w.planes[i].a->pos; }
     w.planes[1].a->ctl.throttle = 0.9; for (int j = 0; j < 70 * 120; j++) { ai[0].fly(w, 0, 1 / 120.0); ai[1].fly(w, 1, 1 / 120.0); w.step(1 / 120.0); w.events.clear(); bool end = false; for (int i = 0; i < 2; i++) { const Crash c = w.planes[i].a->crashed; if (c != Crash::None) { end = true; down += w.planes[1 - i].hits == 0 && c != Crash::Collision; } } if (end) break; } } CHECK(down == 0, "%d of 120 unhurt pilots flew into the ground", down); }
 
-int main(int c, char **v) { verbose = c > 1; merlin(); pipes(); metal(); performance(); ballistics(); convergence(); rate(); damage(); hits(); heat(); moves(); again(); brains(); squadron(); grounded(); fights(c > 1 ? atoi(v[1]) : 12); printf("%d passed, %d failed\n", good, bad); return bad != 0; }
+int main(int c, char **v) { verbose = c > 1; tone(); merlin(); pipes(); metal(); performance(); ballistics(); convergence(); rate(); damage(); hits(); heat(); moves(); again(); brains(); squadron(); grounded(); fights(c > 1 ? atoi(v[1]) : 12); printf("%d passed, %d failed\n", good, bad); return bad != 0; }

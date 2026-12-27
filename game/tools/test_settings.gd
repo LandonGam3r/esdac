@@ -18,6 +18,7 @@ func _init() -> void:
 	fa.m = {"kind": 1, "name": "Loop", "age": 2.0, "g": 4.0, "height": -120.0, "count": [0, 1]}; ok(Presence.news(fa).details == "Loop" and Presence.news(fa).state == "Up to 4.0 g, height -120 m", "Discord shows a loop at once")
 	fa.tempo = 0.01; ok(Presence.pages(fa)[0].state == "Merlin turning at 27.0 rpm", "Discord shows slow motion"); fa.flying = false; ok(Presence.pages(fa)[0].details == "In the hangar", "Discord lines in the menu")
 	var pr := Presence.new(); pr.online = true; var ac := pr.activity(Presence.INTRO, fa, false); ok(ac.name == "E.S.D.A.C." and ac.assets.large_image.ends_with("media/intro.gif?v=" + Presence.VERSION) and not ac.assets.has("small_image") and FileAccess.file_exists("res://../media/intro.gif"), "the moving intro comes first")
+	ok(Controls.book_rpm(1) == 3000 and absf(Controls.book_rpm(34.0 / 49) - 2700) < 1 and absf(Controls.book_rpm(24.0 / 49) - 2400) < 1 and Controls.book_rpm(0) == 1800, "the propeller lever follows the book")
 	var k := Controls.new(); k.cfg = Settings.new(); k.cfg.path = "user://keys-test.json"; k.rebuild(); ok(k._map[KEY_G] == "gear" and k._map[-1] == "fire", "the usual keys")
 	var seen := {}; var twice := 0
 	for q in Controls.ACTIONS:

@@ -3,7 +3,6 @@ extends Node3D
 ## element, then the engine, systems and pilot, then the skin closes over it. It fires, and the view runs down to one bullet at true scale.
 ## Argument: folder. tools/intro.py adds the name and makes the GIF; both read the beats from phases.json. Run by tools/logo.sh.
 const BEATS := {"frame": 20, "engine": 16, "systems": 14, "skin": 20, "alive": 7, "fire": 7, "dive": 13, "round": 24, "name": 22}
-const EDGE := "void fragment() { float wz = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).z; if (wz > cutz) discard;"
 var ghost: AircraftModel
 var whole: AircraftModel
 var edged: Array[ShaderMaterial] = []
@@ -12,14 +11,9 @@ var drops := [] ## node, rest, from where, first frame, frames
 var n := 0
 static func ease_out(t: float) -> float: return 1.0 - pow(1.0 - clampf(t, 0, 1), 3.0)
 
-func edge_of(m: Material) -> Material: ## the same material, cut off behind a plane that moves along the aircraft
+func edge_of(m: Material) -> Material:
 	if m is ShaderMaterial and m in edged: return m
-	var o := ShaderMaterial.new(); o.shader = Shader.new(); var code := ""
-	if m is ShaderMaterial and "void fragment() {" in m.shader.code: code = m.shader.code; for u in m.shader.get_shader_uniform_list(): o.set_meta(u.name, m.get_shader_parameter(u.name))
-	elif m is StandardMaterial3D: code = "shader_type spatial; render_mode %s; uniform vec4 c : source_color; uniform float r; uniform float me; void fragment() { ALBEDO = c.rgb; ROUGHNESS = r; METALLIC = me; }" % ("cull_disabled" if m.cull_mode == BaseMaterial3D.CULL_DISABLED else "cull_back"); o.set_meta("c", m.albedo_color); o.set_meta("r", m.roughness); o.set_meta("me", m.metallic)
-	else: return m
-	var at := code.rfind("}"); code = code.substr(0, at) + " EMISSION += vec3(0.25, 0.75, 1.0) * 2.2 * smoothstep(cutz - 0.16, cutz, wz); }"
-	o.shader.code = code.replace("void fragment() {", "uniform float cutz = 100.0; " + EDGE); for k in o.get_meta_list(): o.set_shader_parameter(k, o.get_meta(k))
+	var o := Cutter.of(m, "wp.z"); if o == null: return m
 	edged.append(o); return o
 func meshes(p: Node) -> Array: return [p] if p is MeshInstance3D else p.find_children("*", "MeshInstance3D", true, false)
 func drop(q: Node3D, from: Vector3, start: int, frames := 6) -> void: drops.append([q, q.position, from, start, frames]); q.visible = false

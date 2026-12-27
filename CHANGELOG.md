@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1 (2026-12-28)
+- The propeller lever follows the throttle by the book (61 inHg with 3000 rpm, 46 with 2700, 36 with 2400, down to 1800). Before, it stayed at 3000 unless you used [ and ]. Can be turned off, or given its own axis, under Joystick and controls.
+- The engine sound follows the load: fuller, sharper and louder with throttle, muffled when throttled back, with crackle in the exhaust at speed.
+- Engine speed and manifold pressure on the flight display.
+- The logo centres the aircraft by itself at any angle. New app icon: one half structure, one half finished.
+
 ## Pictures only (2026-12-27, no new program version)
 - New intro: the aircraft is built up from its real elements (airframe, engine, systems, pilot), the skin closes over it, it fires, and the view runs down to one .50 round at true scale. Only the short name is shown.
 

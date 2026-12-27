@@ -210,6 +210,7 @@ func act(n: String) -> void:
 		"flap_up": flap = maxf(0, flap - 0.2)
 		"wep": wep = not wep; hud.say("War emergency power on" if wep else "War emergency power off", 2)
 		"autopilot": autopilot = not autopilot; sim.set_autopilot(0, autopilot); hud.say("Autopilot holds this height" if autopilot else "Autopilot off", 2)
+		"own_prop": hud.say("The propeller lever is yours now", 3)
 		"assist": cfg.d.assist = not cfg.d.assist; cfg.save_file(); hud.say("Flight help on" if cfg.d.assist else "Flight help off: the bare aircraft", 3)
 		"trim": controls.trim = sim.trim_now(0); hud.say("Trimmed", 2)
 		"pause":
@@ -261,7 +262,7 @@ func _process(dt: float) -> void:
 	if flying and run and not again:
 		controls.update(dt); var c := controls
 		if not autopilot and planes[0].get("auto") == null: sim.set_controls(0, c.roll, c.pitch, c.yaw, cfg.d.assist)
-		sim.set_levers(0, c.throttle, wep, flap, gear, c.brake, c.fire, c.rpm); if not autopilot: sim.set_trim(0, c.trim.x, c.trim.y, c.trim.z)
+		sim.set_levers(0, c.throttle, wep, flap, gear, c.brake, c.fire, 3000.0 if wep and not c.own_prop else c.rpm); if not autopilot: sim.set_trim(0, c.trim.x, c.trim.y, c.trim.z)
 		if autopilot and (absf(c.roll) > 0.3 or absf(c.pitch) > 0.3): act("autopilot")
 	if run: sim.advance(world_dt)
 	r = sim.readings(0); events(); camera(dt if run or again and not paused else 0.0); draw_planes(world_dt if run else 0.0); fx.update(world_dt if run else 0.0, sim.velocity(0) if view != 2 else Vector3.ZERO)
