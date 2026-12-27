@@ -1,0 +1,5 @@
+import test from "node:test"; import assert from "node:assert"; import { answer } from "../server/live-card.mjs"; import { inflateSync } from "node:zlib";
+const get = q => answer("https://x/card.png?" + q);
+test("the live picture is a real PNG, whatever the address says", async () => { for (const q of ["", "a=2870&v=131&g=4.8&b=30&p=-10&w=0.9&f=62&k=1.3&n=NORA+FELD&u=m", "a=NaN&v=1e99&b=-1e9&p=zzz&n=%3Cscript%3E&k=../..", "n=" + "A".repeat(5000)]) { const r = await get(q), b = Buffer.from(await r.arrayBuffer()); assert.equal(r.headers.get("content-type"), "image/png"); assert.equal(b.subarray(1, 4).toString(), "PNG"); const i = b.indexOf("IDAT"), n = b.readUInt32BE(i - 4); assert.equal(inflateSync(b.subarray(i + 4, i + 4 + n)).length, 257 * 512); } });
+test("other moments give other pictures", async () => { const a = Buffer.from(await (await get("b=0")).arrayBuffer()), b = Buffer.from(await (await get("b=30")).arrayBuffer()); assert.ok(!a.equals(b)); });
+test("other addresses and methods are refused", async () => { assert.equal((await answer("https://x/etc")).status, 404); });

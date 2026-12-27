@@ -2,7 +2,7 @@ class_name Presence extends RefCounted
 ## Shows on Discord what the aircraft is doing. Pages of telemetry take turns; news goes first; numbers are
 ## looked ahead to the middle of the time Discord will show them. See docs/MAINTENANCE.md.
 const TITLE := "Load Path"
-const VERSION := "0.6.0"
+const VERSION := "0.6.1"
 const APP_ID := "1586740208001482879" ## built-in Discord application ID; the one in the settings goes first
 const PICTURE := ["", "loop", "immelmann", "split_s", "aileron_roll", "barrel_roll", "break_turn", "sustained_turn", "zoom_climb", "steep_dive", "dive_pullout", "stall"]
 const MEDIA := "https://raw.githubusercontent.com/LandonGam3r/load-path/main/media/" ## pictures on the project's GitHub page, used once they can be reached
@@ -46,6 +46,15 @@ static func commas(n: int) -> String:
 	var s := str(n); var i := s.length() - 3
 	while i > 0: s = s.insert(i, ","); i -= 3
 	return s
+## the address of a picture that the live-card server (server/live-card.mjs) draws from the address itself. Empty without a server
+static func live(f: Dictionary) -> String:
+	var host: String = f.get("host", ""); if host == "" or not f.flying or f.replay or f.dead or f.r.is_empty() or f.s.is_empty(): return ""
+	var r: Dictionary = f.r; var e: Dictionary = f.get("foe", {}); var u := "%s/card.png?a=%d&v=%d&g=%.1f&b=%d&p=%d&w=%.2f&f=%d&u=%s" % [host, roundi(r.alt / 10.0) * 10, roundi(r.ias), r.g, roundi(rad_to_deg(r.get("roll", 0.0))), roundi(rad_to_deg(r.get("pitch", 0.0))), clampf(f.s.brake_hp / 1720.0, 0, 1), roundi(f.s.g_worst * 100), "m" if f.metric else "i"]
+	if e: u += "&k=%d.%d&n=%s" % [f.kills, f.enemies, e.name.uri_encode()]
+	return u if u.length() <= 256 else ""
+## what a player typed, as a plain https address without a slash at the end; anything else gives nothing
+static func clean_host(t: String) -> String: var x := t.strip_edges().trim_suffix("/").trim_suffix("/card.png"); return x if x.begins_with("https://") and x.length() > 11 and x.length() < 120 and not " " in x and not "?" in x else ""
+
 ## the nearest of the 216 drawn attitudes: 24 banks, 9 pitches
 static func attitude(r: Dictionary) -> String: return "live/b%02d_p%d" % [posmod(roundi(rad_to_deg(r.get("roll", 0.0)) / 15.0), 24), clampi(roundi(rad_to_deg(r.get("pitch", 0.0)) / 20.0), -4, 4) + 4]
 
@@ -53,7 +62,7 @@ static func attitude(r: Dictionary) -> String: return "live/b%02d_p%d" % [posmod
 static func facts(g: Node) -> Dictionary:
 	var f := {"flying": g.flying, "mode": g.mode, "metric": g.cfg.d.units == "metric", "kills": g.kills, "left": g.enemies_left, "dead": g.planes[0].dead, "tempo": g.tempo, "replay": g.sim.replay_on(), "at": 0.0, "of": 0.0, "enemies": 0, "hits": g.my_hits, "shots": g.my_shots}
 	f.r = g.r; f.s = g.sim.systems(0) if g.flying else {}; f.m = g.sim.moves() if g.flying else {}; f.enemies = g.planes.filter(func(p: Dictionary) -> bool: return p.team != 0).size() if g.mode == "fight" else 0
-	f.foe = {}; f.duel = g.duel; f.squad = {}
+	f.host = g.cfg.d.presence_url; f.foe = {}; f.duel = g.duel; f.squad = {}
 	if g.has_squad and not g.flying: f.squad = g.squad.stats(); var l: Array = g.squad.pilots(); f.squad.best = l[0] if l else {}
 	if f.enemies and g.crew.has(g.target_id) and g.crew[g.target_id].team == 1: var c: Dictionary = g.crew[g.target_id]; f.foe = {"name": c.who.name, "elo": c.who.elo, "won": c.who.won, "fights": c.who.fights, "beat": c.who.beat, "fell": c.who.fell, "temper": g.temper(c.bold), "range": g.planes[0].model.position.distance_to(g.planes[g.target_id].model.position), "hits": int(g.sim.score(g.target_id).z)}
 	if f.replay: f.at = g.sim.replay_time(); f.of = g.sim.replay_length()
@@ -64,7 +73,7 @@ static func pages(f: Variant) -> Array:
 	if f is Node: f = facts(f)
 	var o := []; var M: bool = f.metric
 	if not f.flying or f.r.is_empty(): 
-		o = [{"id": "hangar", "details": "In the hangar", "state": "P-51D Mustang", "pic": "logo"}]; var q: Dictionary = f.get("squad", {})
+		o = [{"id": "hangar", "details": "In the hangar", "state": "P-51D, version %s" % VERSION, "pic": "logo"}]; var q: Dictionary = f.get("squad", {})
 		if q and q.fights: o.append({"id": "squadron", "details": "%s training fights flown" % commas(q.fights), "state": "Squadron of 24, %d lessons kept" % q.kept, "pic": "fight"})
 		if q and q.get("best"): o.append({"id": "best", "details": "Top pilot: %s" % q.best.name, "state": "Rated %d, %d of %d fights won" % [roundi(q.best.elo), q.best.won, q.best.fights], "pic": "fight"})
 		return o
@@ -117,7 +126,7 @@ func tick(dt: float, g: Node) -> void:
 func activity(p: Dictionary, f: Dictionary, pack: bool) -> Dictionary:
 	var pic: String = p.pic; if pic.begins_with("live/") and not online: pic = "logo"
 	var url := func(n: String) -> String: return MEDIA + (n if "/" in n else ("" if n == "logo" else "cards/") + n) + ".png?v=" + VERSION
-	var a := {"name": "%s %s" % [TITLE, VERSION], "details": p.details, "state": p.state, "timestamps": {"start": since}, "assets": {"large_image": url.call(pic) if online else pic if pack else "logo", "large_text": "%s, version %s" % [TITLE, VERSION]}}
+	var card := live(f); var a := {"name": "%s %s" % [TITLE, VERSION], "details": p.details, "state": p.state, "timestamps": {"start": since}, "assets": {"large_image": card if card else url.call(pic) if online else pic if pack else "logo", "large_text": "%s, version %s" % [TITLE, VERSION]}}
 	if pic != "logo" and (online or pack): a.assets.small_image = url.call("logo") if online else "logo"; a.assets.small_text = "Version " + VERSION
 	if p.has("party") and p.party[0] > 0: a["party"] = {"id": "fight", "size": p.party}
 	if f.replay and f.tempo == 1.0: var now := int(Time.get_unix_time_from_system()); a.timestamps = {"start": now - int(f.at), "end": now + int(f.of - f.at)}

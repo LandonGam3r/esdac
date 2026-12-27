@@ -38,6 +38,8 @@
 
 **GitHub:** Discord pictures are read from `media/` on the main branch (`Presence.MEDIA`). Renaming the repository or folder breaks them in released versions. GitHub keeps copies for minutes, so it suits fixed pictures, not a live feed.
 
+**Live card server:** server/live-card.mjs draws a PNG from the web address (2 ms of processor time, 3 KB, no storage, no secrets, no libraries). Either paste it into a Cloudflare Worker, or run `node server/live-card.mjs 8080` behind an https address. Anyone who knows the address can ask it for pictures; it can do nothing else. Tests: tests/live-card.test.mjs.
+
 **Logo:** `tools/logo.sh` draws the logo of the version; release.sh runs it. Then push, so that Discord shows it.
 
 **Discord:** the presence uses Discord's local pipe. Keep an eye on the length limit of 128 characters a line, the limit of one update in 15 seconds, and the names in tools/cards.py, which must match `Presence.PICTURE`.

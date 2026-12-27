@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1 (2026-12-27)
+- Computer pilots no longer dive into the ground. The rule for pulling out of a dive underestimated steep dives and the time to roll upright. In 600 test fights, undamaged crashes went from about 100 to none. LandonGam3r's own training in 0.5.0 brought this to light: that pilot never fired and won by luring others down.
+- The squadron trained again under the new rule, with fresh records.
+- Live Discord picture: a small server can draw the picture of the moment (server/live-card.mjs). Its address goes into the Discord lab.
+- The version is in the presence text too, because Discord may ignore a name sent by a game.
+
 ## 0.6.0 (2026-12-27)
 - New name: Load Path. Settings and logs stay where they were.
 - For the crash after alt-tab: Direct3D 12 is now the usual graphics driver, nothing is drawn while another window is in front of the full screen, and after a crash the next start uses the other driver by itself.

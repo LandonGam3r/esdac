@@ -1,4 +1,4 @@
-LOAD PATH 0.6.0
+LOAD PATH 0.6.1
 
 START
 Unzip the whole folder and run LoadPath.exe.
