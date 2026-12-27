@@ -267,12 +267,12 @@ func performance(real: float) -> void:
 	if hud.frame_ms > 17.8: slow += real; fast = 0
 	elif hud.frame_ms < 17.0: fast += real; slow = maxf(0, slow - real)
 	var vp := get_viewport(); var s := vp.scaling_3d_scale
-	if slow > 3 and s <= 0.6 and relief < 3: relief += 1; ease(); slow = 0
-	elif fast > 25 and relief > 0: relief -= 1; ease(); fast = 0
+	if slow > 3 and s <= 0.6 and relief < 3: relief += 1; cut_back(); slow = 0
+	elif fast > 25 and relief > 0: relief -= 1; cut_back(); fast = 0
 	if slow > 1.5 and s > 0.6: vp.scaling_3d_scale = maxf(0.6, s - 0.07); slow = 0
 	elif fast > 25 and s < scale3d: vp.scaling_3d_scale = minf(scale3d, s + 0.07); fast = 0
 
-func ease() -> void:
+func cut_back() -> void:
 	var k: float = [1.0, 0.7, 0.5, 0.35][relief]; var q: int = clampi(cfg.d.quality, 0, 3); scenery.tree_range = maxf(1800, [2600.0, 3800.0, 5200.0, 7500.0][q] * k); scenery.layers[1].r = scenery.tree_range; world.march.set_shader_parameter("steps", maxi(24, int([30, 40, 56, 72][q] * k)))
 
 func write_log() -> void:
