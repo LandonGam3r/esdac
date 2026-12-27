@@ -6,4 +6,14 @@
 
 **How it is judged.** `train_pilots test file 400` uses fights that were never used in training or in the exam. Results are in CHANGELOG.md. Judge by that, not by the exam: picking the best of many exams flatters.
 
+**First result (2026-12-27).** 45 minutes on two processor cores, 31,776 fights, kept from round 70. On 400 new fights per level, most of which end undecided after 130 seconds:
+
+| Skill | Trained won | Rules won | Hits given, taken |
+|---|---|---|---|
+| 0.45 | 72 | 31 | 910, 354 |
+| 0.75 | 60 | 46 | 554, 692 |
+| 1.00 | 52 | 56 | 320, 1684 |
+
+The exam had said 21 to 6. So the exam is too small, and it is taken at one skill only (0.85). Fix both before the next long training.
+
 **Next ideas.** A larger network with memory; learning in pairs; opponents that copy how the player flies, from replays; more kinds of aircraft in training.

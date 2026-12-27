@@ -41,7 +41,7 @@ static func facts(g: Node) -> Dictionary:
 static func pages(f: Variant) -> Array:
 	if f is Node: f = facts(f)
 	var o := []; var M: bool = f.metric
-	if not f.flying: return [{"id": "hangar", "details": "In the hangar", "state": "P-51D Mustang", "pic": "logo"}]
+	if not f.flying or f.r.is_empty(): return [{"id": "hangar", "details": "In the hangar", "state": "P-51D Mustang", "pic": "logo"}]
 	if f.replay: return [{"id": "replay", "details": "Watching a replay", "state": "%s of %s%s" % [ReplayBar.clock(f.at), ReplayBar.clock(f.of), "" if f.tempo == 1.0 else ", %d times slower" % roundi(1.0 / f.tempo)], "pic": "replay"}]
 	if f.dead: return [{"id": "down", "details": "Shot down" if f.mode == "fight" else "Down", "state": "%d shot down first" % f.kills if f.mode == "fight" and f.kills else "P-51D Mustang", "pic": "logo"}]
 	var r: Dictionary = f.r; var s: Dictionary = f.s

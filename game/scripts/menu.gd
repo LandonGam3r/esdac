@@ -42,7 +42,7 @@ func _main() -> void:
 	var ds: Array = game.controls.devs; note("Connected: " + ", ".join(ds.map(func(d: Dictionary) -> String: return d.name)) + ". Check them under Joystick and controls before your first flight." if ds else "No joystick found. Plug it in and it appears by itself.")
 
 func _fight() -> void:
-	head("Dogfight"); note("Everyone flies a P-51D and obeys the same physics as you, enemies included."); pick("Enemy skill", "skill", ["Rookie", "Regular", "Veteran", "Ace"]); if game.trained: pick("Enemy pilots", "pilots", ["Written rules", "Trained", "Half and half"]); note("Trained pilots learned by fighting themselves thousands of times. Same aircraft, same controls.")
+	head("Dogfight"); note("Everyone flies a P-51D and obeys the same physics as you, enemies included."); pick("Enemy skill", "skill", ["Rookie", "Regular", "Veteran", "Ace"]); if game.trained: pick("Enemy pilots", "pilots", ["Written rules", "Trained", "Half and half"]); note("Trained pilots learned by fighting themselves thousands of times. Same aircraft, same controls. This first one beats the rules at the lower skills, not yet at the highest.")
 	pick("Enemies", "enemies", ["1", "2", "3", "4", "6"]); pick("Friends with you", "allies", ["None", "1", "2", "3"]); check("Unlimited ammunition", "unlimited"); gap(); btn("Start", game.start.bind("fight")); btn("Back", open.bind("main"))
 
 func _options() -> void:

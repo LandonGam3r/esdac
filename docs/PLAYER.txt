@@ -30,7 +30,6 @@ Settings > Open the log folder. Send flight-log.txt and the newest file in the l
 If it crashes while starting, just start it again: the second start uses simple graphics by itself.
 If that fails too, try "Start with Direct3D 12.bat".
 To record: OBS window or display capture works. Game capture needs "Let recorders hook in" under Settings.
-If it does not start at all, run WW2FlightTestBed.console.exe and copy what it prints.
 
 UPDATING OR GOING BACK
 Each version has its own folder. Settings are kept separately, carried forward automatically,

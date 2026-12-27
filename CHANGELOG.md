@@ -5,7 +5,7 @@
 - Slow motion, down to 1000 times slower, with - and =. From 1/30 on, the engine view shows the crank at its true angle, and the engine sound slows down with it.
 - Replay with F5: the whole flight again through the same physics, so engine, circuits and stresses are exactly as they were. Pause, jump, drag the bar, or go step by step (1/240 s).
 - Discord shows pages of telemetry and names your manoeuvres. The numbers are looked ahead 7.5 seconds. Discord lab in the menu shows the card, a live picture and how good looking ahead is.
-- Learning pilots: TRAINED_LINE
+- Learning pilots: the computer pilots can train by fighting themselves. The first one (45 minutes, 31,776 fights) beats the written rules at skill 0.45 (72 to 31), is about even at 0.75 (60 to 46), and at full skill is even in wins (52 to 56) but takes far more hits. Written rules stay the usual choice. "Train the enemy pilots.bat" continues the training on your own PC.
 - The menu opens a replay of the flight too.
 
 ## 0.4.1 (2026-12-27)
