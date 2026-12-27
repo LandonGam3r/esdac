@@ -40,7 +40,7 @@
 
 **Live card server:** server/live-card.mjs draws a PNG from the web address (2 ms of processor time, 3 KB, no storage, no secrets, no libraries). Either paste it into a Cloudflare Worker, or run `node server/live-card.mjs 8080` behind an https address. Anyone who knows the address can ask it for pictures; it can do nothing else. Tests: tests/live-card.test.mjs.
 
-**Logo and intro:** `tools/logo.sh` draws the logo of the version and the moving intro (media/intro.gif, 320 x 320, under 1 MB; needs the Montserrat font); release.sh runs it. Then push, so that Discord shows it.
+**Logo and intro:** `tools/logo.sh` draws the logo of the version and the moving intro (media/intro.gif, 320 x 320, about 1 MB, 15 pictures a second; needs the Montserrat font and about 10 minutes without a graphics card). The intro uses the models as they are, so better parts show up by themselves. A new kind of part has to be added to the list of drops, and a new act to `BEATS`, in game/tools/intro.gd. The round is game/tools/round50.gd; release.sh runs it. Then push, so that Discord shows it.
 
 **Discord:** the presence uses Discord's local pipe. Keep an eye on the length limit of 128 characters a line, the limit of one update in 15 seconds, and the names in tools/cards.py, which must match `Presence.PICTURE`.
 

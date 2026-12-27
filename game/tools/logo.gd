@@ -1,7 +1,7 @@
 extends Node3D
 ## Draws the project's logo from the real model: everything inside the aircraft, with the forces of this version's own test load.
 ## Every version gets its own angle, load and accent colour, from its number. Run by tools/logo.sh; arguments: out file, version.
-## With a folder instead of a file it draws the frames of the intro: a roll towards the camera, then a slow turn. tools/intro.py makes the GIF from them
+## The moving intro is drawn by intro.gd.
 const ACCENT := [Color(0.95, 0.70, 0.16), Color(0.30, 0.78, 0.90), Color(0.95, 0.42, 0.25), Color(0.55, 0.85, 0.40), Color(0.85, 0.50, 0.90), Color(0.40, 0.62, 1.0)]
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var out := a[0]; var ver := a[1]; var n := 0; for x in ver.split("."): n = n * 7 + int(x)
@@ -19,15 +19,6 @@ func _ready() -> void:
 	var P: Array = AircraftModel.inner_data().parts; var C: Array = AircraftModel.inner_data().cells
 	for k in m.inner.get_child_count(): m.inner.get_child(k).visible = not P[C[k].p].sys in ["block", "bank", "blower", "carb", "mount", "coolant", "oil", "fuel", "fuel_line"]
 	var cam := Camera3D.new(); cam.near = 0.05; cam.fov = 26; add_child(cam); cam.make_current(); var off := Basis(Vector3.UP, deg_to_rad(yaw)) * Basis(Vector3.RIGHT, deg_to_rad(pitch)); cam.transform = Transform3D(off * Basis(Vector3.BACK, deg_to_rad(10.0 if yaw > 0 else -10.0)), AircraftModel.CG + Vector3(0, 0, 0.2) + off * Vector3(-0.3, 0.0, 26.8))
-	if not out.ends_with(".png"):
-		e.background_color = Color.BLACK; var home := cam.transform; var N := 46; var R := 16.0
-		for i in N:
-			var t := clampf(i / R, 0, 1); var q := 1.0 - pow(1.0 - t, 3.0); var turn := TAU * (q - 1.0) - deg_to_rad(maxf(0, i - R) * 0.25)
-			m.transform = Transform3D(Basis.IDENTITY, AircraftModel.CG) * Transform3D(Basis(Vector3.BACK, turn), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -AircraftModel.CG)
-			cam.transform = home.translated_local(Vector3(7.0 * (1.0 - q), 4.0 * (1.0 - q), 95.0 * pow(1.0 - t, 2.2))); m.parts["blades"].rotate_object_local(Vector3.BACK, 0.42)
-			for k in 2: await get_tree().process_frame
-			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s/f%02d.png" % [out, i]); print("logo frame ", i)
-		get_tree().quit(); return
 	var l := CanvasLayer.new(); add_child(l); var c := Control.new(); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); l.add_child(c); var f := SystemFont.new(); f.font_names = ["Montserrat", "Barlow Condensed", "DejaVu Sans Condensed", "DejaVu Sans"]; f.font_weight = 800
 	c.draw.connect(func() -> void:
 		var s := c.size; c.draw_rect(Rect2(Vector2(26, 26), s - Vector2(52, 52)), Color(accent, 0.85), false, 5.0)

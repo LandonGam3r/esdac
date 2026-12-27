@@ -1,5 +1,8 @@
 # Changelog
 
+## Pictures only (2026-12-27, no new program version)
+- New intro: the aircraft is built up from its real elements (airframe, engine, systems, pilot), the skin closes over it, it fires, and the view runs down to one .50 round at true scale. Only the short name is shown.
+
 ## 0.7.0 (2026-12-27)
 - New name: E.S.D.A.C. AI Research Application, E.S.D.A.C. for short in Discord. Settings, logs and the squadron stay where they were. The program is now ESDAC.exe.
 - A moving intro in Discord after the start, made from the aircraft's own model (tools/intro.py). It shows for the first two updates once the project's page on GitHub can be reached.
