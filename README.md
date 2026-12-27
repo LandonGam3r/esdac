@@ -26,3 +26,6 @@ Everything here is our own work, based on wartime documents and factory drawings
 | `docs` | Plan, requirements, design, sources, maintenance |
 
 Building and testing: [docs/MAINTENANCE.md](docs/MAINTENANCE.md). Changes: [CHANGELOG.md](CHANGELOG.md).
+
+## Licence
+GNU General Public License, version 3: see [LICENSE](LICENSE). Copyright (C) 2026 LandonGam3r. You may use, change and share this; a changed version that you share must come with its source under the same licence. Parts by others keep their own licences: [docs/LICENCES.txt](docs/LICENCES.txt).

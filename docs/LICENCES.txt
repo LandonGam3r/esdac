@@ -1,3 +1,8 @@
+E.S.D.A.C. AI Research Application - GNU General Public License version 3. Copyright (C) 2026 LandonGam3r.
+  Full text: LICENSE. Source: https://github.com/LandonGam3r/esdac
+
+Parts by others:
+
 Godot Engine 4.8 - MIT licence. Copyright (c) 2014-present Godot Engine contributors; (c) 2007-2014 Juan Linietsky, Ariel Manzur.
   https://godotengine.org/license
 godot-cpp - MIT licence. Copyright (c) 2017-present Godot Engine contributors.
