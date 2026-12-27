@@ -11,15 +11,17 @@
 
 **Your fights** count in their records and in who retires. They do not teach a pilot anything directly yet.
 
-**Result (2026-12-27).** After about 50 minutes on two cores (30,477 fights, 1,284 changes tried, 106 kept, 6 pilots retired), the six best against the written rules. Same body for both, 300 fights per level that were never used in training, most of them undecided after 130 seconds:
+**Result for 0.6.1 (2026-12-27).** Trained again for 45 minutes on two cores (26,303 fights, 1,088 changes tried, 78 kept, 4 retired) after a mistake in the shared rules was fixed. The six best against the written rules, same body, on fights not used in training:
 
 | Skill of both bodies | Squadron won | Rules won | Hits given, taken |
 |---|---|---|---|
-| 0.45 | 86 | 17 | 3302, 535 |
-| 0.75 | 47 | 29 | 1145, 548 |
-| 1.00 | 53 | 34 | 1173, 915 |
+| 0.45 | 90 | 14 | 9029, 942 |
+| 0.75 | 40 | 33 | 4210, 1613 |
+| 1.00 | 40 | 29 | 3916, 1516 |
 
-The single pilot of 0.5.0 lost at the highest level and took five times as many hits as it gave. What changed: hits count more in the score, a pilot learns against many different others, and a change must prove itself on 24 pairs of fights.
+300 fights per level (50 different starts for each of six pilots). Most stay undecided after 130 seconds. At 0.75 and 1.00 the lead in wins is small enough to be chance; the lead in hits is clear.
+
+**A lesson about cheating.** LandonGam3r trained the 0.5.0 pilot further on his own PC. The result won 60 to 23 against the rules without landing one hit: it had learned to lure others into the ground. The rule for pulling out of a dive used sink speed squared instead of the full circle, so it began up to half too late in steep dives, and did not allow for rolling upright. With the rule fixed, that same pilot loses 0 to 28. Results from before 0.6.1, the tables of 0.5.0 and 0.6.0 included, were partly decided this way. Always look at how a pilot wins, not only how often.
 
 ## The brain and the first training (0.5.0)
 
