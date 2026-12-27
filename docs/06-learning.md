@@ -11,7 +11,15 @@
 
 **Your fights** count in their records and in who retires. They do not teach a pilot anything directly yet.
 
-RANK_RESULT
+**Result (2026-12-27).** After about 50 minutes on two cores (30,477 fights, 1,284 changes tried, 106 kept, 6 pilots retired), the six best against the written rules. Same body for both, 300 fights per level that were never used in training, most of them undecided after 130 seconds:
+
+| Skill of both bodies | Squadron won | Rules won | Hits given, taken |
+|---|---|---|---|
+| 0.45 | 86 | 17 | 3302, 535 |
+| 0.75 | 47 | 29 | 1145, 548 |
+| 1.00 | 53 | 34 | 1173, 915 |
+
+The single pilot of 0.5.0 lost at the highest level and took five times as many hits as it gave. What changed: hits count more in the score, a pilot learns against many different others, and a change must prove itself on 24 pairs of fights.
 
 ## The brain and the first training (0.5.0)
 
