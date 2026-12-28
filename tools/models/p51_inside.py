@@ -91,7 +91,7 @@ def pipe(circ, L, r, seg=10, part='pipes'):
 def tank(circ, pts, part='tanks', rnd=.12):
     """rounded box between two corners (inches: fs, bl, wl)"""
     a, b = P3([pts[0], pts[1]]); lo, hi = np.minimum(a, b), np.maximum(a, b); c, h = (lo + hi) / 2, (hi - lo) / 2; u = np.linspace(-np.pi / 2, np.pi / 2, 9); v = np.linspace(0, 2 * np.pi, 25); f = lambda x: np.sign(x) * np.abs(x) ** (rnd * 2); P = np.array([[(f(np.cos(q)) * f(np.cos(w)), f(np.sin(q)), f(np.cos(q)) * f(np.sin(w))) for w in v] for q in u]); Q = c + P * h; U = np.stack([np.full(Q.shape[:2], circ + .5), (Q[..., 1] - lo[1]) / (hi[1] - lo[1])], -1); M.grid(part, 'liquid', Q, U, flip=False)
-HOTC, COLDC, HOTA, COLDA, OILIN, OILOUT, FUEL, HYDP, HYDR, OXY = range(10)
+HOTC, COLDC, HOTA, COLDA, OILIN, OILOUT, FUEL, HYDP, HYDR, OXY, WIRE = range(11)
 def pipes():
     for s in (-1, 1): pipe(HOTC, [(44, s * 9.5, 12), (20, s * 10.5, 14), (3, s * 7, 10)], .75); pipe(HOTC, [(0, s * 7, 0), (6, s * 11.5, -9), (40, s * 13, -14), (74, s * 9, -22), (84, 3 * s - 5, -27)], .85)
     pipe(HOTC, [(84, -5, -27), (120, -9, -30.5), (160, -8, -30), (173, -7, -27)], 1.1); pipe(COLDC, [(176, 8, -31), (160, 10, -31), (120, 9, -31), (84, 9, -28), (66, 7, -21), (56, 6, -15)], 1.1)
@@ -121,6 +121,33 @@ def pipes():
             w = wing(s, e); x, y = w['x'], w['y'] + .012 - i * .004; z = w['le'] + (.52 + .015 * i) * (w['te'] - w['le']); M.box('gear_', 'metal', (x - .030, y - .052, z - .60), (x + .030, y + .046, z), col=BLACK * 2); M.box('gear_', 'metal', (x - .022, y + .046, z - .42), (x + .022, y + .060, z - .20), col=DARK); lathe('gear_', 'metal', [(.030, z - 1.02), (.034, z - 1.0), (.034, z - .60)], at=(x, y, 0), seg=14, col=BLACK * 2.4); lathe('gear_', 'metal', [(.0065, w['le'] - .10), (.013, w['le'] - .10), (.017, z - 1.02), (.017, z - .6)], at=(x, y, 0), seg=12, col=BLACK * 1.5)
             c0 = .31 + .07 * i; q = wing(s, 116 * IN / HALF); L = (q['te'] - q['le']); za = q['le'] + c0 * L; x0, x1 = 100 * IN, (135 if i == 0 else 129) * IN; M.box('gear_', 'metal', (min(s * x0, s * x1), q['y'] - .05, za), (max(s * x0, s * x1), q['y'] + .05, za + .13), col=C(.36, .38, .22))
             for k in np.arange(x0 + .02, x1, .021): cyl('gear_', 'metal2', .0098, za + .012, za + .118, at=(s * k, q['y'] + .058, 0), seg=6, col=BRASS)
+# ---------------------------------------------------------------- electricity. Units and sides from the manual (PDF p.229, 324-341, 350); exact places inside a compartment are estimates (e)
+def electrics():
+    GREY, OLIVE = C(.34, .36, .37), C(.24, .27, .16)
+    def box(fs, bl, wl, col): a, b = P3([(fs[0], bl[0], wl[0]), (fs[1], bl[1], wl[1])]); M.box('gear_', 'metal', np.minimum(a, b), np.maximum(a, b), col=col)
+    def drum(fs0, fs1, bl, wl, r, col): a, b = Zs_(fs0), Zs_(fs1); lathe('gear_', 'metal', [(0, a), (r * .8, a), (r, a + (b - a) * .08), (r, a + (b - a) * .92), (r * .8, b), (0, b)], at=(bl * IN, wl * IN, 0), seg=20, col=col)
+    drum(37, 50, -13.6, -5.6, .073, BLACK * 2); drum(46.5, 49, -13.6, -5.6, .077, BRASS) # generator O-4, left side of the engine; commutator end
+    drum(50, 61, 9.6, -7, .058, OLIVE); drum(47, 50, 9.6, -7, .070, CAST) # Eclipse 840 starter and its gears, right side
+    box((199, 210), (-6, 6), (6, 14.5), BLACK * 2.4); box((198.6, 210.4), (-6.3, 6.3), (14.5, 15.3), GREY); [cyl('gear_', 'metal', .012, 15.3 * IN, 16.3 * IN, axis='y', at=(x * IN, 0, Zs_(201)), seg=10, col=BRASS) for x in (-3.5, 3.5)] # battery, behind the command radio
+    box((180, 198), (-8, 8), (6, 15), C(.11, .12, .11)); [box((180.0, 179.4), (x - 1.6, x + 1.6), (8, 13), GREY) for x in (-5, 0, 5)] # radio
+    box((81.5, 85), (6.5, 13), (-6, 4), GREY); box((64, 69), (11.2, 14), (-7, -2), GREY); box((101, 111), (13.5, 15.5), (1, 9), BLACK * 2); box((96, 97.5), (-5, 7), (3, 6.5), BLACK * 2); box((112, 120), (14, 16), (-4, 3), OLIVE); box((190, 197), (2, 7), (0, 4.5), GREY) # control box, booster coil, right and front switch boxes, main power panel, inverter
+    for bl, fs, wl in ((-27, 105, -27.5), (27, 105, -27.5), (0, 151, -11)): cyl('gear_', 'metal', .040, (wl - 1.5) * IN, (wl + 3.2) * IN, axis='y', at=(bl * IN, 0, Zs_(fs)), seg=16, col=C(.70, .52, .16)) # booster pumps in the three tanks
+    lathe('gear_', 'metal', [(.012, Zs_(153)), (.018, Zs_(155)), (.050, Zs_(157.5)), (.047, Zs_(157.5)), (0, Zs_(155))], at=(-9 * IN, 21 * IN, 0), seg=18, col=C(.60, .12, .08)) # wheels-up horn
+    for fs, bl, wl in ((186, 0, -27), (157, 0, -36.5)): drum(fs, fs + 7, bl, wl, .032, OLIVE); a, b = P3([(fs + 7, bl, wl), (fs + 13, bl, wl - 2)]); M.tube('gear_', 'metal', [a, b], .011, seg=8, col=STEEL) # motors of the two air exit doors
+    drum(53, 57, -10, 3, .026, OLIVE) # blower gear solenoid, left
+    # propeller: barrel, dome with its piston, governor on the nose (e)
+    lathe('gear_', 'metal', [(.06, Zs_(-8)), (.125, Zs_(-9)), (.135, Zs_(-12)), (.125, Zs_(-15)), (.092, Zs_(-16)), (.092, Zs_(-22)), (.070, Zs_(-24.5)), (0, Zs_(-25.5))], at=(0, PROPY, 0), seg=28, col=C(.58, .60, .63))
+    for k in range(4): a = k * np.pi / 2 + .4; d = np.array([np.cos(a), np.sin(a), 0]); o = np.array([0, PROPY, Zs_(-12)]); M.tube('gear_', 'metal', [o + d * .09, o + d * .235], [.074, .066], seg=16, col=C(.58, .60, .63)); M.tube('gear_', 'metal', [o + d * .235, o + d * .255], [.080, .080], seg=16, col=BRASS)
+    cyl('gear_', 'metal', .034, 5.5 * IN, 11 * IN, axis='y', at=(4.5 * IN, 0, Zs_(-1.5)), seg=16, col=CAST); cyl('gear_', 'metal', .024, 11 * IN, 12.5 * IN, axis='y', at=(4.5 * IN, 0, Zs_(-1.5)), seg=16, col=BRASS)
+    w = lambda L, r=.16: pipe(WIRE, L, r, seg=6)
+    w([(48, -13.6, -5), (60, -14, 0), (76, -14.5, 5), (82, -8, 7), (83, 6, 4)], .28); w([(83, 9, 4), (92, 14.5, 7), (103, 15, 6)], .28); w([(208, 6, 11), (180, 13.5, 10), (140, 15.5, 6), (118, 15.6, 2)], .30); w([(113, 15.5, 2), (108, 15.2, 4)], .30) # generator to control box to bus; battery to bus
+    w([(83, 11, -3), (74, 12.5, -7), (60, 11, -9)], .30); w([(82, 9, -2), (68, 13, -3)], .12); w([(66, 13.5, -2.4), (58, 10, 3), (54, 6, 4)], .12) # starter cable, booster coil, spark to the magneto
+    w([(102, 14, 3), (97, 6, 5)], .14); w([(97, 0, 6), (95.5, 0, 19)], .10) # front switches, gun sight
+    for s in (-1, 1):
+        w([(112, 14.5 * s if s > 0 else -14.5, -3), (108, 20 * s, -24), (105, 27 * s, -25)], .13); L = [(112, s * 15, -4), (107, s * 24, -21.5), (104, s * 60, -19)] + [(103, s * b, -18 + .087 * (b - 60)) for b in (79, 95, 130, 170, 205)]; w(L, .13) # pumps; guns, camera and wing tip light
+        for b in (79, 87, 95): w([(103, s * b, -18 + .087 * (b - 60)), (110, s * b, -17.5 + .087 * (b - 60))], .10)
+    w([(113, 14, 2), (112, 0, 10), (113, -14, 2)], .12); w([(118, 14, -3), (150, 12, -12), (184, 6, -24), (187, 0, -27)], .13); w([(150, 12, -12), (156, 5, -33), (158, 0, -36)], .12); w([(150, 13, -4), (151, 3, -9)], .12)
+    w([(118, 15.4, 3), (150, 12, 18), (156, -8, 21)], .10); w([(197, 7, 10), (240, 5, 8), (300, 2, 6), (318, 0, 20), (322, 0, 58)], .11); w([(56, -10, 3.4), (70, -14, 3), (82, -8, 5)], .10); w([(198, 6, 5), (196, 5, 4.4)], .12)
 # ---------------------------------------------------------------- the frame. UV.x = element, so that stress can colour each one
 def wel(s, b, k): return ((s > 0) * WB + b) * WE + k
 def fel(b, k): return 2 * WB * WE + b * FE + k
@@ -184,5 +211,5 @@ def rib(s, b, y):
     for u, o in ((1, 0), (-1, 3)):
         for z in np.arange(.03, .60, .019 / (2.9 - 1.5 * y / HALF)): p = wpt(s, y, z, u, -.0022); rivets.append([p[0] + xs[0] * .8, p[1], p[2], 0, u, 0, wel(s, w, 6 + o + (0 if z < .25 else 1 if z < .43 else 2))])
 if __name__ == '__main__':
-    engine(); pipes(); frame(); M.save(RAW + 'inside.bin'); R = np.array(rivets, np.float32); open(HERE + '/../../game/models/inside_rivets.bin', 'wb').write(R.tobytes()); print(len(R), 'rivets')
+    engine(); pipes(); electrics(); frame(); M.save(RAW + 'inside.bin'); R = np.array(rivets, np.float32); open(HERE + '/../../game/models/inside_rivets.bin', 'wb').write(R.tobytes()); print(len(R), 'rivets')
     rig.update(cranky=CRANKY, propy=PROPY, rod=ROD, throw=THROW, bore=BORE, cylz=CYLZ, gearz=Zs_(1.0), deck=ROD + THROW + .086, crown=.056, elements=2 * WB * WE + FB * FE); json.dump(rig, open(HERE + '/../../game/models/inside_rig.json', 'w'))

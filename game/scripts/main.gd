@@ -11,6 +11,10 @@ var scenery := Scenery.new()
 var fx := Effects.new()
 var snd := Sound.new()
 var hud := Hud.new()
+var panel := Switches.new() ## engine switches
+var pops := 0
+var said := ""
+var parked := false ## brakes set for a cold start, let go when the throttle opens
 var menu := Menu.new()
 var cfg := Settings.new()
 var controls := Controls.new()
@@ -79,7 +83,7 @@ func _ready() -> void:
 	if switch_driver(): return
 	cam.near = 0.06; cam.far = 150000; cam.fov = fov; cam.cull_mask = 0xFFFFF & ~Clips.THEN; add_child(cam); cam.make_current(); add_child(clips); clips.setup(self); clips.ready_to_show.connect(presence.show_clip); Clips.mark(fx, Clips.NOW); world.air_quad.layers = Clips.NOW
 	var l0 := CanvasLayer.new(); l0.layer = 1; add_child(l0); var vr := ColorRect.new(); vr.set_anchors_preset(Control.PRESET_FULL_RECT); vr.mouse_filter = Control.MOUSE_FILTER_IGNORE; vision = ShaderMaterial.new(); vision.shader = load("res://shaders/vision.gdshader"); vr.material = vision; l0.add_child(vr)
-	var l := CanvasLayer.new(); l.layer = 2; add_child(l); hud.game = self; l.add_child(hud); menu.game = self; menu.cfg = cfg; l.add_child(menu); Input.joy_connection_changed.connect(func(_d: int, _c: bool) -> void: find_sticks(); if menu.visible and menu.page in ["main", "sticks"]: menu.open(menu.page))
+	var l := CanvasLayer.new(); l.layer = 2; add_child(l); hud.game = self; l.add_child(hud); l.add_child(panel); panel.setup(self); controls.on_panel = panel.over; menu.game = self; menu.cfg = cfg; l.add_child(menu); Input.joy_connection_changed.connect(func(_d: int, _c: bool) -> void: find_sticks(); if menu.visible and menu.page in ["main", "sticks"]: menu.open(menu.page))
 	var fell := FileAccess.get_file_as_string("user://running.txt") if FileAccess.file_exists("user://running.txt") else ""
 	safe = "starting" in fell and test.is_empty(); mark(true, "starting"); RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	bar.game = self; l.add_child(bar)
@@ -159,11 +163,13 @@ func add(team: int, player: bool, x: float, alt: float, z: float, tas: float, hd
 func setup_scene(m: String) -> void:
 	settle_duels(); crew.clear(); hunter = -1
 	for p in planes: p.model.queue_free()
-	planes.clear(); clips.forget(); sim.reset(); fx.clear(); mode = m; over = 0; kills = 0; my_hits = 0; my_shots = 0; enemies_left = -1; target_id = -1; autopilot = false; wep = false; flap = 0; gear = false; g_load = 0; cutaway = 0; told.clear(); tempo = 1.0; halted = false; bar.visible = false; bar.marks.clear(); head = Vector3.ZERO; hud.msgs.clear(); was_ground = false; sim.take_events(); sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)])
+	planes.clear(); clips.forget(); sim.reset(); fx.clear(); mode = m; over = 0; kills = 0; parked = m == "cold"; panel.visible = false; my_hits = 0; my_shots = 0; enemies_left = -1; target_id = -1; autopilot = false; wep = false; flap = 0; gear = false; g_load = 0; cutaway = 0; told.clear(); tempo = 1.0; halted = false; bar.visible = false; bar.marks.clear(); head = Vector3.ZERO; hud.msgs.clear(); was_ground = false; sim.take_events(); sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)])
 	var g: float = world.places.field_h
 	match m:
-		"runway":
-			var id := sim.add_plane(0); sim.place(id, 0, g + 1.40, 860, 0, 0, 0.237, true); var a := AircraftModel.new(); add_child(a); a.setup(true); Clips.mark(a, Clips.NOW); planes.append({"id": id, "team": 0, "model": a, "dead": false, "gone": false, "t": {}, "burn": 0.0, "wreck": false}); gear = true; flap = 0.3; controls.reset(0.0); hud.say("Runway 36. Full throttle, a little right rudder, let the tail come up, lift off near 110 mph.", 10)
+		"runway", "cold":
+			var id := sim.add_plane(0); sim.place(id, 0, g + 1.40, 860, 0, 0, 0.237, true); var a := AircraftModel.new(); add_child(a); a.setup(true); Clips.mark(a, Clips.NOW); planes.append({"id": id, "team": 0, "model": a, "dead": false, "gone": false, "t": {}, "burn": 0.0, "wreck": false}); gear = true; flap = 0.3; controls.reset(0.0)
+			if m == "cold": sim.cold(id, 15.0); flap = 0; panel.visible = true; panel.shown = -1; hud.say("The engine is cold. Press %s to start it, or use the switches yourself." % controls.names_for("engine"), 14)
+			else: hud.say("Runway 36. Full throttle, a little right rudder, let the tail come up, lift off near 110 mph.", 10)
 		"free": add(0, true, -3000, 1981, 5000, 150, 0.6, -1); controls.reset(0.75)
 		"fight":
 			add(0, true, 0, 3000, 5200, 155, 0, -1); controls.reset(0.95); var na: int = cfg.d.allies; var ne: int = [1, 2, 3, 4, 6][cfg.d.enemies]
@@ -175,7 +181,7 @@ func setup_scene(m: String) -> void:
 			add(0, true, 300, 760, 3300, 140, 0, 0.8); add(1, false, 260, 800, 2700, 135, 0.2, 0.5); controls.reset(0.75)
 	sim.set_detail(0, m != "demo"); view = 2 if m == "demo" else 0; fly_at = Vector3.ZERO; chase = sim.basis(0); set_view(view)
 
-func start(m: String) -> void: setup_scene(m); sim.record(true); flying = true; paused = false; menu.visible = false; if not hud.show_help and m != "runway": hud.say("F1 shows the keys", 5)
+func start(m: String) -> void: setup_scene(m); sim.record(true); flying = true; paused = false; menu.visible = false; if not hud.show_help and not m in ["runway", "cold"]: hud.say("F1 shows the keys", 5)
 func resume() -> void: paused = false; menu.visible = false
 func set_view(v: int) -> void: view = v; planes[0].model.set_inside(v == 0); fly_at = Vector3.ZERO; cam.near = 0.06 if v == 0 else 0.3
 func next_target() -> void:
@@ -206,6 +212,12 @@ func act(n: String) -> void:
 		return
 	if sim.replay_on() and not n in ["view", "view1", "view2", "view3", "view4", "next_target", "closer", "further", "units", "markers", "cutaway", "mute", "pause"]: return
 	match n:
+		"switches": panel.visible = not panel.visible; panel.shown = -1
+		"engine":
+			var lit: float = sim.systems(0).lit
+			if lit < 0.5: sim.engine_start(true); panel.visible = true; panel.shown = -1
+			elif r.on_ground: sim.engine_start(false); hud.say("Stopping the engine", 3)
+			else: hud.say("In the air the engine stops only by its own switches (%s)." % controls.names_for("switches"), 4)
 		"gear": gear = not gear; hud.say("Gear down" if gear else "Gear up", 2)
 		"flap_down": flap = minf(1, flap + 0.2)
 		"flap_up": flap = maxf(0, flap - 0.2)
@@ -263,16 +275,29 @@ func _process(dt: float) -> void:
 	if flying and run and not again:
 		controls.update(dt); var c := controls
 		if not autopilot and planes[0].get("auto") == null: sim.set_controls(0, c.roll, c.pitch, c.yaw, cfg.d.assist)
-		sim.set_levers(0, c.throttle, wep, flap, gear, c.brake, c.fire, 3000.0 if wep and not c.own_prop else c.rpm); if not autopilot: sim.set_trim(0, c.trim.x, c.trim.y, c.trim.z)
+		if parked and (c.throttle > 0.22 or not r.get("on_ground", true)): parked = false; hud.say("Brakes off", 2)
+		sim.set_levers(0, c.throttle, wep, flap, gear, 1.0 if parked else c.brake, c.fire, 3000.0 if wep and not c.own_prop else c.rpm); if not autopilot: sim.set_trim(0, c.trim.x, c.trim.y, c.trim.z)
 		if autopilot and (absf(c.roll) > 0.3 or absf(c.pitch) > 0.3): act("autopilot")
 	if run: sim.advance(world_dt)
 	r = sim.readings(0); events(); camera(dt if run or again and not paused else 0.0); draw_planes(world_dt if run else 0.0); fx.update(world_dt if run else 0.0, sim.velocity(0) if view != 2 else Vector3.ZERO)
 	if run and not again: rules(world_dt)
 	if run: senses(world_dt)
 	if planes.size() > 0:
-		var order := planes.filter(func(p: Dictionary) -> bool: return p.id != 0 and not p.gone).map(func(p: Dictionary) -> Array: return [p.id, p.model.global_position.distance_to(cam.global_position), false]); order.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1]); order.push_front([0, 0.0 if view == 0 else planes[0].model.global_position.distance_to(cam.global_position), view == 0]); snd.update(order.slice(0, 2), run, tempo)
+		var order := planes.filter(func(p: Dictionary) -> bool: return p.id != 0 and not p.gone).map(func(p: Dictionary) -> Array: return [p.id, p.model.global_position.distance_to(cam.global_position), false]); order.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1]); order.push_front([0, 0.0 if view == 0 else planes[0].model.global_position.distance_to(cam.global_position), view == 0]); snd.update(order.slice(0, 2), run, tempo, world_dt)
 	if run and flying and not again: clips.tick(world_dt)
-	performance(real); hud.tick(dt)
+	cough(); panel.tick(); performance(real); hud.tick(dt)
+
+## smoke from the exhausts while the engine coughs into life, and the steps of the automatic start
+func cough() -> void:
+	if not flying or paused or planes.is_empty(): return
+	var s: Dictionary = sim.systems(0); var n: int = s.pops
+	if n > pops and s.lit < 0.97 and not halted:
+		var b: Basis = planes[0].model.basis; var p := sim.position(0)
+		for i in mini(n - pops, 3): var sd := 1.0 if rng.randf() < 0.5 else -1.0; var at := Vector3(p[0], p[1], p[2]) + b * Vector3(0.50 * sd, 0.42, rng.randf_range(-2.35, -1.25)); fx.puff(at, sim.velocity(0) + b * Vector3(2.4 * sd, 0.6, 2.2) + fx.rv(0.5), 0.10, 1.1 + rng.randf() * 0.7, 1.7, Color(0.62, 0.64, 0.68, 0.42), 0.0, 0.5)
+	pops = n; var w := sim.engine_says()
+	if w != said and w == "" and s.lit > 0.9 and r.on_ground: hud.say("The Merlin runs. Warm it up at about 1300 rpm, then take off." if s.oil_c < 40 else "The Merlin runs.", 6)
+	elif w != said and w == "" and s.lit < 0.1 and r.rpm > 30 and said.begins_with("Ignition"): hud.say("It won't catch. Wait a moment and try again.", 5)
+	said = w
 
 func rules(dt: float) -> void:
 	var me: Dictionary = planes[0]; var s := sim.score(0); my_shots = int(s.y); my_hits = int(s.z); kills = int(s.x)

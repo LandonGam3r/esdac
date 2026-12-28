@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 (2026-12-28)
+- Starting the engine as in the wartime manual: battery, fuel, booster pump, priming, ignition, starter, mixture. By one key (I) or by hand on a switch panel (O) that says what comes next. Too little priming, too much, a weak battery or one magneto off all have their real effect.
+- New in the menu: Start with a cold engine. The engine can also be stopped, and restarted in the air.
+- Electricity: 24 volt battery, 100 amp generator, regulator. Without current there is no high blower gear, no booster pump, no gun sight and no guns, and the radiator door stays where it is.
+- The propeller is a real one now: its blades turn between 23 and 65 degrees, moved by a governor on engine oil. Speed can overshoot for a moment, and without oil pressure the blades run to fine pitch.
+- Sounds: starter, coughs and first firing, booster pump, hydraulics, wheels locking, tyres on touchdown, switches, wheels-up horn, the howl of a fast Mustang and the snarl of the blade tips. Engine sound changes pitch as an aircraft passes, and arrives later from far away.
+- Inside view: generator, starter, battery, switch boxes, booster pumps, horn, radiator door motors, propeller hub and the wiring, with the current moving through it.
+- Exhaust smoke while the engine starts. Two new Discord pages: starting the engine, and propeller with generator.
+
 ## 0.8.0 (2026-12-28)
 - Live clips for Discord. A second small camera films the flight 8 seconds in the past, so it already knows that a kill or manoeuvre is coming. Six kinds of shots: fly-by, orbit, beside, wing, tail, and hunter or hunted in a fight. Speed, height and g are in the picture.
 - Discord lab, Live clips: Off, Highlights or Continuous, the address of your clip server, a test button, and an option to keep the last 12 clips on this PC. Nothing is filmed until there is a server or that option is on.

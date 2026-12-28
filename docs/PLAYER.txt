@@ -1,4 +1,4 @@
-E.S.D.A.C. AI RESEARCH APPLICATION 0.8.0
+E.S.D.A.C. AI RESEARCH APPLICATION 0.9.0
 
 START
 Unzip the whole folder and run ESDAC.exe.
@@ -31,6 +31,15 @@ Your fights count in their records. Your squadron is kept when you update.
 DISCORD
 Works by itself when Discord is running. Discord lab in the menu shows what is sent, and turns it off.
 In the menu after the start the intro plays three times, unless you start a flight. The pictures come from the project's page on GitHub; the game checks once at the start whether they are there.
+
+STARTING THE ENGINE
+Menu > Start with a cold engine. I starts the engine for you and stops it on the ground. O shows the switches, if you want to do it yourself:
+1. Battery, generator, fuel and booster pump on. Mixture on Cut-off.
+2. Hold Prime: three to four seconds when cold, one when hot.
+3. Ignition on Both, hold Starter.
+4. When it fires, mixture to Run. Let go of the starter when it runs by itself.
+Too much fuel floods it: keep the starter turning with the mixture on Cut-off. The brakes hold until you open the throttle.
+A horn sounds in the air when the throttle is almost closed and the wheels are up.
 
 LIVE CLIPS
 Discord lab > Live clips films your flight for your Discord profile: only highlights, or a new clip every 15 seconds while there is something to see.

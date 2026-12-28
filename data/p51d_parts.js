@@ -61,7 +61,8 @@ const parts = [
   // ---- systems
   { id: 'hydraulic', name: 'Hydraulic tank and pump', sys: 'hydraulic', box: [68, 75, -14, -6, -4, 10], stop: 35, hp: 1, at: 'p059 list; position estimate' },
   { id: 'radio', name: 'Radio', sys: 'radio', box: [180, 198, -8, 8, 6, 17], stop: 45, hp: 3, at: 'p371' },
-  { id: 'battery', name: 'Battery', sys: 'battery', box: [180, 189, -6, 6, -3, 5], stop: 110, hp: 2, at: 'p325; position estimate' },
+  { id: 'battery', name: 'Battery', sys: 'battery', box: [199, 210, -6, 6, 6, 15], stop: 110, hp: 2, at: 'p350: on the radio shelf, behind the command radio; size estimate' },
+  { id: 'generator', name: 'Generator', sys: 'battery', box: [38, 50, -17, -11.5, -9, -3], stop: 120, hp: 2, at: 'p341: left side of the engine; position estimate' },
   { id: 'oxygen', name: 'Oxygen bottles', sys: 'oxygen', box: [204, 228, -8, 8, -6, 6], stop: 50, hp: 1, at: 'p428 read' },
 ];
 module.exports = { schema: 1, parts };

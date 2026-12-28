@@ -37,7 +37,7 @@ func _main() -> void:
 	head(game.TITLE, 40); note("AI Research Application  ·  combat, physics and engineering simulation  ·  version %s" % ProjectSettings.get_setting("application/config/version")); if warning: note(warning).modulate = Color(1, 0.85, 0.5)
 	gap()
 	if game.flying: btn("Continue", game.resume); btn("Replay of this flight", func() -> void: game.resume(); game.open_replay()); gap(4)
-	btn("Take off from the airfield", game.start.bind("runway")); btn("Free flight at 6,500 ft", game.start.bind("free")); btn("Dogfight", open.bind("fight")); gap()
+	btn("Take off from the airfield", game.start.bind("runway")); btn("Start with a cold engine", game.start.bind("cold")); btn("Free flight at 6,500 ft", game.start.bind("free")); btn("Dogfight", open.bind("fight")); gap()
 	btn("Joystick and controls", open.bind("sticks")); btn("Settings", open.bind("options")); btn("Discord lab", open.bind("discord")); btn("Keys", open.bind("keys")); gap(); btn("Quit", game.quit); gap()
 	var ds: Array = game.controls.devs; note("Connected: " + ", ".join(ds.map(func(d: Dictionary) -> String: return d.name)) + ". Check them under Joystick and controls before your first flight." if ds else "No joystick found. Plug it in and it appears by itself.")
 

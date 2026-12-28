@@ -15,9 +15,9 @@ struct Plant {
   // aftercooler loop and the air path: carburettor, first wheel, second wheel, aftercooler, manifold
   double after = AFTER, afterHole = 0, afterT = 40, afterFlow = 0, airT[4] = {288, 330, 370, 330}, airP[4] = {1e5, 1.3e5, 2e5, 1.6e5};
   // oil
-  double oil = OILTANK, oilTankHole = 0, oilLineHole = 0, oilP = 0, oilT = 75, oilFlow = 0, bearing = 1, bearingT = 90, supply = 10; // supply: seconds of oil left at the pump when the tank outlet sucks air
+  double oil = OILTANK, oilTankHole = 0, oilLineHole = 0, oilP = 75 * PSI, oilT = 75, oilFlow = 0, bearing = 1, bearingT = 90, supply = 10; // supply: seconds of oil left at the pump when the tank outlet sucks air
   // fuel
-  double fuelP = 16 * PSI, fuelHole = 0, fuelFlow = 0; bool fuelPump = true;
+  bool flapMoves = false; double fuelP = 16 * PSI, fuelHole = 0, fuelFlow = 0; bool fuelPump = true;
   // hydraulics
   double hyd = HYDRES, acc = 1.176, hydP = 1050 * PSI, hydHole = 0, hydFlow = 0; bool loaded = false, hydPump = true; static constexpr double ACCV = 1.9; // (e) accumulator size
   double o2 = 400 * PSI; bool o2Hole = false;
@@ -28,14 +28,14 @@ struct Plant {
   double health() const { double n = 0; for (auto &c : cyl) n += c.worth(); return clampd(n / 12, 0, 1) * clampd(bearing * 4, 0, 1); }
   // what the real pump makes of what it is given: P from supply = bearings + holes, below the relief valve
   static double solve(double pump, double k, double hole, double rho, double relief) { const double h = 0.62 * hole * std::sqrt(2 / rho) * 1000, s = k > 0 ? (-h + std::sqrt(h * h + 4 * k * pump)) / (2 * k) : h > 0 ? pump / h : 1e9; return std::min(relief, s * s); }
-  struct In { double rpm, hp, map, rho, V, Tair, pAir, g, fuel; bool high, ground, run; };
+  struct In { double rpm, hp, map, rho, V, Tair, pAir, g, fuel; bool high, ground, run; unsigned sw; double volts; };
   void step(double dt, const In &q) {
     const double n = std::max(0.0, q.rpm) / 3000, Ta = q.Tair - 273.15, wind = clampd(std::pow(std::max(1.0, q.rho / 1.225 * std::max(q.V, q.ground ? 20.0 : 12.0)) / 130, 0.6), 0.2, 1.4), hp = q.run ? std::max(0.0, q.hp) : 0;
     // ---- coolant. NACA: 12,600 Btu/min at 630 hp and 22,700 at 1,700 hp; 209 US gallons a minute at 3,000 rpm
     boilT = boil(q.pAir + coolP); const double lv = coolLevel(), prime = clampd((lv - 0.25) / 0.45, 0, 1); coolFlow = 209 * GPM * std::pow(n, 1.32) * prime;
     const double heat = q.run ? std::min((12600 + (hp - 630) * 9.439) * BTUM, 221.5 * 3000 / 1602 * n * 0.62 + hp * 0.10) : 0; const double hA = 2.66 * std::pow(std::max(0.02, coolFlow / (209 * GPM)), 0.3) * (0.08 + 0.92 * prime);
     const double toCool = hA * (headT - coolT); headT += (heat - toCool - 0.12 * (headT - Ta) * wind * (headT > 120 ? 1 : 0.3)) / 62 * dt;
-    flapOpen += clampd(clampd((coolT - 98) / 14, 0.10, 1) - flapOpen, -dt * 0.12, dt * 0.12); const double rad = 7.6 * wind * flapOpen * std::pow(std::max(0.0, coolFlow / (209 * GPM)), 0.25) * (coolT - Ta);
+    { const double want = clampd((coolT - 98) / 14, 0.10, 1) - flapOpen; flapMoves = q.volts > 16 && std::fabs(want) > 0.03; if (q.volts > 16) flapOpen += clampd(want, -dt * 0.12, dt * 0.12); } /* an electric motor moves the exit door; without current it stays where it is */ const double rad = 7.6 * wind * flapOpen * std::pow(std::max(0.0, coolFlow / (209 * GPM)), 0.25) * (coolT - Ta);
     const double C = 90 + 235 * lv; coolT += (toCool - rad - 0.05 * (coolT - Ta)) / C * dt; if (coolFlow > 0.05) coolIn = coolT - std::min(25.0, rad / (3.75 * std::max(0.5, coolFlow)));
     steam = 0; if (coolT > boilT && cool > 0) { const double ex = (coolT - boilT) * C; steam = std::min(cool, ex / 2200 * std::min(1.0, dt * 2)); coolT -= steam * 2200 / C; cool -= steam; steam /= std::max(dt, 1e-6); }
     const double tight = coolHole > 0 ? 0.35 : 1; coolP += (std::min(30 * PSI, std::max(0.0, (coolT - 20) / 85 * 20 * PSI * tight * clampd(lv * 1.2, 0, 1))) - coolP) * std::min(1.0, dt * 1.5); cool = std::max(0.0, cool - jet(coolHole, coolP + 12 * PSI * n * prime + 2500, 1030) * dt);
@@ -52,7 +52,7 @@ struct Plant {
     const double qo = q.run ? std::max(35.0 * n, (1030 + (hp - 630) * 3.336) * BTUM) : 0; const double oc = 1.42 * wind * clampd((oilT - 58) / 24, 0.05, 1.15) * clampd(oilFlow / 0.8, 0, 1); oilT += (qo * clampd(oilFlow / 0.5, 0, 1) - oc * (oilT - Ta) + 0.06 * (coolT - oilT)) / (75 + 85 * oilLevel()) * dt;
     const double film = clampd(oilP / (28 * PSI), 0, 1); bearingT += ((oilT + 25 * n + (1 - film) * 520 * n * n) - bearingT) * std::min(1.0, dt / 14); if (bearingT > 175) bearing = std::max(0.0, bearing - (bearingT - 175) * 0.00030 * dt); // white metal starts to wipe
     // ---- fuel. The engine pump holds 16 to 18 lb/sq in; a holed pipe takes what the pump gives
-    fuelFlow = q.run ? std::max(hp, 60.0) * 0.62 * 0.45359237 / 3600 / 0.72 : 0; const double fp = fuelPump && q.fuel > 0 ? 0.36 * clampd(n * 2.5, 0.25, 1) : 0; const double fa = fp > fuelFlow ? solve(fp - fuelFlow, 1e-9, fuelHole, 720, 17 * PSI) : 17 * PSI * fp / std::max(1e-6, fuelFlow) * 0.4; fuelP += (fa - fuelP) * std::min(1.0, dt * 2.0);
+    fuelFlow = q.run ? std::max(hp, 60.0) * 0.62 * 0.45359237 / 3600 / 0.72 : 0; const bool open = (q.sw & 16) && q.fuel > 0, boost = open && (q.sw & 32) && q.volts > 14; const double own = fuelPump && open ? clampd(n * 2.5, 0, 1) : 0, fp = 0.36 * std::max(own, boost ? 0.30 : 0.0); const double fa = fp > fuelFlow ? solve(fp - fuelFlow, 1e-9, fuelHole, 720, own > 0.35 ? 17 * PSI : 13 * PSI * clampd(q.volts / 27, 0, 1.05)) : 17 * PSI * fp / std::max(1e-6, fuelFlow) * 0.4; fuelP += (fa - fuelP) * std::min(1.0, dt * 2.0);
     // ---- oxygen: four low-pressure bottles, used above 10,000 ft
     o2 = std::max(0.0, o2 - (o2Hole ? 60 * PSI : q.pAir < 69700 ? 400 * PSI / 18000 : 0) * dt);
     if (bearing <= 0.02 || health() <= 0.02) dead = true;

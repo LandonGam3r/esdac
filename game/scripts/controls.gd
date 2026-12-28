@@ -24,12 +24,13 @@ var fake := [] ## used by the tests in place of real hardware
 var _was := {}
 const AXES := ["roll", "pitch", "yaw", "throttle", "propeller"]
 var dragging := false
+var on_panel := Callable()
 ## every action: group, name in the settings, text, usual keys. Mouse buttons are negative (-1 left, -2 right, -3 middle).
 ## Joystick buttons are text: "joy|device|button" or "joy|device|up" (down, left, right) for the hat
 const ACTIONS := [
 	["Flying", "roll_left", "Roll left", [KEY_A, KEY_LEFT]], ["Flying", "roll_right", "Roll right", [KEY_D, KEY_RIGHT]], ["Flying", "nose_down", "Nose down", [KEY_W, KEY_UP]], ["Flying", "nose_up", "Nose up", [KEY_S, KEY_DOWN]], ["Flying", "rudder_left", "Rudder left", [KEY_Q]], ["Flying", "rudder_right", "Rudder right", [KEY_E]],
 	["Flying", "throttle_up", "Throttle up", [KEY_R]], ["Flying", "throttle_down", "Throttle down", [KEY_X]], ["Flying", "wep", "Emergency power", [KEY_T]], ["Flying", "rpm_up", "Propeller faster", [KEY_BRACKETRIGHT]], ["Flying", "rpm_down", "Propeller slower", [KEY_BRACKETLEFT]],
-	["Flying", "gear", "Landing gear", [KEY_G]], ["Flying", "flap_down", "Flaps down", [KEY_V]], ["Flying", "flap_up", "Flaps up", [KEY_C]], ["Flying", "brake", "Brakes (hold)", [KEY_B]], ["Flying", "trim", "Trim for this moment", [KEY_K]], ["Flying", "trim_down", "Trim nose up", [KEY_SEMICOLON]], ["Flying", "trim_up", "Trim nose down", [KEY_APOSTROPHE]], ["Flying", "trim_left", "Rudder trim left", [KEY_COMMA]], ["Flying", "trim_right", "Rudder trim right", [KEY_PERIOD]], ["Flying", "assist", "Flight help", [KEY_H]], ["Flying", "autopilot", "Autopilot", [KEY_L]],
+	["Flying", "engine", "Start or stop the engine", [KEY_I]], ["Flying", "switches", "Engine switches", [KEY_O]], ["Flying", "gear", "Landing gear", [KEY_G]], ["Flying", "flap_down", "Flaps down", [KEY_V]], ["Flying", "flap_up", "Flaps up", [KEY_C]], ["Flying", "brake", "Brakes (hold)", [KEY_B]], ["Flying", "trim", "Trim for this moment", [KEY_K]], ["Flying", "trim_down", "Trim nose up", [KEY_SEMICOLON]], ["Flying", "trim_up", "Trim nose down", [KEY_APOSTROPHE]], ["Flying", "trim_left", "Rudder trim left", [KEY_COMMA]], ["Flying", "trim_right", "Rudder trim right", [KEY_PERIOD]], ["Flying", "assist", "Flight help", [KEY_H]], ["Flying", "autopilot", "Autopilot", [KEY_L]],
 	["Fighting", "fire", "Fire (hold)", [KEY_SPACE, -1]], ["Fighting", "target", "Eyes on the enemy (hold)", [KEY_F]], ["Fighting", "next_target", "Next enemy", [KEY_N]], ["Fighting", "zoom", "Zoom (hold)", [KEY_Z]], ["Fighting", "markers", "Aircraft markers", [KEY_F2]], ["Fighting", "lead", "Show where to aim", [KEY_F3]],
 	["Looking", "view", "Next view", [KEY_TAB]], ["Looking", "view1", "Cockpit", [KEY_1]], ["Looking", "view2", "Chase", [KEY_2]], ["Looking", "view3", "Fly-by", [KEY_3]], ["Looking", "view4", "Target", [KEY_4]], ["Looking", "look", "Look around (hold and drag)", [-2]], ["Looking", "centre", "Look straight ahead", [-3]], ["Looking", "cutaway", "Look inside", [KEY_F4]],
 	["Time", "slower", "Slower", [KEY_MINUS, KEY_KP_SUBTRACT]], ["Time", "faster", "Faster", [KEY_EQUAL, KEY_KP_ADD]], ["Time", "replay", "Replay", [KEY_F5]], ["Time", "pause", "Pause", [KEY_P]], ["Time", "restart", "Start again", [KEY_BACKSPACE]],
@@ -58,6 +59,7 @@ func trigger() -> String:
 		var c := "joy|%s|0" % d.id; return "" if _joy.has(c) else c
 	return ""
 func pressed(c: Variant) -> bool:
+	if not c is String and c < 0 and on_panel.is_valid() and on_panel.call(): return false # a click on the switches does not fire the guns
 	if not c is String: return Input.is_mouse_button_pressed(-int(c)) if c < 0 else Input.is_physical_key_pressed(c)
 	var p: PackedStringArray = c.split("|"); if p.size() != 3: return false
 	var d := dev(p[1]); if d.is_empty(): return false

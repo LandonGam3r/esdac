@@ -27,7 +27,8 @@ func _draw() -> void:
 	var st := []; if game.gear: st.append("Gear down")
 	if game.tempo < 1.0: st.append("Time 1/%d" % roundi(1.0 / game.tempo))
 	if game.flap > 0.01: st.append("Flaps %d°" % roundi(game.flap * 47))
-	if game.controls.brake > 0.1: st.append("Brakes")
+	if game.sim.systems(0).horn: st.append("WHEELS ARE UP")
+	if game.controls.brake > 0.1 or game.parked: st.append("Brakes")
 	if game.autopilot: st.append("Autopilot")
 	if not game.cfg.d.assist: st.append("Flight help off")
 	t(Vector2(0, y), "   ".join(st), 18, Color(1, 0.93, 0.75, 0.95), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 34)
@@ -67,7 +68,7 @@ func _inside(met: bool) -> void:
 	var r: Dictionary = game.r; var L := []; var bar := func(psi: float) -> String: return "%.1f bar" % (psi * 0.0689476) if met else "%.0f lb/sq in" % psi
 	var w: Inside = game.planes[0].model.works
 	match game.cutaway:
-		1: L = [["Coolant", "%.0f °C in, %.0f °C out" % [s.cool_in_c, s.cool_c]], ["", "%s, boils at %.0f °C" % [bar.call(s.cool_psi), s.boil_c]], ["", "%.0f gal/min, tank %d%%" % [s.cool_flow, roundi(s.cool_level * 100)]], ["Aftercooler", "%.0f °C, mixture %.0f to %.0f °C" % [s.after_c, s.air_c[2], s.air_c[3]]], ["Oil", "%s, %.0f °C" % [bar.call(s.oil_psi), s.oil_c]], ["", "%.0f gal/min, tank %d%%" % [s.oil_flow, roundi(s.oil_level * 100)]], ["Fuel", "%s, %.0f gal/hour" % [bar.call(s.fuel_psi), s.fuel_flow]], ["Hydraulics", "%s, fluid %d%%" % [bar.call(s.hyd_psi), roundi(s.hyd_level * 100)]], ["Oxygen", bar.call(s.o2_psi)]]
+		1: L = [["Coolant", "%.0f °C in, %.0f °C out" % [s.cool_in_c, s.cool_c]], ["", "%s, boils at %.0f °C" % [bar.call(s.cool_psi), s.boil_c]], ["", "%.0f gal/min, tank %d%%" % [s.cool_flow, roundi(s.cool_level * 100)]], ["Aftercooler", "%.0f °C, mixture %.0f to %.0f °C" % [s.after_c, s.air_c[2], s.air_c[3]]], ["Oil", "%s, %.0f °C" % [bar.call(s.oil_psi), s.oil_c]], ["", "%.0f gal/min, tank %d%%" % [s.oil_flow, roundi(s.oil_level * 100)]], ["Fuel", "%s, %.0f gal/hour" % [bar.call(s.fuel_psi), s.fuel_flow]], ["Hydraulics", "%s, fluid %d%%" % [bar.call(s.hyd_psi), roundi(s.hyd_level * 100)]], ["Oxygen", bar.call(s.o2_psi)], ["Electricity", "%.1f V, generator %.0f A, battery %d%%" % [s.volts, s.amps, roundi(s.batt * 100)]], ["Propeller", "blades at %.0f°, between 23° and 65°" % s.blade]]
 		2: L = [["Load", "%.1f g" % r.g], ["Hardest worked", _element(s.worst_at)], ["", "%d%% of its strength" % roundi(s.g_worst * 100)]]
 		3: L = [["Speed", "%.0f rpm, %s" % [r.rpm, "real speed. - slows time down" if game.tempo == 1.0 else "time 1/%d" % roundi(1.0 / game.tempo)]], ["Power", "%.0f hp from the gas, %.0f hp at the shaft" % [s.indicated_hp, s.brake_hp]], ["Peak pressure", bar.call(s.peak_psi)], ["Air", "%.2f kg a second" % s.air_flow], ["Manifold", "%.1f inHg, %.0f °C" % [r.map, s.air_c[3]]], ["Blower", "%.0f, then %.0f inHg, %s gear" % [s.air_inhg[1], s.air_inhg[2], "high" if r.blower else "low"]], ["Cylinder heads", "%.0f °C" % s.head_c], ["Bearings", "%.0f °C, %d%% sound" % [s.bearing_c, roundi(s.bearing * 100)]]]
 	var y := 130.0; t(Vector2(34, y), Inside.NAMES[game.cutaway], 24, Color(1, 0.85, 0.5)); y += 34

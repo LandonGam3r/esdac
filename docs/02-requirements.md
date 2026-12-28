@@ -49,6 +49,9 @@
 | FR-33 | The tone of the engine changes with its load, not only its loudness | Must | native/tests |
 | FR-34 | The presence can show clips of the flight, made by the game: highlights or continuous | Could | tools/test_clips.sh, filmed test flights |
 | FR-35 | Only the owner can put clips on the server; the key is not shown, logged or published | Must | tests/clip-server.test.mjs, tools/test_clips.sh |
+| FR-36 | The engine starts and stops by its real steps, automatically or by hand, and a replay shows the same start | Should | native/tests, game/tools/test_start.gd |
+| FR-37 | Loss of electric power or engine oil pressure has its real effects on blower, guns, pumps and propeller | Should | native/tests |
+| FR-38 | Every sound follows from the state of the simulation; no recordings | Should | native/tests (noises), listening by LandonGam3r |
 | NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground |
 | NFR-5 | All physics under 1 ms a frame with ten aircraft | Must | measured 0.34 ms on the build machine |
 | UP-4 | Old settings files are migrated, newer ones still load, the old file is backed up | Must | game/tools/test_settings.gd |

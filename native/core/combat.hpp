@@ -54,7 +54,7 @@ public:
 
 private:
   void shoot(int id, double dt) {
-    auto &e = planes[id]; Aircraft &a = *e.a; if (!a.ctl.fire || a.dmg.pilot <= 0.05) { for (auto &g : e.guns) g.next = std::max(0.0, g.next - dt); return; }
+    auto &e = planes[id]; Aircraft &a = *e.a; if (!a.ctl.fire || a.dmg.pilot <= 0.05 || a.el.bus < 14) { for (auto &g : e.guns) g.next = std::max(0.0, g.next - dt); return; }
     int gi = 0; for (auto &g : e.guns) { const int side = g.r.y > 0; if (a.sec[side * a.data.wing.sections + 2].gone) { gi++; continue; } g.next -= dt; if (g.jammed) { gi++; continue; } if (g.next <= 0 && g.ammo > 0) { g.next += (1 / gun.rate) * (0.96 + 0.08 * rng.u()); if (g.next < 0) g.next = 0; if (!unlimitedAmmo) g.ammo--; e.shots++; g.count++;
         // barrels toe in and tilt up slightly to meet the sight line at the chosen distance
         const double t = flightTime(gun.converge), drop = 0.5 * G0 * t * t; V3 aim{gun.converge, 0, -SIGHT - drop}; V3 d = (aim - g.r).norm(); d = (d + V3{0, gun.spread * rng.n(), gun.spread * rng.n()}).norm();
@@ -102,7 +102,7 @@ private:
     auto &e = planes[id]; Aircraft &a = *e.a; auto &D = a.dmg; const Part &p = PARTS[part]; const int side = p.side > 0; float &left = D.part[part]; const bool was = left > 0; left = std::max(0.0f, left - float(bite / p.hp)); const bool out = was && left <= 0.001f; if (out) left = 0;
     const double fuelThere = a.fuel[side]; Plant &S = a.sys; const int pot = int(clampd((99 - (q.x - 0.09) / 0.0254 - 6) / 7, 0, 5)); // which cylinder of the row
     switch (p.sys) {
-      case Sys::armour: case Sys::glass: case Sys::radio: case Sys::battery: case Sys::panel: case Sys::sight: break; case Sys::oxygen: if (out) S.o2Hole = true; break; // plates only stop; the game reads the others
+      case Sys::armour: case Sys::glass: case Sys::radio: case Sys::panel: case Sys::sight: break; case Sys::battery: if (out) (std::string(p.id) == "battery" ? a.el.battOk : a.el.genOk) = false; break; case Sys::oxygen: if (out) S.o2Hole = true; break; // plates only stop; the game reads the others
       case Sys::gear: S.bearing -= 0.08 * bite; S.oilLineHole += HOLE50 * 0.25 * bite; if (out) S.dead = true; break;
       case Sys::block: S.bearing -= 0.07 * bite; S.cyl[pot + (q.y > 0 ? 0 : 6)].seal -= 0.20 * bite; if (power > 12) S.oilLineHole += HOLE50 * 0.35 * bite; if (out) S.dead = true; spark(D, 0.010); break;
       case Sys::bank: { Cylinder &y = S.cyl[pot + (side ? 0 : 6)]; y.seal = std::max(0.0, y.seal - 0.30 * bite); if (power > 6) y.hole += HOLE50 * bite; if (q.z < c.a.z - c.b.z * 0.4) y.spark = std::max(0.0, y.spark - 0.5); S.coolHole += HOLE50 * 0.35 * bite; spark(D, 0.010); break; } // the cylinder that was hit, not the engine as a whole

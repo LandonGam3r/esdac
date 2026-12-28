@@ -3,7 +3,7 @@ class_name Presence extends RefCounted
 ## looked ahead to the middle of the time Discord will show them. See docs/MAINTENANCE.md.
 const TITLE := "E.S.D.A.C." ## the short name, shown in Discord
 const FULL := "E.S.D.A.C. AI Research Application"
-const VERSION := "0.8.0"
+const VERSION := "0.9.0"
 const APP_ID := "1586740208001482879" ## built-in Discord application ID; the one in the settings goes first
 const PICTURE := ["", "loop", "immelmann", "split_s", "aileron_roll", "barrel_roll", "break_turn", "sustained_turn", "zoom_climb", "steep_dive", "dive_pullout", "stall"]
 const MEDIA := "https://raw.githubusercontent.com/LandonGam3r/esdac/main/media/" ## pictures on the project's GitHub page, used once they can be reached
@@ -90,6 +90,7 @@ static func pages(f: Variant) -> Array:
 	if r.get("on_ground", false): o.append({"id": "ground", "details": "On the runway", "state": "%d rpm" % roundi(r.rpm), "pic": "logo"})
 	else: o.append({"id": "flight", "details": "%s, %s" % [height(r.alt, M), speed(r.ias, M)], "state": "Heading %s, %.1f g" % [compass(r.heading), r.g], "pic": attitude(r)})
 	if f.mode == "fight": o.append({"id": "fight", "details": "Dogfight won" if f.left == 0 else "Dogfight, %d of %d left" % [f.left, f.enemies], "state": "%d shot down%s" % [f.kills, ", %d%% of rounds hit" % roundi(100.0 * f.hits / f.shots) if f.shots > 20 else ""], "pic": "fight", "party": [f.enemies - f.left, f.enemies]})
+	if s and s.get("lit", 1.0) < 0.9: o = [{"id": "start", "details": "Starting the Merlin" if r.rpm > 15 else "Engine off", "state": "%.0f volts, %d rpm" % [s.volts, roundi(r.rpm)], "pic": "engine"}] if r.get("on_ground", false) else [{"id": "glide", "details": "Gliding, engine out", "state": "%s, windmilling at %d rpm" % [height(r.alt, M), roundi(r.rpm)], "pic": "engine"}]; return o
 	var e: Dictionary = f.get("foe", {})
 	if e and f.left:
 		o.append({"id": "foe", "details": "Against %s" % e.name, "state": "Rated %d, %d of %d won" % [roundi(e.elo), e.won, e.fights], "pic": "fight"})
@@ -99,6 +100,7 @@ static func pages(f: Variant) -> Array:
 		o.append({"id": "heat", "details": "Coolant %d °C, oil %d °C" % [roundi(s.cool_c), roundi(s.oil_c)], "state": "Oil %d psi, bearings %d °C" % [roundi(s.oil_psi), roundi(s.bearing_c)], "pic": "engine"})
 		o.append({"id": "stress", "details": "Airframe at %d%% of its limit" % roundi(s.g_worst * 100), "state": "%s %.1f g" % [meter(s.g_worst, 8), r.g], "pic": "stress"})
 		o.append({"id": "cylinder", "details": "Peak pressure %d psi" % roundi(s.peak_psi), "state": "%d power strokes a second" % roundi(r.rpm / 10.0), "pic": "engine"})
+	if s.has("blade") and not r.get("on_ground", false): o.append({"id": "prop", "details": "Propeller blades at %d°" % roundi(s.blade), "state": "Generator %d amps, %.0f volts" % [roundi(s.amps), s.volts], "pic": "engine"})
 	if f.tempo < 1.0: o = [{"id": "slow", "details": "Time runs %d times slower" % roundi(1.0 / f.tempo), "state": "Merlin turning at %.1f rpm" % (r.rpm * f.tempo), "pic": "engine"}]
 	return o
 

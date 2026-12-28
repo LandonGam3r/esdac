@@ -121,7 +121,7 @@ func needle(n: String, v: float) -> void: var r = needles.get(n); if r != null: 
 
 func instruments(r: Dictionary, d: Dictionary, st: Dictionary, dt: float) -> void:
 	if not inside: return
-	if d.has("parts"): panel_dead = d.parts[part_index("panel")] <= 0; sight.visible = d.parts[part_index("sight")] > 0
+	if d.has("parts"): panel_dead = d.parts[part_index("panel")] <= 0; sight.visible = d.parts[part_index("sight")] > 0 and d.get("volts", 28.0) > 14
 	if panel_dead: return # the needles stay where the bullet left them
 	var ft: float = r.alt / 0.3048; needle("ias", r.ias / 0.44704); needle("alt100", fposmod(ft / 100.0, 10.0)); needle("alt1k", fposmod(ft / 1000.0, 10.0)); needle("alt10k", fposmod(ft / 10000.0, 10.0)); needle("vsi", r.climb / 0.3048 * 60.0 / 1000.0); needle("map", r.map); needle("rpm", r.rpm); needle("coolant", r.coolant); needle("carb", d.sys.air_c[0] + 8.0); needle("gmeter", r.g); needle("suction", 5.0 if r.rpm > 900 else r.rpm / 180.0); needle("fuel", minf(r.fuel_l, r.fuel_r) / 2.72); needle("oxy", d.sys.o2_psi); needle("oilt", r.oil); needle("oilp", d.sys.oil_psi); needle("fuelp", d.sys.fuel_psi)
 	var tr: float = 9.81 * tan(clampf(r.roll, -1.3, 1.3)) / maxf(r.tas, 30.0) if r.tas > 25 else 0.0; needle("turn", clampf(tr / 0.0524, -1.6, 1.6)); var b: Node3D = parts["ball"]; b.position.x = b.get_meta("rest").x + clampf(-r.gside * 0.09, -0.020, 0.020)
@@ -154,7 +154,7 @@ func _build_inner() -> void:
 		inner.add_child(mi)
 
 static var _ghost: ShaderMaterial
-const ALSO := ["armour", "glass", "panel", "sight", "elevator", "rudder", "aileron", "radio", "battery"] ## simple shapes shown among the detailed systems
+const ALSO := ["armour", "glass", "panel", "sight", "elevator", "rudder", "aileron"] ## simple shapes shown among the detailed systems
 var works: Inside ## engine, pipes and frame in detail
 ## look inside: 0 off, 1 systems, 2 stress in the frame, 3 the engine by itself
 func cutaway(v: int) -> void:
