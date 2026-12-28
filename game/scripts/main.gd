@@ -52,6 +52,7 @@ var test := {}
 var was_ground := false
 var cutaway := 0 ## see Inside: 0 off, 1 systems, 2 stress, 3 engine
 var presence := Presence.new()
+var clips := Clips.new() ## films the flight for the presence
 var mark_t := 0.0
 var drawn := 0
 var safe := false ## the last start failed: simple graphics for this session
@@ -76,7 +77,7 @@ func _ready() -> void:
 	if test: cfg.path = "user://settings-test.json"
 	cfg.load_file(); add_child(world); world.setup(sim); add_child(scenery); scenery.setup(world); add_child(fx); fx.setup(world); controls.cfg = cfg; add_child(controls); controls.action.connect(act); add_child(snd); snd.setup(sim)
 	if switch_driver(): return
-	cam.near = 0.06; cam.far = 150000; cam.fov = fov; add_child(cam); cam.make_current()
+	cam.near = 0.06; cam.far = 150000; cam.fov = fov; cam.cull_mask = 0xFFFFF & ~Clips.THEN; add_child(cam); cam.make_current(); add_child(clips); clips.setup(self); clips.ready_to_show.connect(presence.show_clip); Clips.mark(fx, Clips.NOW); world.air_quad.layers = Clips.NOW
 	var l0 := CanvasLayer.new(); l0.layer = 1; add_child(l0); var vr := ColorRect.new(); vr.set_anchors_preset(Control.PRESET_FULL_RECT); vr.mouse_filter = Control.MOUSE_FILTER_IGNORE; vision = ShaderMaterial.new(); vision.shader = load("res://shaders/vision.gdshader"); vr.material = vision; l0.add_child(vr)
 	var l := CanvasLayer.new(); l.layer = 2; add_child(l); hud.game = self; l.add_child(hud); menu.game = self; menu.cfg = cfg; l.add_child(menu); Input.joy_connection_changed.connect(func(_d: int, _c: bool) -> void: find_sticks(); if menu.visible and menu.page in ["main", "sticks"]: menu.open(menu.page))
 	var fell := FileAccess.get_file_as_string("user://running.txt") if FileAccess.file_exists("user://running.txt") else ""
@@ -133,7 +134,7 @@ func switch_driver() -> bool:
 	note("graphics driver: %s instead of %s" % [want, driver()]); return OS.create_process(OS.get_executable_path(), ["--rendering-driver", want, "--", "switched"]) > 0 and leave()
 func leave() -> bool: set_process(false); get_tree().quit(); return true
 
-func quit() -> void: settle_duels(); squad.train(0); save_squad(); cfg.save_file(); write_log(); mark(false); presence.stop(); get_tree().quit()
+func quit() -> void: settle_duels(); squad.train(0); save_squad(); cfg.save_file(); write_log(); mark(false); presence.stop(); clips.stop(); get_tree().quit()
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_CLOSE_REQUEST: quit()
 	elif w == NOTIFICATION_APPLICATION_FOCUS_OUT and test.is_empty():
@@ -149,7 +150,7 @@ func apply() -> void: ## put the settings into effect
 	cfg.save_file(); if test.is_empty(): presence.apply(cfg)
 
 func add(team: int, player: bool, x: float, alt: float, z: float, tas: float, hdg: float, ai: float) -> void:
-	var id := sim.add_plane(team); sim.place(id, x, alt, z, tas, hdg, 0.0, false); sim.settle(id, 4.0); var m := AircraftModel.new(); add_child(m); m.setup(player, Color(1, 1, 1) if team == 0 else Color(0.62, 0.05, 0.03)); if ai >= 0: sim.set_ai(id, true, ai)
+	var id := sim.add_plane(team); sim.place(id, x, alt, z, tas, hdg, 0.0, false); sim.settle(id, 4.0); var m := AircraftModel.new(); add_child(m); m.setup(player, Color(1, 1, 1) if team == 0 else Color(0.62, 0.05, 0.03)); Clips.mark(m, Clips.NOW); if ai >= 0: sim.set_ai(id, true, ai)
 	if ai >= 0 and has_squad and mode == "fight" and cfg.d.pilots == 1:
 		var who := squad.pick(PackedInt32Array(crew.values().map(func(c: Dictionary) -> int: return c.who.id))); var b := squad.decide(who)
 		if sim.set_flyer(id, squad, who, b): crew[id] = {"who": squad.pilot(who), "bold": b, "team": team, "told": false}
@@ -158,11 +159,11 @@ func add(team: int, player: bool, x: float, alt: float, z: float, tas: float, hd
 func setup_scene(m: String) -> void:
 	settle_duels(); crew.clear(); hunter = -1
 	for p in planes: p.model.queue_free()
-	planes.clear(); sim.reset(); fx.clear(); mode = m; over = 0; kills = 0; my_hits = 0; my_shots = 0; enemies_left = -1; target_id = -1; autopilot = false; wep = false; flap = 0; gear = false; g_load = 0; cutaway = 0; told.clear(); tempo = 1.0; halted = false; bar.visible = false; bar.marks.clear(); head = Vector3.ZERO; hud.msgs.clear(); was_ground = false; sim.take_events(); sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)])
+	planes.clear(); clips.forget(); sim.reset(); fx.clear(); mode = m; over = 0; kills = 0; my_hits = 0; my_shots = 0; enemies_left = -1; target_id = -1; autopilot = false; wep = false; flap = 0; gear = false; g_load = 0; cutaway = 0; told.clear(); tempo = 1.0; halted = false; bar.visible = false; bar.marks.clear(); head = Vector3.ZERO; hud.msgs.clear(); was_ground = false; sim.take_events(); sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)])
 	var g: float = world.places.field_h
 	match m:
 		"runway":
-			var id := sim.add_plane(0); sim.place(id, 0, g + 1.40, 860, 0, 0, 0.237, true); var a := AircraftModel.new(); add_child(a); a.setup(true); planes.append({"id": id, "team": 0, "model": a, "dead": false, "gone": false, "t": {}, "burn": 0.0, "wreck": false}); gear = true; flap = 0.3; controls.reset(0.0); hud.say("Runway 36. Full throttle, a little right rudder, let the tail come up, lift off near 110 mph.", 10)
+			var id := sim.add_plane(0); sim.place(id, 0, g + 1.40, 860, 0, 0, 0.237, true); var a := AircraftModel.new(); add_child(a); a.setup(true); Clips.mark(a, Clips.NOW); planes.append({"id": id, "team": 0, "model": a, "dead": false, "gone": false, "t": {}, "burn": 0.0, "wreck": false}); gear = true; flap = 0.3; controls.reset(0.0); hud.say("Runway 36. Full throttle, a little right rudder, let the tail come up, lift off near 110 mph.", 10)
 		"free": add(0, true, -3000, 1981, 5000, 150, 0.6, -1); controls.reset(0.75)
 		"fight":
 			add(0, true, 0, 3000, 5200, 155, 0, -1); controls.reset(0.95); var na: int = cfg.d.allies; var ne: int = [1, 2, 3, 4, 6][cfg.d.enemies]
@@ -230,7 +231,7 @@ func act(n: String) -> void:
 		"markers": cfg.d.markers = not cfg.d.markers; cfg.save_file()
 		"lead": cfg.d.lead = not cfg.d.lead; cfg.save_file()
 		"cutaway":
-			cutaway = (cutaway + 1) % 4; planes[0].model.cutaway(cutaway); if cutaway and view != 1: set_view(1)
+			cutaway = (cutaway + 1) % 4; planes[0].model.cutaway(cutaway); Clips.mark(planes[0].model, Clips.NOW); if cutaway and view != 1: set_view(1)
 			if cutaway: hud.msgs.clear(); hud.say(["", "Systems: what flows and how fast", "Stress: how hard the metal works", "Engine: every cylinder, at its real speed"][cutaway], 3)
 		"mute": snd.silent = not snd.silent
 
@@ -270,6 +271,7 @@ func _process(dt: float) -> void:
 	if run: senses(world_dt)
 	if planes.size() > 0:
 		var order := planes.filter(func(p: Dictionary) -> bool: return p.id != 0 and not p.gone).map(func(p: Dictionary) -> Array: return [p.id, p.model.global_position.distance_to(cam.global_position), false]); order.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1]); order.push_front([0, 0.0 if view == 0 else planes[0].model.global_position.distance_to(cam.global_position), view == 0]); snd.update(order.slice(0, 2), run, tempo)
+	if run and flying and not again: clips.tick(world_dt)
 	performance(real); hud.tick(dt)
 
 func rules(dt: float) -> void:
@@ -326,6 +328,7 @@ func draw_planes(dt: float) -> void:
 			dm["sys"] = sim.systems(0); warn(dm.sys)
 			if cutaway: m.show_parts(dm.parts); m.works.update(sim, 0, rd, dt, false, tempo)
 		m.tear(sim.torn(id)) # skin can also tear from pulling too hard
+		if m.bones and m.bones.layers != Clips.NOW: m.bones.layers = Clips.NOW
 		if dm.hits > 0:
 			m.parts["body"].set_instance_shader_parameter("hurt", clampf(dm.hits * 0.012, 0, 0.5))
 			m.damage(sim.sections(id), clampf(dm.fire * 0.6, 0, 1))
@@ -364,17 +367,20 @@ func events() -> void:
 				elif id != 0 and dist < 1200 and int(e[i + 2]) == 0: snd.other_gun(dist)
 			1:
 				if id == 0: hunter = by
+				if not again: clips.event("hit", id, by)
 				fx.hit(at, sim.velocity(id)); if id == 0: snd.struck(); vision.set_shader_parameter("hurt", 0.4)
 			2:
 				var sd := 1 if e[i + 3] >= 0 else -1; var fr := absi(int(e[i + 3])) - 100; if fr < 0: fr = 0
 				var m: AircraftModel = a.model; var d := m.debris(int(e[i + 2]), sd, fr); fx.throw(d, m.basis, at, sim.velocity(id), true); for k in 6: fx.puff(at + fx.rv(1), sim.velocity(id) * 0.7 + fx.rv(6), 0.3, 2.2, 1.0, Color(0.3, 0.3, 0.29, 0.5))
-				m.damage(sim.sections(id), 0); if id == 0: hud.say(["A wing broke off!", "Part of the tailplane is gone!", "The fin is gone!"][int(e[i + 2])], 5)
+				m.damage(sim.sections(id), 0); if not again: clips.event("lost", id, by, "Lost a wing" if id == 0 and int(e[i + 2]) == 0 else "")
+				if id == 0: hud.say(["A wing broke off!", "Part of the tailplane is gone!", "The fin is gone!"][int(e[i + 2])], 5)
 			3: if id == 0: hud.say("You are on fire! Dive to try to blow it out.", 6)
 			4: if id == 0: hud.say("The fire is out.", 4)
 			5: if id == 0: hud.say("The engine has stopped. Find a field.", 7)
 			6: if id == 0: hud.say("You have been hit.", 5)
 			7:
 				var kind := int(e[i + 2]); var sea := world.sim.ground(at.x, at.z) <= 0.01; if id == 0: hud.say(CRASH[kind], 12)
+				if not again and id == 0: clips.event("down", id, hunter if kind == 6 else -1)
 				if kind != 4 or sea: fx.explode(at, sim.velocity(id) * (1.0 if kind in [6, 7] else 0.1), 1.3, sea); snd.bang(dist); a.model.visible = not (sea or kind in [6, 7]); a.gone = sea or kind in [6, 7]; a.wreck = not sea
 				if kind in [6, 7]: for k in 5: fx.throw(a.model.debris(0, 1 if k % 2 else -1, k + 1), a.model.basis, at, sim.velocity(id) * 0.8 + fx.rv(14), true)
 			9:
@@ -387,7 +393,7 @@ func events() -> void:
 		if a.dead or sim.alive(a.id): continue
 		a.dead = true; var by := -1
 		if a.id != 0 and flying: hud.say("%s is going down." % (crew[a.id].who.name if crew.has(a.id) else "An enemy" if a.team else "A friend"), 4)
-		if not again: settle(a.id if a.id else -1)
+		if not again: settle(a.id if a.id else -1); clips.event("kill" if a.id and sim.score(0).x > kills else "down", a.id, 0 if a.id and sim.score(0).x > kills else hunter if a.id == 0 else -1)
 
 ## frame times go to a small log, and the picture is drawn a little coarser when it falls behind
 func performance(real: float) -> void:
@@ -412,7 +418,7 @@ func cut_back() -> void:
 func write_log() -> void:
 	if frames.size() < 30: return
 	var a := frames.duplicate(); a.sort(); var sum := 0.0; for x in a: sum += x
-	note("%s view %d quality %d relief %d scale %.2f window %s | average %.1f ms, middle %.1f, slowest 1%% %.1f, worst %.1f | height %d m, aircraft %d, sound gaps %d, graphics memory %d MB, slowest: card %.1f ms, processor %.1f ms" % [mode, view, cfg.d.quality, relief, get_viewport().scaling_3d_scale, get_window().size, sum / a.size(), a[a.size() / 2], a[int(a.size() * 0.99)], a[-1], roundi(r.agl), planes.size(), snd.starved, vram(), gpu, cpu]); frames.clear(); log_t = 0
+	note("%s view %d quality %d relief %d scale %.2f window %s | average %.1f ms, middle %.1f, slowest 1%% %.1f, worst %.1f | height %d m, aircraft %d, sound gaps %d, graphics memory %d MB, slowest: card %.1f ms, processor %.1f ms, clips %d at %.1f ms" % [mode, view, cfg.d.quality, relief, get_viewport().scaling_3d_scale, get_window().size, sum / a.size(), a[a.size() / 2], a[int(a.size() * 0.99)], a[-1], roundi(r.agl), planes.size(), snd.starved, vram(), gpu, cpu, clips.made, clips.cost]); frames.clear(); log_t = 0
 
 func vram() -> int: return int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576)
 
@@ -449,7 +455,8 @@ func run_test() -> void:
 	get_tree().quit()
 
 func one_test() -> void:
-	for k in ["enemies", "allies", "skill", "quality", "clouds"]: if test.has(k): cfg.d[k] = int(test[k])
+	for k in ["enemies", "allies", "skill", "quality", "clouds", "clips"]: if test.has(k): cfg.d[k] = int(test[k])
+	cfg.d.clip_keep = test.has("clips"); clips.level = int(test.get("clevel", "0"))
 	apply(); fov = float(test.get("fov", "74")); if test.has("scale"): get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; get_viewport().scaling_3d_scale = float(test.scale) # the software renderer cannot run FSR
 	if test.has("fake"): controls.fake = [{"id": "P", "name": "Rudder pedals", "axes": PackedStringArray(["X", "Y", "Rz"]), "values": PackedFloat32Array([-1, -1, 0.3]), "buttons": PackedByteArray(), "hat": Vector2.ZERO}, {"id": "S", "name": "Flight stick", "axes": PackedStringArray(["X", "Y", "Rz", "Slider"]), "values": PackedFloat32Array([0.4, -0.2, 0, -0.6]), "buttons": PackedByteArray([0, 0, 0, 0]), "hat": Vector2.ZERO}]; controls.scan()
 	if test.mode == "menu": flying = false; paused = false; setup_scene("demo"); menu.open(test.get("page", "main"))
@@ -478,6 +485,7 @@ func one_test() -> void:
 	chase = sim.basis(0); fly_at = Vector3.ZERO; cam.fov = fov; var n := int(test.get("frames", "12")); var draw := test.has("shot"); var late := int(test.get("draw", "3"))
 	for i in n: RenderingServer.render_loop_enabled = not draw or i >= n - late; await get_tree().process_frame # only the last frames are drawn; every effect here runs on game time
 	if draw: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg(test.shot, 0.93)
+	for i in (120 if test.has("clips") else 0): await get_tree().process_frame
 	print("TEST mode=%s alt=%.0f agl=%.1f ias=%.1f g=%.2f crashed=%d kills=%d hits=%d/%d left=%d planes=%d wreck=%d" % [mode, r.alt, r.agl, r.ias, r.g, r.crashed, kills, my_hits, my_shots, enemies_left, planes.size(), fx.wreck.size()])
 
 func _key(k: Key, on: bool) -> InputEventKey: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = on; return e

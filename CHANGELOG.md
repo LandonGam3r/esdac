@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0 (2026-12-28)
+- Live clips for Discord. A second small camera films the flight 8 seconds in the past, so it already knows that a kill or manoeuvre is coming. Six kinds of shots: fly-by, orbit, beside, wing, tail, and hunter or hunted in a fight. Speed, height and g are in the picture.
+- Discord lab, Live clips: Off, Highlights or Continuous, the address of your clip server, a test button, and an option to keep the last 12 clips on this PC. Nothing is filmed until there is a server or that option is on.
+- Clip server for Cloudflare (server/live-card.mjs): keeps a clip for 15 minutes. The first game that sends a clip owns it.
+- The camera cuts its own cost back in two steps when the graphics card is slow, and its cost is in the flight log.
+
 ## 0.7.2 (2026-12-28)
 - Discord lab: a button that shows a 15 second clip from the game as animated WebP, to see whether Discord plays it.
 - The intro plays three times in Discord while you are in the menu after the start. Starting a flight ends it at once. Before, it could be cut short with quick Discord updates.

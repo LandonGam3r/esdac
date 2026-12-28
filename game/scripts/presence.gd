@@ -3,7 +3,7 @@ class_name Presence extends RefCounted
 ## looked ahead to the middle of the time Discord will show them. See docs/MAINTENANCE.md.
 const TITLE := "E.S.D.A.C." ## the short name, shown in Discord
 const FULL := "E.S.D.A.C. AI Research Application"
-const VERSION := "0.7.2"
+const VERSION := "0.8.0"
 const APP_ID := "1586740208001482879" ## built-in Discord application ID; the one in the settings goes first
 const PICTURE := ["", "loop", "immelmann", "split_s", "aileron_roll", "barrel_roll", "break_turn", "sustained_turn", "zoom_climb", "steep_dive", "dive_pullout", "stall"]
 const MEDIA := "https://raw.githubusercontent.com/LandonGam3r/esdac/main/media/" ## pictures on the project's GitHub page, used once they can be reached
@@ -21,6 +21,7 @@ var peek := 0.0
 var shown := {} ## the page that is on Discord now, for the lab
 const GREET_MS := int(3 * 12670 + 2500) ## three times through media/intro.gif, and a moment for Discord to fetch it
 const CLIP := {"id": "clip", "details": "Moving clip from the game", "state": "A test of one minute", "pic": "clips/sample"} ## 15 seconds, animated WebP
+var film := {} ## the newest live clip: address, text, until when it shows
 var trial := 0 ## until when the test clip shows
 var greet := 0 ## when the intro has to end; 0 before it began, -1 when it is over
 var told := "" ## news already shown
@@ -116,6 +117,9 @@ func welcome(f: Dictionary, now: int) -> bool:
 	if greet == 0: greet = now + GREET_MS
 	return true
 
+## a new clip is on the server: show it at once, and keep it a while in case no other follows
+func show_clip(url: String, text: String, seconds: float) -> void: film = {"url": url, "text": text, "until": Time.get_ticks_msec() + int(maxf(30.0, seconds * 2.0 + 8.0) * 1000)}; wait = 0.0
+
 func tick(dt: float, g: Node) -> void:
 	check(g); wait -= dt
 	if g.flying and greet >= 0: greet = -1; wait = minf(wait, 0.0) # a flight goes first
@@ -146,6 +150,7 @@ func activity(p: Dictionary, f: Dictionary, pack: bool) -> Dictionary:
 	var card := live(f) if pic != "intro" else ""; var a := {"name": TITLE, "details": p.details, "state": p.state, "timestamps": {"start": since}, "assets": {"large_image": card if card else url.call(pic) if online else pic if pack else "logo", "large_text": "%s, version %s" % [FULL, VERSION]}}
 	if not pic in ["logo", "intro"] and (online or pack): a.assets.small_image = url.call("logo") if online else "logo"; a.assets.small_text = "Version " + VERSION
 	if p.has("party") and p.party[0] > 0: a["party"] = {"id": "fight", "size": p.party}
+	if film and Time.get_ticks_msec() < film.until and not f.replay and not pic in ["intro", "clips/sample"]: a.assets.large_image = film.url; a.details = film.text; a.state = p.details; if online: a.assets.small_image = url.call("logo"); a.assets.small_text = "Version " + VERSION
 	if f.replay and f.tempo == 1.0: var now := int(Time.get_unix_time_from_system()); a.timestamps = {"start": now - int(f.at), "end": now + int(f.of - f.at)}
 	return a
 

@@ -56,7 +56,7 @@ func trail(o: Dictionary, key: String, p: Vector3, v: Vector3, step: float, f: C
 	if n > 0 or not o.has(key): o[key] = p
 
 func throw(n: Node3D, xf: Basis, p: Vector3, v: Vector3, smoking: bool) -> void:
-	add_child(n); n.basis = xf; wreck.append([n, p, v + rv(4), rv(1).normalized(), rng.randf_range(2, 8), smoking, 0.0, {}])
+	add_child(n); Clips.mark(n, Clips.NOW); n.basis = xf; wreck.append([n, p, v + rv(4), rv(1).normalized(), rng.randf_range(2, 8), smoking, 0.0, {}])
 
 func update(dt: float, cam_vel: Vector3) -> void:
 	now += dt; pm.set_shader_parameter("now", now); pm.set_shader_parameter("world_origin", w.origin); var b := w.sim.bullets(true); var n := mini(b.size() / 3, 600); tracers.visible_instance_count = n

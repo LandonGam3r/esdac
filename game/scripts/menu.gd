@@ -101,12 +101,34 @@ func _process(_dt: float) -> void:
 		if l[1] is String: var v: float = game.controls.axis(l[1]); l[0].value = 0.0 if is_nan(v) else v
 		else: var d: Dictionary = game.controls.dev(l[1][0]); l[0].value = d.values[l[1][1]] if d and l[1][1] < d.values.size() else 0.0
 
+func _clips() -> void:
+	var c: Clips = game.clips; head("Live clips", 22); pick("Film the flight", "clips", ["Off", "Highlights", "Continuous"], [0, 1, 2]); note("A second camera films what happened 8 seconds ago, and the clip appears on your profile. Highlights: kills, hits and manoeuvres. Continuous: a new clip every 15 seconds while there is something to see. It costs some speed.")
+	var ad := LineEdit.new(); ad.placeholder_text = "https://..."; ad.text = cfg.d.clip_host; ad.size_flags_horizontal = SIZE_EXPAND_FILL; var keep := func(x: String) -> void: cfg.d.clip_host = Presence.clean_host(x); cfg.save_file()
+	ad.text_submitted.connect(func(x: String) -> void: keep.call(x); open("discord")); ad.focus_exited.connect(func() -> void: keep.call(ad.text)); var h := row("Clip server"); h.add_child(ad); btn("Test", func() -> void: keep.call(ad.text); _test_clip(), h)
+	check("Also keep the last %d clips on this PC" % Clips.KEPT, "clip_keep"); btn("Open the folder with clips", func() -> void: DirAccess.make_dir_recursive_absolute("user://clips"); OS.shell_open(ProjectSettings.globalize_path("user://clips")))
+	if c.said: note(c.said)
+
+func _tell(t: String) -> void:
+	game.clips.said = t
+	if visible and page == "discord": open.call_deferred("discord")
+func _test_clip() -> void:
+	if not game.clips.can_send(): _tell("Fill in the address first. It begins with https://"); return
+	_tell("Sending a test clip..."); var q := HTTPRequest.new(); game.add_child(q); q.request_completed.connect(_test_fetched.bind(q)); q.request(Presence.MEDIA + "clips/sample.webp")
+func _test_fetched(res: int, code: int, _h: PackedStringArray, b: PackedByteArray, q: HTTPRequest) -> void:
+	q.queue_free()
+	if res != HTTPRequest.RESULT_SUCCESS or code != 200: _tell("The test clip on GitHub cannot be reached now."); return
+	game.clips.send(b, _test_sent)
+func _test_sent(ok: bool, url: String) -> void:
+	if ok: game.presence.show_clip(url, "Test of the clip server", 15.0)
+	_tell(game.clips.said + (" It works. Look at your profile." if ok else ""))
+
 ## what Discord gets, next to what the game knows: the place to try presence ideas
 func _discord() -> void:
 	var p: Presence = game.presence; head("Discord lab"); check("Show on Discord", "discord"); pick("Update every", "discord_every", ["15 seconds", "10 seconds", "5 seconds"], [15, 10, 5]); note("Discord on this PC takes at most 5 updates in 20 seconds. News, such as a kill, goes out at once. What friends see can lag behind."); note("%s. Sent %d, accepted %d, refused %d." % [p.status(), p.count, p.pipe.accepted(), p.pipe.rejected()]); note("Pictures come from the project's GitHub page." if p.online else "The pictures on GitHub can't be reached, so only the uploaded logo is used."); if not p.online: check("The picture pack is uploaded to Discord", "discord_pack")
 	gap(4)
 	var card := PresenceCard.new(); card.presence = p; card.game = game; card.custom_minimum_size = Vector2(560, 300); box.add_child(card); note("Above: the card as Discord shows it, and a live drawing made by the game. Discord gets the closest of 216 pictures drawn in advance.")
 	btn("Show a moving clip on Discord for one minute", func() -> void: p.trial = Time.get_ticks_msec() + 60000; p.wait = 0.0; note("On its way. Look at your profile, on this PC and on your phone. It should move." if p.online else "The pictures on GitHub cannot be reached now.")); note("A test for live clips: 15 seconds, recorded in the game, as animated WebP.")
+	_clips()
 	head("Looking ahead", 22); note(p.report(cfg.d.units == "metric")); head("Pages", 22); note("They take turns: " + ", ".join(p.pages(game).map(func(x: Dictionary) -> String: return x.id)) + ". News, such as a kill or a loop, goes first.")
 	gap(4); var lv := LineEdit.new(); lv.placeholder_text = "https://..."; lv.text = cfg.d.presence_url; lv.size_flags_horizontal = SIZE_EXPAND_FILL; lv.text_submitted.connect(func(x: String) -> void: cfg.d.presence_url = Presence.clean_host(x); game.apply(); open("discord")); row("Live picture server").add_child(lv); note("Draws the picture from the web address itself, for every update. docs/MAINTENANCE.md explains how to start one. Empty: pictures drawn in advance.")
 	var ln := LineEdit.new(); ln.placeholder_text = "Built in. Fill in your own to replace it"; ln.text = cfg.d.discord_id; ln.max_length = 24; ln.size_flags_horizontal = SIZE_EXPAND_FILL; ln.text_submitted.connect(func(x: String) -> void: cfg.d.discord_id = x.strip_edges(); game.apply(); open("discord")); row("Application ID").add_child(ln); gap(); btn("Back", open.bind("main"))

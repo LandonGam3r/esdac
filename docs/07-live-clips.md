@@ -2,17 +2,24 @@
 
 **Idea (LandonGam3r).** Show the game itself in the presence: a new clip of 5 to 15 seconds each time, slightly delayed, so that it reads as a continuing stream. Cinematic views of what just happened, taking turns with the telemetry when little happens.
 
-**State:** not built. First test in 0.7.2: a ready-made clip (media/clips/sample.webp), started from the Discord lab.
+**State:** built in 0.8.0. LandonGam3r saw the test clip of 0.7.2 move on PC and phone. Discord on a second screen stands still while its window is not active, so check on another device. Not measured yet: the cost on the GTX 970, and how fast Discord shows a new clip.
 
 ## What is known
 | Question | Answer | Basis |
 |---|---|---|
-| Does the picture slot take moving pictures? | GIF yes (seen by LandonGam3r). Animated WebP yes according to Discord's documentation for web addresses | To be confirmed with the test clip |
+| Does the picture slot take moving pictures? | GIF and animated WebP: yes | Seen by LandonGam3r |
 | Real video | Not listed by Discord for this slot | Discord documentation |
 | Size of 15 s, 256 x 256, 12 pictures a second | WebP 180 to 250 KB in the sky, about 460 KB near the ground (from a 5 s sample). GIF 3.7 to 5 MB | Measured with the game's own pictures |
 | Time to pack it | about 1.3 s on one core of the build machine | Measured |
 | Upload | 12 to 31 KB a second | From the sizes |
 | Pace | one clip in 15 s stays within Discord's 5 updates in 20 s | Known limit |
+
+## Changed while building
+- Always exactly 8 seconds behind instead of drawing a stretch afterwards: the second camera stays about a kilometre from the player, so ground, trees and clouds around it are there anyway.
+- Smoke needs no recording: the graphics card moves it by its birth time, so an earlier clock gives the earlier smoke.
+- Every picture is packed on its own, without comparing it to the one before. That makes 320 x 320 clips of 15 s 0.7 to 1.1 MB, larger than the first estimate, but needs no library.
+- Host: Cloudflare KV instead of R2. R2 has to be ordered first; KV is in the free plan and removes old clips by itself.
+- No glow for the clip camera: it left white blocks in pictures this small.
 
 ## Design
 1. **Record:** the game keeps the last 20 to 30 s of states (the replay already does this).

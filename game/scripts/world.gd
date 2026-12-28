@@ -18,6 +18,7 @@ var air: ShaderMaterial
 var env: Environment
 var sun: DirectionalLight3D
 var cloud_vp: SubViewport
+var air_quad: MeshInstance3D
 var rings: Array[MeshInstance3D] = []
 var cloud_cover := 0.47
 var cloud_scale := 0.5
@@ -57,7 +58,7 @@ func setup(s: FlightSim) -> void:
 	march = ShaderMaterial.new(); march.shader = load("res://shaders/cloud_march.gdshader"); march.set_shader_parameter("shape", shape); march.set_shader_parameter("cloudmap", cm); march.set_shader_parameter("sun_dir", sun_dir)
 	var cr := ColorRect.new(); cr.set_anchors_preset(Control.PRESET_FULL_RECT); cr.material = march; cloud_vp.add_child(cr)
 	air = ShaderMaterial.new(); air.shader = load("res://shaders/air.gdshader"); air.set_shader_parameter("sun_dir", sun_dir); air.set_shader_parameter("cloud_tex", cloud_vp.get_texture()); air.render_priority = -100
-	var q := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(2, 2); q.mesh = qm; q.material_override = air; q.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6); q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.extra_cull_margin = 16384; add_child(q)
+	var q := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(2, 2); q.mesh = qm; q.material_override = air; q.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6); q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.extra_cull_margin = 16384; add_child(q); air_quad = q
 	add_child(statics); set_weather(cloud_cover)
 
 func set_weather(c: float) -> void:

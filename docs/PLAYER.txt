@@ -1,4 +1,4 @@
-E.S.D.A.C. AI RESEARCH APPLICATION 0.7.2
+E.S.D.A.C. AI RESEARCH APPLICATION 0.8.0
 
 START
 Unzip the whole folder and run ESDAC.exe.
@@ -31,6 +31,12 @@ Your fights count in their records. Your squadron is kept when you update.
 DISCORD
 Works by itself when Discord is running. Discord lab in the menu shows what is sent, and turns it off.
 In the menu after the start the intro plays three times, unless you start a flight. The pictures come from the project's page on GitHub; the game checks once at the start whether they are there.
+
+LIVE CLIPS
+Discord lab > Live clips films your flight for your Discord profile: only highlights, or a new clip every 15 seconds while there is something to see.
+It needs your own free clip server; docs/MAINTENANCE.md on the project's GitHub page explains it. Fill in its address and press Test.
+Without a server, "Also keep the last 12 clips on this PC" still makes them for you. Anyone with the address of a clip can see it for 15 minutes.
+Discord stops moving pictures while its own window is not active. Look on your phone or another PC.
 
 IF SOMETHING GOES WRONG
 Settings > Open the log folder. Send flight-log.txt and the newest file in the logs folder.
