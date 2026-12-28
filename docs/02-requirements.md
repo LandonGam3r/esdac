@@ -43,6 +43,7 @@
 | FR-28 | An undamaged computer pilot does not fly into the ground | Must | native/tests |
 | FR-29 | The structure of the wing follows the factory drawings: rib stations, webs, rivets | Must | native/tests, docs/04-p51-sources.md |
 | FR-30 | The presence opens with a moving intro in its first updates | Should | game/tools/test_settings.gd |
+| FR-34 | The intro plays three times in the menu after the start; a flight ends it | Must | game/tools/test_settings.gd |
 | FR-31 | Roll follows wartime measurements | Must | native/tests |
 | FR-32 | The propeller lever follows the throttle by the book, unless the player takes it over or turns this off | Should | game/tools/test_settings.gd |
 | FR-33 | The tone of the engine changes with its load, not only its loudness | Must | native/tests |

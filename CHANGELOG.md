@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2 (2026-12-28)
+- Discord lab: a button that shows a 15 second clip from the game as animated WebP, to see whether Discord plays it.
+- The intro plays three times in Discord while you are in the menu after the start. Starting a flight ends it at once. Before, it could be cut short with quick Discord updates.
+
 ## 0.7.1 (2026-12-28)
 - The propeller lever follows the throttle by the book (61 inHg with 3000 rpm, 46 with 2700, 36 with 2400, down to 1800). Before, it stayed at 3000 unless you used [ and ]. Can be turned off, or given its own axis, under Joystick and controls.
 - The engine sound follows the load: fuller, sharper and louder with throttle, muffled when throttled back, with crackle in the exhaust at speed.

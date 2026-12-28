@@ -3,7 +3,7 @@ class_name Presence extends RefCounted
 ## looked ahead to the middle of the time Discord will show them. See docs/MAINTENANCE.md.
 const TITLE := "E.S.D.A.C." ## the short name, shown in Discord
 const FULL := "E.S.D.A.C. AI Research Application"
-const VERSION := "0.7.1"
+const VERSION := "0.7.2"
 const APP_ID := "1586740208001482879" ## built-in Discord application ID; the one in the settings goes first
 const PICTURE := ["", "loop", "immelmann", "split_s", "aileron_roll", "barrel_roll", "break_turn", "sustained_turn", "zoom_climb", "steep_dive", "dive_pullout", "stall"]
 const MEDIA := "https://raw.githubusercontent.com/LandonGam3r/esdac/main/media/" ## pictures on the project's GitHub page, used once they can be reached
@@ -19,7 +19,10 @@ var count := 0
 var turn := 0
 var peek := 0.0
 var shown := {} ## the page that is on Discord now, for the lab
-var greet := 2 ## the moving intro is the picture of the first updates after the start
+const GREET_MS := int(3 * 12670 + 2500) ## three times through media/intro.gif, and a moment for Discord to fetch it
+const CLIP := {"id": "clip", "details": "Moving clip from the game", "state": "A test of one minute", "pic": "clips/sample"} ## 15 seconds, animated WebP
+var trial := 0 ## until when the test clip shows
+var greet := 0 ## when the intro has to end; 0 before it began, -1 when it is over
 var told := "" ## news already shown
 var asked := false ## a look ahead is on its way
 var guess := {} ## the look ahead that is being checked against what really happens
@@ -42,7 +45,7 @@ static func meter(v: float, n := 10) -> String: var k := clampi(roundi(v * n), 0
 ## are the pictures on GitHub there? Asked once at the start
 func look(host: Node) -> void:
 	if not host.cfg.d.discord: return
-	var q := HTTPRequest.new(); q.timeout = 8.0; host.add_child(q); q.request_completed.connect(func(res: int, code: int, _h: PackedStringArray, _b: PackedByteArray) -> void: online = res == HTTPRequest.RESULT_SUCCESS and code == 200; last = ""; q.queue_free())
+	var q := HTTPRequest.new(); q.timeout = 8.0; host.add_child(q); q.request_completed.connect(func(res: int, code: int, _h: PackedStringArray, _b: PackedByteArray) -> void: online = res == HTTPRequest.RESULT_SUCCESS and code == 200; last = ""; wait = 0.0; q.queue_free())
 	if q.request(MEDIA + "logo.png", [], HTTPClient.METHOD_HEAD) != OK: q.queue_free()
 
 static func commas(n: int) -> String:
@@ -106,8 +109,17 @@ static func news(f: Dictionary) -> Dictionary:
 	if f.m and f.m.kind > 0 and f.m.age < 12.0 and f.m.kind < PICTURE.size(): return {"id": "move", "key": "m%d.%d" % [f.m.kind, f.m.count[f.m.kind]], "details": f.m.name, "state": ("Up to %.1f g" % f.m.g if f.m.g > 1.5 else "At %.1f g" % f.m.g) + (", height %s%s" % ["+" if f.m.height >= 0 else "-", height(absf(f.m.height), f.metric)] if absf(f.m.height) > 30 else ""), "pic": PICTURE[f.m.kind]}
 	return {}
 
+## the intro shows in the menu after the start, until it has played three times or a flight begins
+func welcome(f: Dictionary, now: int) -> bool:
+	if f.flying or greet < 0 or greet > 0 and now >= greet: greet = -1; return false
+	if not online: return false
+	if greet == 0: greet = now + GREET_MS
+	return true
+
 func tick(dt: float, g: Node) -> void:
 	check(g); wait -= dt
+	if g.flying and greet >= 0: greet = -1; wait = minf(wait, 0.0) # a flight goes first
+	elif greet > 0 and Time.get_ticks_msec() >= greet: wait = minf(wait, 0.0)
 	var going: bool = g.flying and not g.paused and not g.planes[0].dead and not g.sim.replay_on() and g.tempo == 1.0
 	if wait < 1.0 and not asked and going: g.sim.predict(8.5); asked = true ## ready just before it is sent
 	var now := Time.get_ticks_msec(); peek -= dt; var early := {}
@@ -121,7 +133,8 @@ func tick(dt: float, g: Node) -> void:
 		if guess.is_empty(): guess = {"due": g.r.time + 7.5, "alt": a.alt, "ias": a.ias, "alt0": plain.alt, "ias0": plain.ias}
 	var n := news(f); var p: Dictionary
 	if n and n.key != told: told = n.key; p = n
-	elif greet > 0 and online: greet -= 1; p = INTRO
+	elif now < trial and online: p = CLIP
+	elif pipe.status() == 2 and welcome(f, now): p = INTRO # the same message again is not sent, so it plays on undisturbed
 	else: var L := pages(f); p = L[turn % L.size()]; turn += 1
 	shown = p; if id.is_empty(): return
 	var js := JSON.stringify(activity(p, f, g.cfg.d.discord_pack))
@@ -129,7 +142,7 @@ func tick(dt: float, g: Node) -> void:
 
 func activity(p: Dictionary, f: Dictionary, pack: bool) -> Dictionary:
 	var pic: String = p.pic; if pic.begins_with("live/") and not online: pic = "logo"
-	var url := func(n: String) -> String: return MEDIA + (n if "/" in n else ("" if n in ["logo", "intro"] else "cards/") + n) + (".gif" if n == "intro" else ".png") + "?v=" + VERSION
+	var url := func(n: String) -> String: return MEDIA + (n if "/" in n else ("" if n in ["logo", "intro"] else "cards/") + n) + (".gif" if n == "intro" else ".webp" if n.begins_with("clips/") else ".png") + "?v=" + VERSION
 	var card := live(f) if pic != "intro" else ""; var a := {"name": TITLE, "details": p.details, "state": p.state, "timestamps": {"start": since}, "assets": {"large_image": card if card else url.call(pic) if online else pic if pack else "logo", "large_text": "%s, version %s" % [FULL, VERSION]}}
 	if not pic in ["logo", "intro"] and (online or pack): a.assets.small_image = url.call("logo") if online else "logo"; a.assets.small_text = "Version " + VERSION
 	if p.has("party") and p.party[0] > 0: a["party"] = {"id": "fight", "size": p.party}
