@@ -1,8 +1,8 @@
 class_name ReplayBar extends Control
 ## The bar under a replay: time, marks for what happened, and everything needed to look around in it.
 var game: Node
-var marks := [] ## [second, kind] with kind 0 hit taken, 1 enemy hit, 2 aircraft down, 3 manoeuvre, 4 part lost
-const TINT := [Color(1, 0.35, 0.25), Color(1, 0.85, 0.35), Color(1, 1, 1), Color(0.45, 0.8, 1), Color(1, 0.55, 0.2)]
+var marks := [] ## [second, kind] with kind 0 hit taken, 1 enemy hit, 2 aircraft down, 3 manoeuvre, 4 part lost, 5 layer opened
+const TINT := [Color(1, 0.35, 0.25), Color(1, 0.85, 0.35), Color(1, 1, 1), Color(0.45, 0.8, 1), Color(1, 0.55, 0.2), Color(0.55, 1, 0.75)]
 var grab := false
 func _ready() -> void: set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE); offset_top = -180; offset_bottom = -102; visible = false
 func line() -> Rect2: return Rect2(60, 34, size.x - 120, 12)

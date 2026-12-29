@@ -56,6 +56,8 @@
 | FR-40 | Rudder, roll and pull follow wartime measurements where they exist; the rest is marked as an estimate in data/p51d.js | Must | native/tests (sideslip, answers) |
 | FR-41 | The help recovers from a spin | Should | native/tests (spin) |
 | FR-42 | A late clip never makes a queue: one upload at a time, the newest first, with its times in the log | Must | tools/test_clips.sh |
+| FR-43 | Continuous clips leave no gaps while the aircraft moves or its engine runs | Must | take-off run in game, flight log |
+| FR-44 | Clips and replays show the inside layer that was open at that moment | Must | game/tools/test_play.gd, filmed test flights |
 | NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground |
 | NFR-5 | All physics under 1 ms a frame with ten aircraft | Must | measured 0.34 ms on the build machine |
 | UP-4 | Old settings files are migrated, newer ones still load, the old file is backed up | Must | game/tools/test_settings.gd |

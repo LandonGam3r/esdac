@@ -54,6 +54,8 @@ var scale3d := 1.0
 var rng := RandomNumberGenerator.new()
 var test := {}
 var was_ground := false
+var seen := [] ## when the player opened which layer, so that a replay shows it again
+var own_layer := false ## in a replay: the player chose a layer himself
 var cutaway := 0 ## see Inside: 0 off, 1 systems, 2 stress, 3 engine
 var presence := Presence.new()
 var clips := Clips.new() ## films the flight for the presence
@@ -163,7 +165,7 @@ func add(team: int, player: bool, x: float, alt: float, z: float, tas: float, hd
 func setup_scene(m: String) -> void:
 	settle_duels(); crew.clear(); hunter = -1
 	for p in planes: p.model.queue_free()
-	planes.clear(); clips.forget(); sim.reset(); fx.clear(); mode = m; over = 0; kills = 0; parked = m == "cold"; panel.visible = false; my_hits = 0; my_shots = 0; enemies_left = -1; target_id = -1; autopilot = false; wep = false; flap = 0; gear = false; g_load = 0; cutaway = 0; told.clear(); tempo = 1.0; halted = false; bar.visible = false; bar.marks.clear(); head = Vector3.ZERO; hud.msgs.clear(); was_ground = false; sim.take_events(); sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)])
+	planes.clear(); clips.forget(); sim.reset(); fx.clear(); mode = m; over = 0; kills = 0; parked = m == "cold"; panel.visible = false; my_hits = 0; my_shots = 0; enemies_left = -1; target_id = -1; autopilot = false; wep = false; flap = 0; gear = false; g_load = 0; cutaway = 0; seen.clear(); own_layer = false; told.clear(); tempo = 1.0; halted = false; bar.visible = false; bar.marks.clear(); head = Vector3.ZERO; hud.msgs.clear(); was_ground = false; sim.take_events(); sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)])
 	var g: float = world.places.field_h
 	match m:
 		"runway", "cold":
@@ -243,15 +245,25 @@ func act(n: String) -> void:
 		"markers": cfg.d.markers = not cfg.d.markers; cfg.save_file()
 		"lead": cfg.d.lead = not cfg.d.lead; cfg.save_file()
 		"cutaway":
-			cutaway = (cutaway + 1) % 4; planes[0].model.cutaway(cutaway); Clips.mark(planes[0].model, Clips.NOW); if cutaway and view != 1: set_view(1)
+			set_layer((cutaway + 1) % 4)
+			if sim.replay_on(): own_layer = true
+			else:
+				seen.append([r.get("time", 0.0), cutaway]); if cutaway: clips.event("layer", 0, -1, "Inside: " + Inside.NAMES[cutaway]); bar.marks.append([sim.replay_time(), 5])
 			if cutaway: hud.msgs.clear(); hud.say(["", "Systems: what flows and how fast", "Stress: how hard the metal works", "Engine: every cylinder, at its real speed"][cutaway], 3)
 		"mute": snd.silent = not snd.silent
 
+func set_layer(v: int) -> void:
+	cutaway = v; planes[0].model.cutaway(v); Clips.mark(planes[0].model, Clips.NOW); if v and view != 1: set_view(1)
+func layer_at(t: float) -> int:
+	var v := 0
+	for e in seen: if e[0] <= t + 0.001: v = e[1]
+	return v
+
 func open_replay() -> void:
 	if mode == "demo" or not sim.replay_begin(): hud.say("Fly for a moment first.", 2); return
-	hud.msgs.clear(); halted = false; bar.visible = true; if autopilot: autopilot = false
+	hud.msgs.clear(); halted = false; own_layer = false; bar.visible = true; if autopilot: autopilot = false
 	replay_to(maxf(0, sim.replay_length() - 20.0)); if view == 0: set_view(1)
-func close_replay() -> void: sim.replay_end(); bar.visible = false; halted = false; tempo = 1.0; resync()
+func close_replay() -> void: sim.replay_end(); bar.visible = false; halted = false; tempo = 1.0; set_layer(seen[-1][1] if seen else 0); resync()
 func replay_to(t: float) -> void: sim.replay_seek(clampf(t, 0, sim.replay_length())); resync()
 
 ## after a jump in time: make every aircraft look the way it is at that moment
@@ -279,7 +291,8 @@ func _process(dt: float) -> void:
 		sim.set_levers(0, c.throttle, wep, flap, gear, 1.0 if parked else c.brake, c.fire, 3000.0 if wep and not c.own_prop else c.rpm); sim.set_brakes(0, 1.0 if parked else c.brake, 0.0 if parked else c.skew); if not autopilot: sim.set_trim(0, c.trim.x, c.trim.y, c.trim.z)
 		if autopilot and (absf(c.roll) > 0.3 or absf(c.pitch) > 0.3): act("autopilot")
 	if run: sim.advance(world_dt)
-	r = sim.readings(0); events(); camera(dt if run or again and not paused else 0.0); draw_planes(world_dt if run else 0.0); fx.update(world_dt if run else 0.0, sim.velocity(0) if view != 2 else Vector3.ZERO)
+	r = sim.readings(0); if again and not own_layer and layer_at(r.time) != cutaway: set_layer(layer_at(r.time))
+	events(); camera(dt if run or again and not paused else 0.0); draw_planes(world_dt if run else 0.0); fx.update(world_dt if run else 0.0, sim.velocity(0) if view != 2 else Vector3.ZERO)
 	if run and not again: rules(world_dt)
 	if run: senses(world_dt)
 	if planes.size() > 0:

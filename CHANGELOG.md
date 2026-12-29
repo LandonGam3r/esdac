@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0 (2026-12-29)
+- Live clips show the layers of F4: systems, stress and engine, each with its own camera. In Highlights, opening a layer counts as a highlight.
+- Continuous clips are now truly continuous. They used to skip everything calm, so a take-off and climb gave no clips. Only a cold aircraft standing still is skipped. The first clip of a flight is 8 seconds, so that it shows sooner.
+- A clip no longer gets lost when the window is not drawn for a moment.
+- Replays show the layer you had open at each moment, with a green mark on the time bar. Press F4 in the replay to choose one yourself.
+- The propeller hub turns in the systems and engine layers. It was filed with the fixed parts.
+
 ## 0.10.0 (2026-12-29)
 - Take-off: the rudder help no longer fights itself. Above 65 mph it corrected too hard, swung from side to side and could lose the heading altogether. It now holds one heading from standstill until the wheels leave the ground, and your pedals turn that heading. Letting go never makes a jump.
 - Tail wheel as in the manual: full rudder turns it 6 degrees (it was 17), and it swings free with the stick well forward. Tyres build their grip up with the angle instead of all at once.

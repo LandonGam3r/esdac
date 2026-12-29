@@ -40,8 +40,9 @@ func setup() -> void:
 		if not (f.begins_with("inside_") and f.ends_with(".res")): continue
 		var n := f.trim_prefix("inside_").trim_suffix(".res"); if n in ["piston", "rod", "valveI", "valveE", "gas"]: continue
 		var i := _mesh(n); add_child(i); m[n] = i
-	var O := Vector3(0, rig.cranky, 0); for n in ["crank", "pinion", "gear", "wheel1", "wheel2", "cam"]: m[n].queue_free(); m.erase(n)
+	var O := Vector3(0, rig.cranky, 0); for n in ["crank", "pinion", "gear", "hub", "wheel1", "wheel2", "cam"]: m[n].queue_free(); m.erase(n)
 	m.crank = _moving("crank", 0, [Vector4.ZERO], O, 1.0, -PI / 6); m.pinion = _moving("pinion", 0, [Vector4.ZERO], Vector3(0, rig.cranky, rig.gearz), 1.0, 0.0); m.gear = _moving("gear", 0, [Vector4.ZERO], Vector3(0, rig.propy, rig.gearz), -0.477, 0.0)
+	m.hub = _moving("hub", 0, [Vector4.ZERO], Vector3(0, rig.propy, 0), -0.477, 0.0); m.hub.multimesh.custom_aabb = AABB(Vector3(-0.4, -0.4, -4.5), Vector3(0.8, 0.8, 4.0))
 	for w in ["wheel1", "wheel2"]: var p: Array = rig[w]; m[w] = _moving(w, 0, [Vector4.ZERO], Vector3(p[0], p[1], p[2]), 5.8, 0.0)
 	m.cam = _moving("cam", 0, [Vector4.ZERO], O + dir(PI / 6) * (rig.deck + 0.118), 0.5, -PI); m.cam2 = _moving("cam", 0, [Vector4.ZERO], O + dir(-PI / 6) * (rig.deck + 0.118), 0.5, -deg_to_rad(210) - PI)
 	for side in 6: # the parts of the cylinders, by place along the crankshaft
@@ -86,7 +87,7 @@ func _materials() -> void:
 static func _alpha() -> Shader: var s := Shader.new(); s.code = load("res://shaders/stress.gdshader").code.replace("render_mode cull_disabled,", "render_mode cull_disabled, blend_mix, depth_draw_never,"); return s
 
 func show_view(v: int) -> void:
-	view = v; visible = v != OFF; var eng := ["crank", "cam", "cam2", "pinion", "gear", "wheel1", "wheel2", "bankA", "bankB", "case", "blower", "intake"]
+	view = v; visible = v != OFF; var eng := ["crank", "cam", "cam2", "pinion", "gear", "hub", "wheel1", "wheel2", "bankA", "bankB", "case", "blower", "intake"]
 	for n in m: m[n].visible = v == ENGINE and n in eng or v == SYSTEMS and not n in ["frame", "skinload"] or v == STRESS and n in ["frame", "skinload"]
 	if m.is_empty(): return
 	for a in [pistons, rods]: for q in a: q.visible = v == ENGINE or v == SYSTEMS
@@ -98,14 +99,25 @@ func show_view(v: int) -> void:
 static func heat(t: float, a: float, b: float) -> Color: var x := clampf((t - a) / (b - a), 0, 1); return Color(0.10, 0.42, 0.95).lerp(Color(0.20, 0.80, 0.50), x * 2) if x < 0.5 else Color(0.20, 0.80, 0.50).lerp(Color(1.0, 0.22, 0.06), x * 2 - 1)
 
 func update(sim: FlightSim, id: int, r: Dictionary, dt: float, want := false, tempo := 1.0) -> void:
-	if view == OFF and not want: return
-	if view == STRESS or want: data_from(sim.stress(id))
+	if view != OFF or want: apply(take(sim, id, STRESS if want else view), r, dt, dt, want)
+
+## everything a layer shows of one moment, so that a clip can show it again later
+static func take(sim: FlightSim, id: int, v: int) -> Dictionary:
+	var d := {"sys": sim.systems(id)}
+	if v == STRESS: d["stress"] = sim.stress(id)
+	if v == SYSTEMS or v == ENGINE: d["cyl"] = sim.cylinders(id)
+	if v == ENGINE: d["tr"] = sim.traces(id)
+	return d
+
+## open: how long the picture is exposed, in seconds of the flight
+func apply(d: Dictionary, r: Dictionary, dt: float, open: float, want := false) -> void:
+	if d.has("stress"): data_from(d.stress)
 	if view != SYSTEMS and view != ENGINE: return
-	var s := sim.systems(id); var turned: float = r.rpm * 6.0 * dt; if dt > 0.0: sweep = turned; moment = fposmod(moment + 0.754877, 1.0)
-	ang = fposmod(s.theta, 720.0) if not want else ang; var th := deg_to_rad(ang); var n := 1 if sweep < 1.5 else clampi(int(sweep / 6.0) + 3, 3, SAMPLES); var hp := sim.cylinders(id); var well := PackedFloat32Array(); for c in 12: well.append(clampf(hp[c * 4], 0, 1))
+	var s: Dictionary = d.sys; var turned: float = r.rpm * 6.0 * open; if dt > 0.0: sweep = turned; moment = fposmod(moment + 0.754877, 1.0)
+	ang = fposmod(s.theta, 720.0) if not want else ang; var th := deg_to_rad(ang); var n := 1 if sweep < 1.5 else clampi(int(sweep / 6.0) + 3, 3, SAMPLES); var hp: PackedFloat32Array = d.cyl; var well := PackedFloat32Array(); for c in 12: well.append(clampf(hp[c * 4], 0, 1))
 	for q in moving: q.set_shader_parameter("crank", th); q.set_shader_parameter("sweep", deg_to_rad(sweep)); q.set_shader_parameter("samples", n); q.set_shader_parameter("moment", moment); q.set_shader_parameter("health", well)
 	if view == ENGINE: # the gas in each cylinder, averaged over the same moment
-		var L: float = rig.rod; var R: float = rig.throw; var tr := sim.traces(id); var O := Vector3(0, rig.cranky, 0); var m0 := maxi(1, mini(8, n))
+		var L: float = rig.rod; var R: float = rig.throw; var tr: PackedFloat32Array = d.tr; var O := Vector3(0, rig.cranky, 0); var m0 := maxi(1, mini(8, n))
 		for c in 12:
 			var up := dir(bank(c)); var p := 0.0; var t := 0.0; var crown := 0.0
 			for i in m0: var ph := th - deg_to_rad(FIRE[c]) - deg_to_rad(sweep) * (i + 0.5) / m0; var k := (c * 180 + mini(179, int(fposmod(rad_to_deg(ph), 720.0) / 4))) * 2; p += tr[k] / m0; t += tr[k + 1] / m0; crown += (R * cos(ph) + sqrt(L * L - R * R * sin(ph) * sin(ph)) + rig.crown) / m0

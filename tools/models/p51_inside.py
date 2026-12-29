@@ -136,8 +136,8 @@ def electrics():
     for fs, bl, wl in ((186, 0, -27), (157, 0, -36.5)): drum(fs, fs + 7, bl, wl, .032, OLIVE); a, b = P3([(fs + 7, bl, wl), (fs + 13, bl, wl - 2)]); M.tube('gear_', 'metal', [a, b], .011, seg=8, col=STEEL) # motors of the two air exit doors
     drum(53, 57, -10, 3, .026, OLIVE) # blower gear solenoid, left
     # propeller: barrel, dome with its piston, governor on the nose (e)
-    lathe('gear_', 'metal', [(.06, Zs_(-8)), (.125, Zs_(-9)), (.135, Zs_(-12)), (.125, Zs_(-15)), (.092, Zs_(-16)), (.092, Zs_(-22)), (.070, Zs_(-24.5)), (0, Zs_(-25.5))], at=(0, PROPY, 0), seg=28, col=C(.58, .60, .63))
-    for k in range(4): a = k * np.pi / 2 + .4; d = np.array([np.cos(a), np.sin(a), 0]); o = np.array([0, PROPY, Zs_(-12)]); M.tube('gear_', 'metal', [o + d * .09, o + d * .235], [.074, .066], seg=16, col=C(.58, .60, .63)); M.tube('gear_', 'metal', [o + d * .235, o + d * .255], [.080, .080], seg=16, col=BRASS)
+    lathe('hub', 'metal', [(.06, Zs_(-8)), (.125, Zs_(-9)), (.135, Zs_(-12)), (.125, Zs_(-15)), (.092, Zs_(-16)), (.092, Zs_(-22)), (.070, Zs_(-24.5)), (0, Zs_(-25.5))], at=(0, 0, 0), seg=28, col=C(.58, .60, .63))
+    for k in range(4): a = k * np.pi / 2 + .4; d = np.array([np.cos(a), np.sin(a), 0]); o = np.array([0, 0, Zs_(-12)]); M.tube('hub', 'metal', [o + d * .09, o + d * .235], [.074, .066], seg=16, col=C(.58, .60, .63)); M.tube('hub', 'metal', [o + d * .235, o + d * .255], [.080, .080], seg=16, col=BRASS)
     cyl('gear_', 'metal', .034, 5.5 * IN, 11 * IN, axis='y', at=(4.5 * IN, 0, Zs_(-1.5)), seg=16, col=CAST); cyl('gear_', 'metal', .024, 11 * IN, 12.5 * IN, axis='y', at=(4.5 * IN, 0, Zs_(-1.5)), seg=16, col=BRASS)
     w = lambda L, r=.16: pipe(WIRE, L, r, seg=6)
     w([(48, -13.6, -5), (60, -14, 0), (76, -14.5, 5), (82, -8, 7), (83, 6, 4)], .28); w([(83, 9, 4), (92, 14.5, 7), (103, 15, 6)], .28); w([(208, 6, 11), (180, 13.5, 10), (140, 15.5, 6), (118, 15.6, 2)], .30); w([(113, 15.5, 2), (108, 15.2, 4)], .30) # generator to control box to bus; battery to bus

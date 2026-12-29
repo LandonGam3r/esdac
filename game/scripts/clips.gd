@@ -9,7 +9,7 @@ const LONGEST := 15.0
 const NOW := 2 ## layer of the aircraft and effects the player sees
 const THEN := 4 ## layer of the past
 const KEPT := 12 ## clips kept in the log folder
-const GOOD := {"kill": 10.0, "down": 9.0, "lost": 6.0, "hit": 3.0, "move": 4.0, "turn": 1.5} ## from 4 on it is a highlight
+const GOOD := {"kill": 10.0, "down": 9.0, "lost": 6.0, "hit": 3.0, "move": 4.0, "turn": 1.5, "layer": 4.0} ## from 4 on it is a highlight
 var g: Node
 var past := [] ## one entry for each picture, oldest first
 var news := [] ## time, kind, who, by whom, text
@@ -41,8 +41,9 @@ var last_size := 0
 var quality := 0.42
 var rng := RandomNumberGenerator.new()
 var _move := -1
+var quick := true ## the first clip of a flight is short, so that it shows soon
 
-func setup(game: Node) -> void: g = game
+func setup(game: Node) -> void: g = game; RenderingServer.frame_post_draw.connect(_drawn)
 func active() -> bool: return g.cfg.d.clips > 0 and (g.cfg.d.clip_keep or can_send())
 func can_send() -> bool: return g.cfg.d.clip_host != "" 
 static func mark(n: Node, bits: int) -> void:
@@ -72,7 +73,7 @@ func fit() -> void:
 
 ## a new flight, or a jump in time: the past is gone
 func forget() -> void:
-	past.clear(); news.clear(); clip = {}; shot = {}; _move = -1
+	past.clear(); news.clear(); clip = {}; shot = {}; _move = -1; quick = true
 	for a in ghosts: a.queue_free()
 	for k in debris: debris[k].queue_free()
 	ghosts.clear(); debris.clear()
@@ -98,10 +99,11 @@ func tick(dt: float) -> void:
 	_film(past[0]); past.pop_front()
 
 func _look() -> Dictionary:
-	var o := {"t": t, "now": g.fx.now, "p": [], "r": [g.r.ias, g.r.alt, g.r.g, g.r.agl, g.r.firing, g.r.tas]}
+	var o := {"t": t, "now": g.fx.now, "p": [], "r": [g.r.ias, g.r.alt, g.r.g, g.r.agl, g.r.firing, g.r.tas, g.r.rpm]}
 	for a in g.planes:
 		var id: int = a.id; var q: PackedFloat64Array = g.sim.position(id); var dm: Dictionary = g.dmg if id == 0 else g.sim.damage(id)
 		o.p.append([Vector3(q[0], q[1], q[2]), g.sim.basis(id), g.sim.velocity(id), g.sim.surfaces(id), g.sim.sections(id) if dm.hits > 0 or a.dead else PackedFloat32Array(), g.sim.torn(id), dm.hits, dm.fire, a.gone, a.dead])
+	if g.cutaway: o["layer"] = [g.cutaway, Inside.take(g.sim, 0, g.cutaway), g.r, g.dmg.parts]
 	o.b = g.sim.bullets(true).slice(0, 900); o.w = []
 	for w in g.fx.wreck: o.w.append([w[0].get_instance_id(), w[1], w[0].basis])
 	for w in g.fx.wreck:
@@ -117,24 +119,18 @@ func _at(time: float) -> Dictionary: ## the known picture nearest to a time
 		if past[m].t < time: a = m + 1
 		else: b = m
 	return past[a]
-## how much there is to see between now-in-the-past and a few seconds on
-func _worth(s: Dictionary) -> float:
-	var v := 0.0; for e in _ahead(s.t, s.t + 6.0): v += GOOD[e[1]]
-	for q in [s, _at(s.t + 2.5), _at(s.t + 5.0)]:
-		v += clampf((absf(q.r[2] - 1.0) - 1.2) * 0.8, 0, 2) + (1.5 if q.r[4] else 0.0) + (1.2 if q.r[3] < 90 and q.r[5] > 40 else 0.0) + clampf(absf(q.p[0][1].x.y) * 0.8 - 0.3, 0, 0.5)
-		for i in range(1, q.p.size()): if not q.p[i][8] and q.p[i][0].distance_to(q.p[0][0]) < 900: v += 0.6; break
-	return v
-
 func _film(s: Dictionary) -> void:
+	var lay := _layer(s)
 	if clip.is_empty():
 		var big := _ahead(s.t, s.t + 5.0).filter(func(e: Array) -> bool: return GOOD[e[1]] >= 4.0 or e[1] == "hit" and (e[2] == 0 or e[3] == 0)); var stream: bool = g.cfg.d.clips == 2
-		if big.is_empty() and not (stream and _worth(s) >= 2.0): return
+		if big.is_empty() and not (stream and (s.r[5] > 2.0 or s.r[6] > 30.0 or lay)): return # continuous: everything, except a cold aircraft standing still
 		if built != level: _view()
-		clip = {"from": s.t, "end": s.t + LONGEST if stream else minf(big[-1][0] + 4.5, s.t + LONGEST), "n": 0, "ms": PackedInt32Array(), "pics": [], "size": size(), "last": s.t, "left": 0, "closed": false, "lock": Mutex.new(), "text": "", "best": 0.0}; shot = {}
+		clip = {"from": s.t, "end": s.t + (8.0 if quick else LONGEST) if stream else minf(big[-1][0] + 4.5, s.t + LONGEST), "n": 0, "ms": PackedInt32Array(), "pics": [], "size": size(), "last": s.t, "left": 0, "closed": false, "lock": Mutex.new(), "text": "", "best": 0.0}; shot = {}; quick = false
 	if g.cfg.d.clips == 1: # a second kill makes it longer
 		for e in _ahead(s.t, s.t + 6.0): if GOOD[e[1]] >= 4.0: clip.end = maxf(clip.end, minf(e[0] + 4.5, clip.from + LONGEST))
 	for e in _ahead(s.t - 0.1, s.t): if GOOD[e[1]] > clip.best and _words(e) != "": clip.best = GOOD[e[1]]; clip.text = _words(e)
-	if shot.is_empty() or s.t >= shot.until: shot = _choose(s)
+	if lay and clip.text == "": clip.text = "Inside: " + Inside.NAMES[lay]
+	if shot.is_empty() or s.t >= shot.until or shot.get("layer", 0) != lay: shot = _choose(s)
 	_place(s); _aim(s); _draw(s)
 	if s.t >= clip.end: var c := clip; clip = {}; c.lock.lock(); c.closed = true; var full: bool = c.left == 0; c.lock.unlock(); if full: _pack(c)
 
@@ -143,11 +139,14 @@ func _words(e: Array) -> String:
 	match e[1]:
 		"kill": return "Shot down %s" % _name(e[2])
 		"down": return ("Shot down by %s" % _name(e[3]) if e[3] > 0 else "Crashed") if e[2] == 0 else "%s goes down" % _name(e[2]).capitalize()
-		"lost", "move", "turn": return e[4]
+		"lost", "move", "turn", "layer": return e[4]
 	return ""
+
+static func _layer(s: Dictionary) -> int: return s.layer[0] if s.has("layer") else 0
 
 func _choose(s: Dictionary) -> Dictionary:
 	var left: float = clip.end - s.t; var o := {"t0": s.t, "until": s.t + rng.randf_range(3.6, 5.2), "who": 0, "other": -1, "side": 1.0 if rng.randf() < 0.5 else -1.0, "turn": rng.randf_range(0, TAU)}; var alive := func(i: int) -> bool: return i >= 0 and i < s.p.size() and not s.p[i][8]
+	if _layer(s): o["layer"] = _layer(s); o.until = s.t + 7.5; o.turn = -PI / 2 + o.side * rng.randf_range(0.5, 1.2); o.kind = "engine" if o.layer == Inside.ENGINE else "inside"; last_shot = o.kind; return o
 	var kinds := ["flyby", "orbit", "wing", "tail", "flyby"]; var e := _ahead(s.t + 0.3, s.t + 5.5); e.sort_custom(func(a: Array, b: Array) -> bool: return GOOD[a[1]] > GOOD[b[1]])
 	if e and alive.call(e[0][2]):
 		var k: Array = e[0]; o.until = maxf(s.t + 3.2, k[0] + 2.2); o.who = k[2]
@@ -175,11 +174,13 @@ func _aim(s: Dictionary) -> void:
 		"beside": var sd := fwd.cross(Vector3.UP).normalized(); at = p + sd * shot.side * 15.0 + fwd * (7.0 - age * 2.5) + Vector3.UP * 2.0
 		"wing": at = p + b * Vector3(5.0 * shot.side, 1.15, 2.6); see = p + b * Vector3(-0.6 * shot.side, 0.35, -1.6); up = b.y; f = 68
 		"tail": at = p + b * Vector3(0.9 * shot.side, 2.3, 8.6); see = p + b * Vector3(0, 0.6, -6); up = b.y; f = 58
+		"inside": var w: float = shot.turn + age * 0.16 * shot.side; at = p + b * Vector3(cos(w) * 10.5, 3.6, sin(w) * 10.5); up = b.y; f = 52
+		"engine": var w: float = shot.turn + age * 0.14 * shot.side; see = p + b * (AircraftModel.CG + Vector3(0, 0.08, -2.05)); at = see + b * Vector3(cos(w) * 2.5, 0.75, sin(w) * 2.5); up = b.y; f = 56
 		"hunter", "hunted":
 			var h: Vector3 = s.p[shot.other][0]; var to := (p - h).normalized(); if shot.kind == "hunted": to = -to
 			var from := h if shot.kind == "hunter" else p; var sd := to.cross(Vector3.UP).normalized(); at = from - to * 21.0 + Vector3.UP * 4.2 + sd * 4.0 * shot.side; see = from + to * maxf(18.0, h.distance_to(p) * 0.55); f = 46
 	at.y = maxf(at.y, g.sim.ground(at.x, at.z) + 1.5); if see.distance_to(at) < 0.1: see = at + Vector3.FORWARD
-	eye.fov = f; var dir := (see - at).normalized(); if absf(dir.dot(up)) > 0.995: up = b.z
+	eye.near = 0.05 if shot.kind == "engine" else 0.3; eye.fov = f; var dir := (see - at).normalized(); if absf(dir.dot(up)) > 0.995: up = b.z
 	eye.global_transform = Transform3D(Basis.looking_at(dir, up), g.world.local(at.x, at.y, at.z)); shot["at"] = at; var th := tan(deg_to_rad(f) / 2.0); march.set_shader_parameter("tan_fov", Vector2(th, th)); march.set_shader_parameter("cam", at); march.set_shader_parameter("view", eye.global_basis.orthonormalized()); air.set_shader_parameter("cam_h", maxf(2.0, at.y))
 	var c: float = g.world.cloud_cover; march.set_shader_parameter("cover", c); air.set_shader_parameter("clouds", c > 0.02); march.set_shader_parameter("drift", g.world.march.get_shader_parameter("drift")); march.set_shader_parameter("frame", drawn)
 	var vel: Vector3 = v if shot.kind != "flyby" else Vector3.ZERO; var o: Vector2 = g.world.origin; var n: int = s.b.size() / 3; tracers.visible_instance_count = n
@@ -192,17 +193,28 @@ func _place(s: Dictionary) -> void:
 	for i in s.p.size():
 		var a: Array = s.p[i]; var m: AircraftModel = ghosts[i]; m.visible = not a[8]; if a[8]: continue
 		m.basis = a[1]; m.position = g.world.local(a[0].x, a[0].y, a[0].z); m.pose(a[3], 1.0 / pace)
+		if i == 0:
+			var lay := _layer(s); if m.get_meta("layer", 0) != lay: m.set_meta("layer", lay); m.cutaway(lay); mark(m, THEN)
+			if lay == Inside.ENGINE: m.parts["disc"].visible = false # it would cut through a picture this close
+			if lay: m.show_parts(s.layer[3]); m.works.apply(s.layer[1], s.layer[2], 1.0 / pace, 1.0 / 60.0)
 		if a[5] != m.torn: m.tear(a[5]); mark(m, THEN)
 		if a[4] and a[4] != m.get_meta("sc"): m.set_meta("sc", a[4]); m.damage(a[4], clampf(a[7] * 0.6, 0, 1)); m.parts["body"].set_instance_shader_parameter("hurt", clampf(a[6] * 0.012, 0, 0.5))
 	puffs.set_shader_parameter("now", s.now); puffs.set_shader_parameter("world_origin", g.world.origin); var here := {}
 	for w in s.w: here[w[0]] = true; var c: Node3D = debris.get(w[0]); if c: c.visible = true; c.basis = w[2]; c.position = g.world.local(w[1].x, w[1].y, w[1].z)
 	for id in debris.keys(): if not here.has(id) and debris[id].visible: debris[id].queue_free(); debris.erase(id)
-	var metric: bool = g.cfg.d.units == "metric"; strip.text = "%s   %s   %.1f g" % [Presence.speed(s.r[0], metric), Presence.height(s.r[1], metric), s.r[2]]
+	var metric: bool = g.cfg.d.units == "metric"; strip.text = (Inside.NAMES[_layer(s)] + "   " if _layer(s) else "") + "%s   %s   %.1f g" % [Presence.speed(s.r[0], metric), Presence.height(s.r[1], metric), s.r[2]]
 
 ## ---- from picture to file
+var drawing := [] ## pictures asked for, not drawn yet
+func _drawn() -> void:
+	if drawing.is_empty(): return
+	var last: Array = drawing.pop_back(); for o in drawing: _encode(o[0], o[1], null)
+	drawing.clear(); _grab(last[0], last[1])
+
 func _draw(s: Dictionary) -> void:
 	drawn += 1; var c := clip; var i: int = c.n; c.n += 1; c.pics.append(null); c.ms.append(clampi(roundi((s.t - c.last) * 1000.0), 20, 400) if i else int(1000.0 / pace)); c.last = s.t; c.left += 1
-	sky_vp.render_target_update_mode = SubViewport.UPDATE_ONCE; vp.render_target_update_mode = SubViewport.UPDATE_ONCE; RenderingServer.frame_post_draw.connect(_grab.bind(c, i), CONNECT_ONE_SHOT)
+	sky_vp.render_target_update_mode = SubViewport.UPDATE_ONCE; vp.render_target_update_mode = SubViewport.UPDATE_ONCE; drawing.append([c, i])
+	while drawing.size() > 3: var o: Array = drawing.pop_front(); _encode(o[0], o[1], null) # the window is not being drawn: leave the picture out, keep the clip
 	var ms := RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()); if ms > 0: cost = lerpf(cost, ms, 0.06) if cost > 0 else ms
 	if drawn % 90 == 0 and cost > 7.0 and level < 2: level += 1; cost = 0.0
 
