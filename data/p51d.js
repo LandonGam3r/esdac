@@ -26,11 +26,11 @@
     htail: { source: 'manual p.1 and figure 2 (area, span, place); tuned (incidence)', span: 4.016, area: 3.81, x: -4.78, z: -0.699, inc: -1.0 * D,
       foil: { a0: 5.6, alpha0: 0, clmax: 1.15, clmin: -1.15, cd0: 0.0075, k: 0.008, clD: 0, cm0: 0, soft: 1.6 * D }, eff: 0.52, ar: 3.8 },
     vtail: { source: 'manual p.1 and figure 2 (area, place)', height: 1.50, area: 1.86, x: -5.28, z: -1.286, inc: 0.35 * D,
-      foil: { a0: 5.6, alpha0: 0, clmax: 1.1, clmin: -1.1, cd0: 0.0075, k: 0.01, clD: 0, cm0: 0, soft: 2.2 * D }, eff: 0.58, ar: 2.2 },
-    body: { source: 'tuned', cdA: 0.207, sideArea: 5.6, sideCd: 0.75, sideX: -0.35, munkPitch: 4.2, munkYaw: 6.0, yawDamp: 95,
+      foil: { a0: 5.6, alpha0: 0, clmax: 1.1, clmin: -1.1, cd0: 0.0075, k: 0.01, clD: 0, cm0: 0, soft: 2.2 * D }, eff: 0.64 /* rudder and munkYaw below fitted to R&M 2317 figure 12: 0.65 to 0.9 degrees of rudder for a degree of sideslip with a 9% larger fin */, ar: 2.2 },
+    body: { source: 'tuned; munkYaw from R&M 2317', cdA: 0.207, sideArea: 5.6, sideCd: 0.75, sideX: -0.35, munkPitch: 4.2, munkYaw: 13.5, yawDamp: 95,
       gearCdA: 0.62, radiatorCdA: 0.0 },
     wave: { source: 'tuned', m0: 0.55, k1: 0.15, m1: 0.72, k2: 4.0 },
-    controls: { source: 'estimate', aileron: 15 * D, elevUp: 30 * D, elevDown: 20 * D, rudder: 30 * D,
+    controls: { source: 'manual p.100 to 113 (travel); estimate (what the arm can hold, speed of the hand)', aileron: 15 * D, elevUp: 30 * D, elevDown: 20 * D, rudder: 30 * D,
       /* dynamic pressure above which the pilot's arm can no longer hold full travel */
       qAileron: 10800, qElevator: 5200, qRudder: 4200, rate: 4.5 },
     engine: {

@@ -22,7 +22,7 @@ struct Section {
   double ind = 0;    // downwash angle it makes for itself, eased so that it cannot flutter from step to step
   double mom = 0;    // pitching moment for each metre of span
 };
-struct Controls { double roll = 0, pitch = 0, yaw = 0, throttle = 0.7, rpm = 3000, flap = 0, brake = 0, trimPitch = 0, trimYaw = 0, trimRoll = 0; bool wep = false, gearDown = false, fire = false; unsigned sw = FLYING; };
+struct Controls { double roll = 0, pitch = 0, yaw = 0, throttle = 0.7, rpm = 3000, flap = 0, brake = 0, skew = 0, trimPitch = 0, trimYaw = 0, trimRoll = 0; bool wep = false, gearDown = false, fire = false; unsigned sw = FLYING; };
 struct Damage {
   double engine = 1, coolant = 1, oil = 1, coolantLeak = 0, oilLeak = 0, fuelLeak[2] = {0, 0}, pilot = 1, aileron = 1, elevator = 1, rudder = 1, fire = 0; int hits = 0;
   bool engineDead = false;
@@ -189,7 +189,11 @@ private:
   void contact(double h, double gh) {
     onGround = false; if (h - gh > 12) return; auto world = [&](const V3 &r) { return pos + R.out(r); };
     if (gear > 0.95) for (const auto &g : data.wheels) { const V3 r{g.x, g.y, g.z}, p = world(r); const double pen = p.z + ground(p.x, p.y); if (pen <= 0) continue; onGround = true; const V3 v = vel + R.out(w.cross(r)); if (v.z > 6.5 && !g.tail) { crashed = Crash::Hard; return; }
-      const double N = std::max(0.0, g.k * pen + g.c * v.z), hd = std::atan2(R.m[3], R.m[0]) - (g.tail ? ctl.yaw * 0.30 * (std::hypot(v.x, v.y) < 30 ? 1 : 0.35) : 0), ch = std::cos(hd), sh = std::sin(hd), vl = v.x * ch + v.y * sh, vs = -v.x * sh + v.y * ch, fl = -N * (0.022 + (g.brake ? 0.42 * ctl.brake : 0)) * clampd(vl / 0.4, -1, 1), fs = -N * (g.tail ? 0.6 : 0.75) * clampd(vs / 1.6, -1, 1); push(R.in({fl * ch - fs * sh, fl * sh + fs * ch, -N}), r); }
+      // tail wheel: 30 degrees of rudder turn it 6 (manual p.130). A roller on the elevator horn lets it swing free when the stick is well forward
+      const double held = g.tail ? 1 - clampd((-defl[1] - 0.45) / 0.25, 0, 1) : 1, steer = g.tail ? defl[2] * data.ctl.rudder / 5 * held : 0, side = g.y > 0 ? 1 - std::max(0.0, -ctl.skew) : 1 - std::max(0.0, ctl.skew); // skew: how much more one wheel brakes, right is positive
+      const double N = std::max(0.0, g.k * pen + g.c * v.z), hd = std::atan2(R.m[3], R.m[0]) - steer, ch = std::cos(hd), sh = std::sin(hd), vl = v.x * ch + v.y * sh, vs = -v.x * sh + v.y * ch, fl = -N * (0.022 + (g.brake ? 0.42 * ctl.brake * side : 0)) * clampd(vl / 0.4, -1, 1);
+      // a rolling tyre grips more the further it is turned from its path, up to about 9 degrees
+      const double fs = -N * (g.tail ? 0.6 * (0.05 + 0.95 * held) : 0.75) * std::tanh(vs / std::max(0.5, 0.11 * std::fabs(vl))); push(R.in({fl * ch - fs * sh, fl * sh + fs * ch, -N}), r); }
     for (const V3 &r : data.hard) { if (std::fabs(r.y) > 5 && sec[(r.y > 0 ? data.wing.sections : 0) + data.wing.sections - 1].gone) continue; const V3 p = world(r); const double g = ground(p.x, p.y); if (p.z + g > 0) { crashed = g <= 0.01 ? Crash::Sea : r.x > 2 ? Crash::Nose : std::fabs(r.y) > 5 ? Crash::Wing : Crash::Ground; return; } }
   }
 };

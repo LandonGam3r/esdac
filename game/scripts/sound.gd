@@ -3,7 +3,7 @@ class_name Sound extends Node
 const RATE := 44100
 var sim: FlightSim
 var gens := []
-var shots: Array[AudioStreamWAV] = []
+var shots := [] ## five of each kind: own guns inside, guns outside, guns far away, explosions, hits on our own metal
 var gun: AudioStreamPlayer
 var far_gun: AudioStreamPlayer
 var hit: AudioStreamPlayer
@@ -17,7 +17,7 @@ func setup(s: FlightSim) -> void:
 	sim = s
 	for i in 2:
 		var g := AudioStreamGenerator.new(); g.mix_rate = RATE; g.buffer_length = 0.12; var p := AudioStreamPlayer.new(); p.stream = g; p.volume_db = -80; add_child(p); p.play(); gens.append({"p": p, "id": -1})
-	for i in 5: shots.append(_wav(sim.shot_noise(i + 1, int(RATE * 0.35), RATE)))
+	for k in 5: shots.append(range(6 if k < 2 else 4).map(func(i: int) -> AudioStreamWAV: return _wav(sim.shot_noise(k, i + 1, RATE))))
 	gun = _pl(18, -4); far_gun = _pl(12, -14); hit = _pl(8, -5); boom = _pl(4, 0); tick_ = _pl(3, -12); var ck := PackedVector2Array(); for i in 1500: var q := i / float(RATE); var y := (rng.randf() * 2 - 1) * exp(-q * 900) * 0.8 + sin(q * TAU * 1900) * exp(-q * 320) * 0.35 + (0.5 * sin(q * TAU * 1300) * exp(-(q - 0.012) * 400) if q > 0.012 else 0.0); ck.append(Vector2(y, y))
 	tick_.stream = _wav(ck)
 
@@ -31,15 +31,20 @@ func _wav(f: PackedVector2Array) -> AudioStreamWAV:
 
 func master(v: float) -> void: AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.0001))); AudioServer.set_bus_mute(0, v <= 0.001)
 
-func _hit(p: AudioStreamPlayer, pitch: float, db: float) -> void:
+func _hit(p: AudioStreamPlayer, kind: int, pitch: float, db: float) -> void:
 	if silent: return
-	p.stream = shots[rng.randi() % shots.size()]; p.pitch_scale = pitch * rng.randf_range(0.94, 1.06); p.volume_db = db; p.play()
+	p.stream = shots[kind][rng.randi() % shots[kind].size()]; p.pitch_scale = pitch * rng.randf_range(0.94, 1.06); p.volume_db = db; p.play()
 
 func click() -> void: if not silent: tick_.pitch_scale = rng.randf_range(0.9, 1.1); tick_.play()
-func own_gun(inside: bool) -> void: _hit(gun, 0.85 if inside else 1.0, -9.0 if inside else -5.0)
-func other_gun(dist: float) -> void: _hit(far_gun, clampf(0.9 - dist / 3000.0, 0.4, 0.9), -8.0 - dist / 55.0)
-func struck() -> void: _hit(hit, 1.7, -4.0)
-func bang(dist: float) -> void: _hit(boom, clampf(0.32 - dist / 9000.0, 0.14, 0.32), 5.0 - dist / 90.0)
+func own_gun(inside: bool) -> void: _hit(gun, 0 if inside else 1, 1.0, -7.0 if inside else -8.0)
+func other_gun(dist: float) -> void: _hit(far_gun, 1 if dist < 180.0 else 2, clampf(1.0 - dist / 6000.0, 0.7, 1.0), -9.0 - dist / 60.0)
+func struck() -> void: _hit(hit, 4, 1.0, -4.0)
+func bang(dist: float) -> void: _hit(boom, 3, clampf(1.0 - dist / 9000.0, 0.7, 1.0), 2.0 - dist / 90.0)
+
+## where the ear is: in front of or behind the aircraft, left or right of it, and how long the ground takes to send the sound back
+func ear(id: int, model: Node3D, cam: Camera3D, ground: float) -> void:
+	var v := cam.global_position - model.global_position; var d := maxf(v.length(), 1.0); var u := v / d; var b := model.global_basis.orthonormalized(); var h := maxf(cam.global_position.y - ground, 0.5); var up := maxf(model.global_position.y - ground, 0.5)
+	sim.set_ear(id, u.dot(-b.z), u.dot(b.x), -u.dot(cam.global_basis.x), d, 2.0 * h * up / (d * 340.0) if h < 80.0 else 0.0)
 
 ## engines: list of [aircraft id, distance, inside]
 ## what reaches the ear now left the aircraft a moment ago: distance and speed of approach are read back from that moment

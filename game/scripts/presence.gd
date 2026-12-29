@@ -3,7 +3,7 @@ class_name Presence extends RefCounted
 ## looked ahead to the middle of the time Discord will show them. See docs/MAINTENANCE.md.
 const TITLE := "E.S.D.A.C." ## the short name, shown in Discord
 const FULL := "E.S.D.A.C. AI Research Application"
-const VERSION := "0.9.0"
+const VERSION := "0.10.0"
 const APP_ID := "1586740208001482879" ## built-in Discord application ID; the one in the settings goes first
 const PICTURE := ["", "loop", "immelmann", "split_s", "aileron_roll", "barrel_roll", "break_turn", "sustained_turn", "zoom_climb", "steep_dive", "dive_pullout", "stall"]
 const MEDIA := "https://raw.githubusercontent.com/LandonGam3r/esdac/main/media/" ## pictures on the project's GitHub page, used once they can be reached
@@ -120,7 +120,7 @@ func welcome(f: Dictionary, now: int) -> bool:
 	return true
 
 ## a new clip is on the server: show it at once, and keep it a while in case no other follows
-func show_clip(url: String, text: String, seconds: float) -> void: film = {"url": url, "text": text, "until": Time.get_ticks_msec() + int(maxf(30.0, seconds * 2.0 + 8.0) * 1000)}; wait = 0.0
+func show_clip(url: String, text: String, seconds: float) -> void: film = {"url": url, "text": text, "at": Time.get_ticks_msec(), "until": Time.get_ticks_msec() + int(maxf(30.0, seconds * 2.0 + 8.0) * 1000)}; wait = 0.0
 
 func tick(dt: float, g: Node) -> void:
 	check(g); wait -= dt
@@ -132,7 +132,8 @@ func tick(dt: float, g: Node) -> void:
 	if wait > 0.0 and peek <= 0.0 and going: peek = 0.5; early = news(facts(g))
 	if early and early.key == told: early = {} # news does not wait for its turn
 	sent = sent.filter(func(t: int) -> bool: return now - t < 20000)
-	if wait > 0 and early.is_empty() or sent.size() >= 4: return
+	var fresh: bool = film and not film.get("shown", false) # a new clip keeps one of Discord's few updates free for itself
+	if wait > 0 and early.is_empty() or sent.size() >= (4 if fresh or not (film and now < film.until) else 3): return
 	var every: float = g.cfg.d.discord_every; wait = every; var f := facts(g); var plain: Dictionary = f.r; var a: Dictionary = g.sim.prediction() if asked else {}; asked = false
 	if a and going and a.alive:
 		f.r = f.r.duplicate(); for k in ["alt", "ias", "heading", "g", "pitch", "roll"]: f.r[k] = a[k]
@@ -145,6 +146,7 @@ func tick(dt: float, g: Node) -> void:
 	shown = p; if id.is_empty(): return
 	var js := JSON.stringify(activity(p, f, g.cfg.d.discord_pack))
 	if js != last: last = js; pipe.show(js); count += 1; sent.append(now)
+	if fresh and film.url in js: film.shown = true; g.note("clip shown to Discord %.1f s after its upload" % ((now - film.at) / 1000.0))
 
 func activity(p: Dictionary, f: Dictionary, pack: bool) -> Dictionary:
 	var pic: String = p.pic; if pic.begins_with("live/") and not online: pic = "logo"

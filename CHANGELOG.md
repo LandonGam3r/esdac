@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.0 (2026-12-29)
+- Take-off: the rudder help no longer fights itself. Above 65 mph it corrected too hard, swung from side to side and could lose the heading altogether. It now holds one heading from standstill until the wheels leave the ground, and your pedals turn that heading. Letting go never makes a jump.
+- Tail wheel as in the manual: full rudder turns it 6 degrees (it was 17), and it swings free with the stick well forward. Tyres build their grip up with the angle instead of all at once.
+- Toe brakes: left and right pedal each brake their own wheel. With the brake key, the pedals choose the wheel.
+- Rudder in flight measured against R&M 2317: 0.67 to 0.82 degrees of rudder for a degree of sideslip, in line with the wartime test. It was 1.1 to 1.3, so the rudder was too weak and the aircraft too stiff.
+- With help on, a pull builds up faster: 3.5 g after 0.4 seconds instead of 0.7. The help also recovers from a spin by itself, which the aircraft can now really get into.
+- New sound of engine, propeller, guns, hits and explosions, still made from the simulation. Twelve exhaust stubs each with their own place and jet, propeller noise that depends on blade tip speed and on where you stand, the blower at its true pitch, a cockpit that muffles and answers, stereo, and the echo of the ground in a low pass.
+- Clouds are no longer drawn finer than the picture under them, and give way first when the graphics card is behind. Live clips drop from 12 to 8 pictures a second while the game runs slowly.
+- Live clips are sent one at a time; when the line is slow, the newest replaces the one waiting. The flight log now says how long each clip waited, how long it travelled and how old it is.
+
 ## 0.9.0 (2026-12-28)
 - Starting the engine as in the wartime manual: battery, fuel, booster pump, priming, ignition, starter, mixture. By one key (I) or by hand on a switch panel (O) that says what comes next. Too little priming, too much, a weak battery or one magneto off all have their real effect.
 - New in the menu: Start with a cold engine. The engine can also be stopped, and restarted in the air.

@@ -17,6 +17,9 @@ func run() -> void:
 	g.cfg.d.clip_host = OS.get_environment("CLIP_HOST"); var got := []; c.send(d, func(good: bool, url: String) -> void: got.append([good, url]))
 	while got.is_empty(): await process_frame
 	ok("the clip arrives: " + c.said, got[0][0]); var q := HTTPRequest.new(); root.add_child(q); q.request(got[0][1]); var r: Array = await q.request_completed; ok("and comes back unchanged", r[1] == 200 and r[3] == d)
+	var seen := []; c.ready_to_show.connect(func(_u: String, t: String, _l: float) -> void: seen.append(t)); for n in ["one", "two", "three"]: c._offer(d, n, 15.0)
+	while seen.size() < 2 or c.busy: await process_frame
+	ok("clips go one at a time and a late one makes way for the newest", seen == ["one", "three"] and c.skipped == 1 and "upload" in g.said)
 	var own: String = g.cfg.d.clip_key; g.cfg.d.clip_key = Clips.new_key(); got.clear(); c.send(d, func(good: bool, url: String) -> void: got.append([good, url]))
 	while got.is_empty(): await process_frame
 	ok("another key is refused: " + c.said, not got[0][0]); ok("the key never reaches the log", not own in g.said and not g.cfg.d.clip_key in g.said and own.length() == 48)

@@ -276,16 +276,20 @@ func _process(dt: float) -> void:
 		controls.update(dt); var c := controls
 		if not autopilot and planes[0].get("auto") == null: sim.set_controls(0, c.roll, c.pitch, c.yaw, cfg.d.assist)
 		if parked and (c.throttle > 0.22 or not r.get("on_ground", true)): parked = false; hud.say("Brakes off", 2)
-		sim.set_levers(0, c.throttle, wep, flap, gear, 1.0 if parked else c.brake, c.fire, 3000.0 if wep and not c.own_prop else c.rpm); if not autopilot: sim.set_trim(0, c.trim.x, c.trim.y, c.trim.z)
+		sim.set_levers(0, c.throttle, wep, flap, gear, 1.0 if parked else c.brake, c.fire, 3000.0 if wep and not c.own_prop else c.rpm); sim.set_brakes(0, 1.0 if parked else c.brake, 0.0 if parked else c.skew); if not autopilot: sim.set_trim(0, c.trim.x, c.trim.y, c.trim.z)
 		if autopilot and (absf(c.roll) > 0.3 or absf(c.pitch) > 0.3): act("autopilot")
 	if run: sim.advance(world_dt)
 	r = sim.readings(0); events(); camera(dt if run or again and not paused else 0.0); draw_planes(world_dt if run else 0.0); fx.update(world_dt if run else 0.0, sim.velocity(0) if view != 2 else Vector3.ZERO)
 	if run and not again: rules(world_dt)
 	if run: senses(world_dt)
 	if planes.size() > 0:
-		var order := planes.filter(func(p: Dictionary) -> bool: return p.id != 0 and not p.gone).map(func(p: Dictionary) -> Array: return [p.id, p.model.global_position.distance_to(cam.global_position), false]); order.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1]); order.push_front([0, 0.0 if view == 0 else planes[0].model.global_position.distance_to(cam.global_position), view == 0]); snd.update(order.slice(0, 2), run, tempo, world_dt)
+		var order := planes.filter(func(p: Dictionary) -> bool: return p.id != 0 and not p.gone).map(func(p: Dictionary) -> Array: return [p.id, p.model.global_position.distance_to(cam.global_position), false]); order.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1]); order.push_front([0, 0.0 if view == 0 else planes[0].model.global_position.distance_to(cam.global_position), view == 0]); order = order.slice(0, 2)
+		for o in order: if not o[2]: snd.ear(o[0], planes.filter(func(p: Dictionary) -> bool: return p.id == o[0])[0].model, cam, cam_ground())
+		snd.update(order, run, tempo, world_dt)
 	if run and flying and not again: clips.tick(world_dt)
 	cough(); panel.tick(); performance(real); hud.tick(dt)
+
+func cam_ground() -> float: var c := cam.global_position; return sim.ground(c.x + world.origin.x, c.z + world.origin.y)
 
 ## smoke from the exhausts while the engine coughs into life, and the steps of the automatic start
 func cough() -> void:
@@ -421,11 +425,14 @@ func events() -> void:
 		if not again: settle(a.id if a.id else -1); clips.event("kill" if a.id and sim.score(0).x > kills else "down", a.id, 0 if a.id and sim.score(0).x > kills else hunter if a.id == 0 else -1)
 
 ## frame times go to a small log, and the picture is drawn a little coarser when it falls behind
+var clouds_ms := 0.0
+var card_ms := 0.0
 func performance(real: float) -> void:
 	drawn += 1; if drawn in [1, 3, 10, 60, 300]: mark(true, "starting, %d frames drawn" % drawn if drawn < 300 else "")
 	mark_t += real; if mark_t > 5 and drawn > 300: mark_t = 0; mark(true)
 	var vr := get_viewport().get_viewport_rid(); gpu = maxf(gpu * 0.995, RenderingServer.viewport_get_measured_render_time_gpu(vr)); cpu = maxf(cpu * 0.995, RenderingServer.viewport_get_measured_render_time_cpu(vr) + RenderingServer.get_frame_setup_time_cpu())
 	presence.tick(real, self); training(real)
+	clouds_ms = lerpf(clouds_ms, world.cloud_ms(), 0.03); card_ms = lerpf(card_ms, RenderingServer.viewport_get_measured_render_time_gpu(vr), 0.03)
 	hud.frame_ms = lerpf(hud.frame_ms, real * 1000, 0.08); if not flying or paused: return
 	frames.append(real * 1000); log_t += real; if log_t > 20: write_log()
 	if not cfg.d.auto_res or test: return
@@ -434,16 +441,17 @@ func performance(real: float) -> void:
 	var vp := get_viewport(); var s := vp.scaling_3d_scale
 	if slow > 3 and s <= 0.605 and relief < 3: relief += 1; cut_back(); slow = 0
 	elif fast > 25 and relief > 0: relief -= 1; cut_back(); fast = 0
+	clips.pace = 12.0 if hud.frame_ms < 19.0 else 8.0 if hud.frame_ms > 22.0 else clips.pace
 	if slow > 1.5 and s > 0.605: vp.scaling_3d_scale = maxf(0.6, s - 0.07); slow = 0
 	elif fast > 25 and s < scale3d: vp.scaling_3d_scale = minf(scale3d, s + 0.07); fast = 0
 
 func cut_back() -> void:
-	var k: float = [1.0, 0.7, 0.5, 0.35][relief]; var q: int = clampi(cfg.d.quality, 0, 3); scenery.tree_range = maxf(1800, [2600.0, 3800.0, 5200.0, 7500.0][q] * k); scenery.layers[1].r = scenery.tree_range; world.march.set_shader_parameter("steps", maxi(24, int([30, 40, 56, 72][q] * k)))
+	var k: float = [1.0, 0.7, 0.5, 0.35][relief]; var q: int = clampi(cfg.d.quality, 0, 3); scenery.tree_range = maxf(1800, [2600.0, 3800.0, 5200.0, 7500.0][q] * k); scenery.layers[1].r = scenery.tree_range; world.ease = [1.0, 0.9, 0.8, 0.7][relief]; world.march.set_shader_parameter("steps", maxi(20, int([30, 40, 56, 72][q] * k)))
 
 func write_log() -> void:
 	if frames.size() < 30: return
 	var a := frames.duplicate(); a.sort(); var sum := 0.0; for x in a: sum += x
-	note("%s view %d quality %d relief %d scale %.2f window %s | average %.1f ms, middle %.1f, slowest 1%% %.1f, worst %.1f | height %d m, aircraft %d, sound gaps %d, graphics memory %d MB, slowest: card %.1f ms, processor %.1f ms, clips %d at %.1f ms" % [mode, view, cfg.d.quality, relief, get_viewport().scaling_3d_scale, get_window().size, sum / a.size(), a[a.size() / 2], a[int(a.size() * 0.99)], a[-1], roundi(r.agl), planes.size(), snd.starved, vram(), gpu, cpu, clips.made, clips.cost]); frames.clear(); log_t = 0
+	note("%s view %d quality %d relief %d scale %.2f window %s | average %.1f ms, middle %.1f, slowest 1%% %.1f, worst %.1f | height %d m, aircraft %d, sound gaps %d, graphics memory %d MB, usual: picture %.1f ms, clouds %.1f ms, rudder help %s, slowest: card %.1f ms, processor %.1f ms, clips %d at %.1f ms" % [mode, view, cfg.d.quality, relief, get_viewport().scaling_3d_scale, get_window().size, sum / a.size(), a[a.size() / 2], a[int(a.size() * 0.99)], a[-1], roundi(r.agl), planes.size(), snd.starved, vram(), card_ms, clouds_ms, cfg.d.assist, gpu, cpu, clips.made, clips.cost]); frames.clear(); log_t = 0
 
 func vram() -> int: return int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576)
 

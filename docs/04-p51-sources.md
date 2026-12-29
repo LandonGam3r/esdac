@@ -15,7 +15,7 @@ Microfilm of North American Aviation drawings for the P-51B, 733 frames, supplie
 
 **Still missing:** the skin drawings (102-14030, -14034, -14035, -14038, -14701) for sheet thickness, the fuselage assemblies (102-31...) for frames and longerons, tail surfaces (102-2...), and anything drawn for the D alone (canopy, rear deck, 106- and 109- numbers). The set stops at 102-14005, so a later reel should hold them.
 
-**Measurements used:** R&M 2359 (ailerons on a model Mustang wing: lift per radian of aileron 0.70, half of it lost between Mach 0.71 and 0.78) and NACA's flight tests of new ailerons on the XP-51 (roll helix 0.08 at 17 degrees). **To compare next:** R&M 2317, pedal force and rudder angle against sideslip.
+**Measurements used:** R&M 2359 (ailerons on a model Mustang wing: lift per radian of aileron 0.70, half of it lost between Mach 0.71 and 0.78) and NACA's flight tests of new ailerons on the XP-51 (roll helix 0.08 at 17 degrees). **R&M 2317, figure 12** (P-51D with a 9% larger fin, 46 inHg, 2700 rpm): 0.65 degrees of rudder for a degree of sideslip at 140 mph, about 0.9 at 330. Ours, with the standard fin: 0.67 at 148, 0.76 at 243, 0.82 at 335 (since 0.10.0). **Manual p.104 to 113 and 130:** travel of aileron 10, 12 or 15, elevator 30 up and 20 down, rudder 30, tail wheel 6 degrees. **To compare next:** pedal force (about 5 lb for a degree at 150 mph, 22 at 300, 38 at 400). **Still estimates:** moments of inertia, stick forces, speed of the pilot's hand, tyres.
 
 **Known gap:** our fin is set at 0.35 degrees (tuned for the simple slipstream model); the drawing says 1 degree.
 

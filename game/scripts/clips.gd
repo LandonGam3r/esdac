@@ -3,7 +3,7 @@ class_name Clips extends Node3D
 ## already knows that a kill or a loop is coming and can stand in the right place. The past is drawn with its own
 ## aircraft on a layer that the player's camera cannot see. See docs/07-live-clips.md.
 signal ready_to_show(url: String, text: String, seconds: float)
-const RATE := 12.0 ## pictures a second
+var pace := 12.0 ## pictures a second, fewer while the game itself runs slowly
 const DELAY := 8.0
 const LONGEST := 15.0
 const NOW := 2 ## layer of the aircraft and effects the player sees
@@ -89,11 +89,12 @@ func tick(dt: float) -> void:
 		if past: forget()
 		return
 	t += dt; if t < next: return
-	next = maxf(next + 1.0 / RATE, t); if vp == null: _build()
+	next = maxf(next + 1.0 / pace, t); if vp == null: _build()
 	var mv: Dictionary = g.sim.moves(); var k: int = mv.count[mv.kind] * 100 + mv.kind if mv.kind > 0 else 0
 	if _move >= 0 and k != _move and mv.kind > 0 and mv.age < 1.0: event("turn" if "turn" in mv.name.to_lower() else "move", 0, -1, mv.name)
 	_move = k; past.append(_look()); news = news.filter(func(e: Array) -> bool: return e[0] > t - DELAY - LONGEST - 6.0)
-	if past.size() < int(DELAY * RATE): return
+	if past[0].t > t - DELAY: return
+	while past.size() > 1 and past[1].t <= t - DELAY: past.pop_front()
 	_film(past[0]); past.pop_front()
 
 func _look() -> Dictionary:
@@ -110,7 +111,12 @@ func _look() -> Dictionary:
 ## ---- the director
 func _ahead(from: float, to: float) -> Array: return news.filter(func(e: Array) -> bool: return e[0] >= from and e[0] <= to)
 func _at(time: float) -> Dictionary: ## the known picture nearest to a time
-	var i := clampi(roundi((time - past[0].t) * RATE), 0, past.size() - 1); return past[i]
+	var a := 0; var b := past.size() - 1
+	while a < b:
+		var m := (a + b) / 2
+		if past[m].t < time: a = m + 1
+		else: b = m
+	return past[a]
 ## how much there is to see between now-in-the-past and a few seconds on
 func _worth(s: Dictionary) -> float:
 	var v := 0.0; for e in _ahead(s.t, s.t + 6.0): v += GOOD[e[1]]
@@ -185,7 +191,7 @@ func _place(s: Dictionary) -> void:
 		var m := AircraftModel.new(); add_child(m); m.setup(false, Color(1, 1, 1) if g.planes[ghosts.size()].team == 0 else Color(0.62, 0.05, 0.03)); mark(m, THEN); m.set_meta("sc", PackedFloat32Array()); ghosts.append(m)
 	for i in s.p.size():
 		var a: Array = s.p[i]; var m: AircraftModel = ghosts[i]; m.visible = not a[8]; if a[8]: continue
-		m.basis = a[1]; m.position = g.world.local(a[0].x, a[0].y, a[0].z); m.pose(a[3], 1.0 / RATE)
+		m.basis = a[1]; m.position = g.world.local(a[0].x, a[0].y, a[0].z); m.pose(a[3], 1.0 / pace)
 		if a[5] != m.torn: m.tear(a[5]); mark(m, THEN)
 		if a[4] and a[4] != m.get_meta("sc"): m.set_meta("sc", a[4]); m.damage(a[4], clampf(a[7] * 0.6, 0, 1)); m.parts["body"].set_instance_shader_parameter("hurt", clampf(a[6] * 0.012, 0, 0.5))
 	puffs.set_shader_parameter("now", s.now); puffs.set_shader_parameter("world_origin", g.world.origin); var here := {}
@@ -195,7 +201,7 @@ func _place(s: Dictionary) -> void:
 
 ## ---- from picture to file
 func _draw(s: Dictionary) -> void:
-	drawn += 1; var c := clip; var i: int = c.n; c.n += 1; c.pics.append(null); c.ms.append(clampi(roundi((s.t - c.last) * 1000.0), 20, 400) if i else int(1000.0 / RATE)); c.last = s.t; c.left += 1
+	drawn += 1; var c := clip; var i: int = c.n; c.n += 1; c.pics.append(null); c.ms.append(clampi(roundi((s.t - c.last) * 1000.0), 20, 400) if i else int(1000.0 / pace)); c.last = s.t; c.left += 1
 	sky_vp.render_target_update_mode = SubViewport.UPDATE_ONCE; vp.render_target_update_mode = SubViewport.UPDATE_ONCE; RenderingServer.frame_post_draw.connect(_grab.bind(c, i), CONNECT_ONE_SHOT)
 	var ms := RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()); if ms > 0: cost = lerpf(cost, ms, 0.06) if cost > 0 else ms
 	if drawn % 90 == 0 and cost > 7.0 and level < 2: level += 1; cost = 0.0
@@ -237,9 +243,21 @@ func _done(d: PackedByteArray, text: String, long: float) -> void:
 		DirAccess.make_dir_recursive_absolute("user://clips"); var f := FileAccess.open("user://clips/clip-%s.webp" % Time.get_datetime_string_from_system().replace(":", "-"), FileAccess.WRITE); if f: f.store_buffer(d); f.close()
 		var l := Array(DirAccess.get_files_at("user://clips")).filter(func(n: String) -> bool: return n.begins_with("clip-") and n.ends_with(".webp")); l.sort()
 		for n in l.slice(0, maxi(0, l.size() - KEPT)): DirAccess.remove_absolute("user://clips/" + n)
-	if can_send(): send(d, _arrived.bind(text, long))
+	if can_send(): _offer(d, text, long)
 
-func _arrived(ok: bool, url: String, text: String, long: float) -> void: if ok: ready_to_show.emit(url, text, long)
+## one clip travels at a time. When the line is slower than the clips, the waiting one is replaced by the newer: Discord always gets the latest, never a queue
+var busy := false
+var waiting := []
+var skipped := 0
+func _offer(d: PackedByteArray, text: String, long: float) -> void:
+	var c := [d, text, long, Time.get_ticks_msec(), made]
+	if busy: skipped += 1 if waiting else 0; waiting = c; return
+	_go(c)
+func _go(c: Array) -> void: busy = true; var t0 := Time.get_ticks_msec(); send(c[0], _arrived.bind(c, t0))
+func _arrived(ok: bool, url: String, c: Array, t0: int) -> void:
+	busy = false; var now := Time.get_ticks_msec()
+	if ok: g.note("clip %d sent: waited %.1f s, upload %.1f s, %d KB, skipped so far %d. Its first picture is now %.0f s old" % [c[4], (t0 - c[3]) / 1000.0, (now - t0) / 1000.0, c[0].size() / 1024, skipped, DELAY + c[2] + (now - c[3]) / 1000.0]); ready_to_show.emit(url, c[1], c[2])
+	if waiting: var w := waiting; waiting = []; _go(w)
 
 ## the key is made by the game itself; the first game that sends a clip owns the server
 func key() -> String:

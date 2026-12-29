@@ -22,6 +22,7 @@ var air_quad: MeshInstance3D
 var rings: Array[MeshInstance3D] = []
 var cloud_cover := 0.47
 var cloud_scale := 0.5
+var ease := 1.0 ## less than 1 while the graphics card cannot keep up
 var time := 0.0
 var _frame := 0
 var _sky_h := -1e9
@@ -54,12 +55,14 @@ func setup(s: FlightSim) -> void:
 	for l in LEVELS + 1:
 		var m := MeshInstance3D.new(); m.mesh = gm; m.material_override = land; m.custom_aabb = AABB(Vector3(-2e5, -200, -2e5), Vector3(4e5, 1200, 4e5)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.extra_cull_margin = 16384; add_child(m); rings.append(m)
 	# clouds: marched small in their own view, then laid over the picture together with the haze
-	cloud_vp = SubViewport.new(); cloud_vp.use_hdr_2d = true; cloud_vp.transparent_bg = true; cloud_vp.disable_3d = true; cloud_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; cloud_vp.size = Vector2i(800, 450); add_child(cloud_vp)
+	cloud_vp = SubViewport.new(); cloud_vp.use_hdr_2d = true; cloud_vp.transparent_bg = true; cloud_vp.disable_3d = true; cloud_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; cloud_vp.size = Vector2i(800, 450); add_child(cloud_vp); RenderingServer.viewport_set_measure_render_time(cloud_vp.get_viewport_rid(), true)
 	march = ShaderMaterial.new(); march.shader = load("res://shaders/cloud_march.gdshader"); march.set_shader_parameter("shape", shape); march.set_shader_parameter("cloudmap", cm); march.set_shader_parameter("sun_dir", sun_dir)
 	var cr := ColorRect.new(); cr.set_anchors_preset(Control.PRESET_FULL_RECT); cr.material = march; cloud_vp.add_child(cr)
 	air = ShaderMaterial.new(); air.shader = load("res://shaders/air.gdshader"); air.set_shader_parameter("sun_dir", sun_dir); air.set_shader_parameter("cloud_tex", cloud_vp.get_texture()); air.render_priority = -100
 	var q := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(2, 2); q.mesh = qm; q.material_override = air; q.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6); q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.extra_cull_margin = 16384; add_child(q); air_quad = q
 	add_child(statics); set_weather(cloud_cover)
+
+func cloud_ms() -> float: return RenderingServer.viewport_get_measured_render_time_gpu(cloud_vp.get_viewport_rid())
 
 func set_weather(c: float) -> void:
 	cloud_cover = c
@@ -90,6 +93,6 @@ func follow(cam: Camera3D, cx: float, cy: float, cz: float, dt: float) -> bool:
 		m.set_instance_shader_parameter("org", Vector2(ox, oz)); m.set_instance_shader_parameter("cell", s); m.set_instance_shader_parameter("hole", hole); hole = Vector4(ox + s, oz + s, ox + (GRID - 1) * s, oz + (GRID - 1) * s)
 	var drift := Vector2(time * 4.0, time * 2.2); land.set_shader_parameter("world_origin", origin); land.set_shader_parameter("t_sea", time); land.set_shader_parameter("cloud_drift", drift)
 	if absf(cy - _sky_h) > maxf(40.0, _sky_h * 0.05): _sky_h = cy; sky_mat.set_shader_parameter("cam_h", maxf(2.0, cy))
-	air.set_shader_parameter("cam_h", maxf(2.0, cy)); var vs := cam.get_viewport().get_visible_rect().size; var px := Vector2(cam.get_viewport().size) if cam.get_viewport() is SubViewport else Vector2(DisplayServer.window_get_size()); var cs := Vector2i((px * cloud_scale).max(Vector2(64, 36))); if cloud_vp.size != cs: cloud_vp.size = cs
+	air.set_shader_parameter("cam_h", maxf(2.0, cy)); var vs := cam.get_viewport().get_visible_rect().size; var px := Vector2(cam.get_viewport().size) if cam.get_viewport() is SubViewport else Vector2(DisplayServer.window_get_size()); var cs := Vector2i((px * cloud_scale * ease * minf(1.0, cam.get_viewport().scaling_3d_scale * 1.15)).max(Vector2(64, 36))) # no finer than the picture they are laid over; if cloud_vp.size != cs: cloud_vp.size = cs
 	air.set_shader_parameter("cloud_px", Vector2(1.0 / cs.x, 1.0 / cs.y)); var th := tan(deg_to_rad(cam.fov) / 2.0); march.set_shader_parameter("tan_fov", Vector2(th * vs.x / vs.y, th)); march.set_shader_parameter("cam", Vector3(cx, cy, cz)); march.set_shader_parameter("view", cam.global_basis.orthonormalized()); march.set_shader_parameter("drift", drift); march.set_shader_parameter("frame", _frame)
 	return moved

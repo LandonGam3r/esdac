@@ -52,6 +52,10 @@
 | FR-36 | The engine starts and stops by its real steps, automatically or by hand, and a replay shows the same start | Should | native/tests, game/tools/test_start.gd |
 | FR-37 | Loss of electric power or engine oil pressure has its real effects on blower, guns, pumps and propeller | Should | native/tests |
 | FR-38 | Every sound follows from the state of the simulation; no recordings | Should | native/tests (noises), listening by LandonGam3r |
+| FR-39 | With help on, the aircraft keeps its heading on the take-off run within 5 degrees, whatever the feet or a side wind do, and the rudder never jumps | Must | native/tests (takeoff) |
+| FR-40 | Rudder, roll and pull follow wartime measurements where they exist; the rest is marked as an estimate in data/p51d.js | Must | native/tests (sideslip, answers) |
+| FR-41 | The help recovers from a spin | Should | native/tests (spin) |
+| FR-42 | A late clip never makes a queue: one upload at a time, the newest first, with its times in the log | Must | tools/test_clips.sh |
 | NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground |
 | NFR-5 | All physics under 1 ms a frame with ten aircraft | Must | measured 0.34 ms on the build machine |
 | UP-4 | Old settings files are migrated, newer ones still load, the old file is backed up | Must | game/tools/test_settings.gd |

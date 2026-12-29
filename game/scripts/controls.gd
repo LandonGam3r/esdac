@@ -9,6 +9,9 @@ var throttle := 0.75
 var rpm := 3000.0 ## where the propeller lever stands
 var own_prop := false ## the player moved the propeller lever himself; it stays his until the next start
 var brake := 0.0
+var skew := 0.0 ## how much more one wheel brakes than the other, right is positive
+var _key_brake := 0.0
+var _rest := {} ## where each toe brake stands when no foot is on it
 var fire := false
 var target := false
 var look := Vector2.ZERO
@@ -22,7 +25,7 @@ var sticks: Object = FlightSticks.new()
 var devs := [] ## every device: id, name, axes (names), values, buttons, hat
 var fake := [] ## used by the tests in place of real hardware
 var _was := {}
-const AXES := ["roll", "pitch", "yaw", "throttle", "propeller"]
+const AXES := ["roll", "pitch", "yaw", "throttle", "propeller", "brake_left", "brake_right"]
 var dragging := false
 var on_panel := Callable()
 ## every action: group, name in the settings, text, usual keys. Mouse buttons are negative (-1 left, -2 right, -3 middle).
@@ -108,6 +111,7 @@ func dev(id: String) -> Dictionary:
 	return {}
 
 static func is_pedals(d: Dictionary) -> bool: var n: String = d.name.to_lower(); return "rudder" in n or "pedal" in n or "tfrp" in n or "tpr" in n
+static func _toes(d: Dictionary) -> bool: return d.axes.has("X") and d.axes.has("Y") and (d.axes.has("Z") or d.axes.has("Rz"))
 static func is_lever(d: Dictionary) -> bool: var n: String = d.name.to_lower(); return "throttle" in n or "quadrant" in n
 
 func _first(list: Array, names: Array) -> Array: ## first device that has one of these axes, best name first
@@ -124,6 +128,8 @@ func axis_for(fn: String) -> Array:
 		"pitch": g = _first(main, ["Y", "2"])
 		"yaw": g = _first(ped, ["Rz", "Z", "Slider", "3"]); if g.is_empty(): g = _first(main, ["Rz"])
 		"throttle": g = _first(lev, ["Z", "Slider", "Y"]); if g.is_empty(): g = _first(main, ["Slider", "Z"]); if g: g[2] = true
+		"brake_left": g = _first(ped.filter(_toes), ["Y"])
+		"brake_right": g = _first(ped.filter(_toes), ["X"])
 	for o in cfg.d.axes: if g and cfg.d.axes[o][0] == g[0] and cfg.d.axes[o][1] == g[1]: return [] # already used for something else
 	return g
 
@@ -132,10 +138,17 @@ func axis(fn: String) -> float: ## -1 to 1, NAN when nothing moves this control
 	var d := dev(m[0]); if d.is_empty() or m[1] >= d.values.size(): return NAN
 	return clampf(d.values[m[1]], -1, 1) * (-1.0 if m[2] else 1.0)
 
+func toe(fn: String) -> float: ## 0 to 1. Pedals differ in which end is rest, so rest is the end where the pedal is first seen
+	var a := axis(fn); if is_nan(a): return 0.0
+	if not _rest.has(fn):
+		if absf(a) < 0.85: return 0.0
+		_rest[fn] = signf(a)
+	return clampf(((1.0 - a * _rest[fn]) / 2.0 - 0.06) / 0.9, 0, 1)
+
 func set_axis(fn: String, id: String, i: int) -> void: ## one axis, one control
 	var flip: bool = axis_for(fn)[2] if axis_for(fn) else fn in ["throttle", "propeller"]
 	for o in AXES: var m := axis_for(o); if o != fn and m and m[0] == id and m[1] == i: cfg.d.axes[o] = ["", -1, false]
-	cfg.d.axes[fn] = [id, i, flip]; _lever = NAN; _lever_on = false; cfg.save_file()
+	cfg.d.axes[fn] = [id, i, flip]; _rest.clear(); _lever = NAN; _lever_on = false; cfg.save_file()
 
 func flip(fn: String, on: bool) -> void: var m := axis_for(fn); if m: cfg.d.axes[fn] = [m[0], m[1], on]; cfg.save_file()
 
@@ -152,7 +165,7 @@ static func book_rpm(t: float) -> float:
 	return 3000.0
 
 func reset(t: float) -> void:
-	roll = 0; pitch = 0; yaw = 0; throttle = t; own_prop = false; rpm = book_rpm(t) if cfg == null or cfg.d.prop_link else 3000.0; brake = 0; look = Vector2.ZERO; trim = Vector3.ZERO; _lever = NAN; _lever_on = false
+	roll = 0; pitch = 0; yaw = 0; throttle = t; own_prop = false; rpm = book_rpm(t) if cfg == null or cfg.d.prop_link else 3000.0; brake = 0; _key_brake = 0; skew = 0; look = Vector2.ZERO; trim = Vector3.ZERO; _lever = NAN; _lever_on = false
 
 func _unhandled_input(e: InputEvent) -> void:
 	if _map.is_empty(): rebuild()
@@ -229,5 +242,6 @@ func update(dt: float) -> void:
 		if _lever_on: throttle = (at + 1) / 2
 	hats(dt)
 	roll = shape(ar, dz, cv) if not is_nan(ar) and kr == 0 else go(roll, kr, 2.6 * dt, 5 * dt); pitch = shape(ap, dz, cv) if not is_nan(ap) and kp == 0 else go(pitch, kp, 1.7 * dt, 4 * dt); yaw = shape(ay, dz, cv) if not is_nan(ay) and ky == 0 else go(yaw, ky, 2.2 * dt, 4 * dt)
-	throttle = clampf(throttle + (on("throttle_up") - on("throttle_down")) * dt * 0.45, 0, 1); _propeller(dt); brake = move_toward(brake, br, dt * 3)
+	throttle = clampf(throttle + (on("throttle_up") - on("throttle_down")) * dt * 0.45, 0, 1); _propeller(dt); _key_brake = move_toward(_key_brake, br, dt * 3); var tl := toe("brake_left"); var tr := toe("brake_right"); var most := maxf(tl, tr)
+	brake = maxf(_key_brake, most); skew = (tr - tl) / most if most > maxf(_key_brake, 0.02) else yaw # with one brake key the pedals choose the wheel
 	trim.x = clampf(trim.x + (on("trim_down") - on("trim_up")) * dt * 0.25, -1, 1); trim.y = clampf(trim.y + (on("trim_right") - on("trim_left")) * dt * 0.25, -1, 1)
