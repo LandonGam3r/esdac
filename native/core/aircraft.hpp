@@ -87,8 +87,8 @@ public:
       if (s.kind == Section::Wing) {
         const double dl = s.ail * -s.side * dA, d = dl * ailEff + s.flap * W.flapEff * std::sin(std::min(fl, 0.55)) * 0.95;
         lift += surface(s, u, v * s.down.y + ww * s.down.z, d, s.flap * W.flapClmax * std::min(1.0, sf / 0.72), s.flap * W.flapCd * sf * sf + s.ail * 0.012 * std::fabs(dl), aI, Mach, dt); minAtt = std::min(minAtt, s.att);
-      } else if (s.kind == Section::HTail) surface(s, u, ww, -dE * data.htail.eff, 0.25 * std::fabs(dE), 0.01 * dE * dE, 1.62 * aI * ge + own(s, data.htail.ar), Mach, dt);
-      else surface(s, u, v - swirl * s.wash, dR * data.vtail.eff, 0.25 * std::fabs(dR), 0.01 * dR * dR, own(s, data.vtail.ar), Mach, dt);
+      } else if (s.kind == Section::HTail) surface(s, u, ww, -dE * data.htail.eff * frame.ctl[s.side > 0][s.index], 0.25 * std::fabs(dE), 0.01 * dE * dE, 1.62 * aI * ge + own(s, data.htail.ar), Mach, dt);
+      else surface(s, u, v - swirl * s.wash, dR * data.vtail.eff * frame.ctl[2][s.index], 0.25 * std::fabs(dR), 0.01 * dR * dR, own(s, data.vtail.ar), Mach, dt);
     }
     const double CL = lift / std::max(1.0, qbar * wingArea), aiT = clampd(CL, -2.5, 2.5) / (PI * W.span * W.span / wingArea * W.oswald) * ge; alphaI += (aiT - alphaI) * std::min(1.0, dt * 25);
     const auto &B = data.body; const double qs = 0.5 * air.rho * V, cda = B.cdA * (1 + waveDrag(Mach) / 0.012) + B.gearCdA * gear;
@@ -114,7 +114,7 @@ public:
   void breakOff(int kind, int side, int from) { bool any = false; for (auto &s : sec) if (s.kind == kind && (kind == Section::VTail || s.side == side) && s.index >= from && !s.gone) { s.gone = true; any = true; mass -= kind == Section::Wing ? s.area * 28 : s.area * 14; } if (any) lost.push_back({kind, side, from}); if (kind == Section::Wing && from <= 2) { int t = side > 0; mass -= fuel[t]; fuel[t] = 0; } }
 
 private:
-  Air air; V3 F, M, gust;
+  Air air; V3 F, M, gust; double shake[4] = {};
   void push(const V3 &f, const V3 &r) { F += f; M += r.cross(f); }
   static double own(Section &s, double ar) { return s.ind += (s.cl / (PI * ar * 0.85) - s.ind) * 0.25; }
   double waveDrag(double m) const { const auto &W = data.wave; return (m > W.m0 ? W.k1 * (m - W.m0) * (m - W.m0) : 0) + (m > W.m1 ? W.k2 * (m - W.m1) * (m - W.m1) : 0); }
@@ -170,7 +170,10 @@ private:
       for (int i = 0; i < n; i++) { Section &c = sec[s * n + i]; if (c.gone) continue; double on = 1, cap = 1; for (int b = 0; b < Airframe::WB; b++) if (Airframe::rib(b) < (i + 1) * data.wing.span / 2 / n - 0.01 && Airframe::rib(b + 1) > i * data.wing.span / 2 / n + 0.01) { on = std::min(on, frame.skinArea[s][b]); cap = std::min(cap, frame.wingLeft(s, b)); } c.skin = std::min(c.skin, 0.15 + 0.85 * on); c.spar = cap; } }
     if (tick & 1) { double fz = 0, fy = 0, mx = 0; for (auto &c : sec) { if (c.gone) continue; if (c.kind == Section::HTail) { fz += c.lift; mx += c.lift * c.r.y; } else if (c.kind == Section::VTail) { fy += c.lift; mx += c.lift * 0.9; } } frame.stepBody(dt, fz, fy, mx, out.gLoad, out.gSide);
       if (frame.tail) { breakOff(Section::HTail, -1, 0); breakOff(Section::HTail, 1, 0); breakOff(Section::VTail, 1, 0); } for (int i = 0; i < frame.offs; i++) { const auto &o = frame.off[i]; if (!sec[o.side * n + std::min(n - 1, int(Airframe::rib(o.bay) / (data.wing.span / 2) * n))].gone) peeled.push_back(o); } }
-    for (auto &s : sec) if (s.kind != Section::Wing && !s.gone && std::fabs(s.lift) > 34000 * s.area * s.spar + 200 * s.spar) { breakOff(s.kind, s.side, s.index); break; }
+    if (tick & 1) for (int s = 0; s < 3; s++) { // the tail. A stalled wing shakes it: peaks of 0.376 times pressure and area on the whole tailplane (NACA TN 1719)
+      const Section *in = nullptr, *tip = nullptr; for (auto &c : sec) if (c.kind == (s < 2 ? Section::HTail : Section::VTail) && (s == 2 || (c.side > 0) == (s == 1))) (c.index ? tip : in) = &c; if (in->gone) continue;
+      if (s == 0) shake[3] += (rng.n() * 1.6 - shake[3]) * 0.45; shake[s] += (rng.n() * 1.6 - shake[s]) * 0.45; const double sh = out.buffet * qbar * 0.125 * (s < 2 ? 0.8 * shake[3] + 0.6 * shake[s] : 0.5 * shake[s]); const int B = Airframe::bays(s); double L[8]; for (int b = 0; b < B; b++) { const double st = (Airframe::tailRib(s, b) + Airframe::tailRib(s, b + 1)) / 2; const Section &c = b < B / 2 ? *in : *tip; L[b] = (c.gone ? 0 : c.lift / (2 * c.halfSpan)) + sh * Airframe::tailChord(s, st); }
+      frame.stepTail(s, dt, L, qbar, s < 2 ? defl[1] * (defl[1] > 0 ? data.ctl.elevUp : data.ctl.elevDown) : defl[2] * data.ctl.rudder); if (frame.tailOff[s] >= 0) { const int at = frame.tailOff[s] < B / 2 ? 0 : 1; if (!(at ? tip : in)->gone) breakOff(s < 2 ? Section::HTail : Section::VTail, s == 1 ? 1 : -1, at); } }
     if (out.ias > data.vne * 1.16 && rng.u() < (out.ias / data.vne - 1.16) * 0.05) breakOff(rng.u() < 0.6 ? Section::HTail : Section::Wing, rng.u() < 0.5 ? -1 : 1, 0); (void)qbar;
   }
   // the simple figures that the computer pilots, messages and older tests read

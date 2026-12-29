@@ -81,7 +81,7 @@ protected:
 #undef B
   }
 public:
-  String version() const { return "0.11.0"; }
+  String version() const { return "0.12.0"; }
   int count() const { return int(w.planes.size()); }
   ~FlightSim() { wait(); }
   void reset() { wait(); aheadState = 0; replaying = false; steps.clear(); keys.clear(); first = head = 0; mv = Moves(); for (int &v : moveCount) v = 0; w.planes.clear(); w.bullets.clear(); w.events.clear(); ai.clear(); pilot.clear(); cmd.clear(); ap.clear(); apAlt.clear(); syn.clear(); ears.clear(); crew.clear(); crewChief = AutoStart(); acc = 0; w.ground = [this](double n, double e) { return height(n, e); }; }

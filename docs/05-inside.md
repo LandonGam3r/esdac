@@ -4,9 +4,9 @@
 |---|---|---|
 | Engine | native/core/merlin.hpp | Gas in 12 cylinders by crank angle (steps of 4 degrees): valves, burning, heat to the walls, leaks |
 | Fluids | native/core/plant.hpp | Coolant, aftercooler, oil, fuel, hydraulics, oxygen, air through both blower stages |
-| Metal | native/core/airframe.hpp | 792 elements: spar caps, webs, skin strips, longerons, rivet rows. 120 times a second |
+| Metal | native/core/airframe.hpp | 1,130 elements: spar caps, webs, skin strips, longerons, rivet rows. 120 times a second |
 | Starting, electricity, governor | native/core/start.hpp | Firing beat by beat until the engine runs; battery, generator and loads; blade angle from oil pressure and speed (0.9.0) |
-| Picture | tools/models/p51_inside.py, game/scripts/inside.gd | Moving engine, pipes, tanks, ribs, stringers, 14,478 rivets. F4 |
+| Picture | tools/models/p51_inside.py, game/scripts/inside.gd | Moving engine, pipes, tanks, ribs, stringers, 17,460 rivets. F4 |
 
 The crank-by-crank engine runs only for the player. Other aircraft average the state of the same 12 cylinders. Everything else is the same for all.
 Flight power still comes from the published power curves; the gas model decides what share is left when something is broken. At full power they agree within 2% at low level and 9% at 25,000 ft; at low cruise power the gas model gives 11% less.

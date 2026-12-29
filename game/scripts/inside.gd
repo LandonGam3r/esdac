@@ -71,7 +71,7 @@ func _mesh(n: String) -> MeshInstance3D:
 	var i := MeshInstance3D.new(); i.mesh = load("res://models/inside_%s.res" % n); i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for s in i.mesh.get_surface_count():
 		var k: String = i.mesh.surface_get_name(s); if TANKS.has(n): k = n
-		elif n == "skinload": k = "skinload"
+		elif n in ["skinload", "tailskin"]: k = "skinload"
 		i.set_surface_override_material(s, mat.get(k))
 	return i
 
@@ -88,7 +88,7 @@ static func _alpha() -> Shader: var s := Shader.new(); s.code = load("res://shad
 
 func show_view(v: int) -> void:
 	view = v; visible = v != OFF; var eng := ["crank", "cam", "cam2", "pinion", "gear", "hub", "wheel1", "wheel2", "bankA", "bankB", "case", "blower", "intake"]
-	for n in m: m[n].visible = v == ENGINE and n in eng or v == SYSTEMS and not n in ["frame", "skinload"] or v == STRESS and n in ["frame", "skinload"]
+	for n in m: m[n].visible = v == ENGINE and n in eng or v == SYSTEMS and not n in ["frame", "skinload", "tail", "tailskin"] or v == STRESS and n in ["frame", "skinload", "tail", "tailskin"]
 	if m.is_empty(): return
 	for a in [pistons, rods]: for q in a: q.visible = v == ENGINE or v == SYSTEMS
 	for q in gas: q.visible = v == ENGINE
@@ -104,14 +104,16 @@ func update(sim: FlightSim, id: int, r: Dictionary, dt: float, want := false, te
 ## everything a layer shows of one moment, so that a clip can show it again later
 static func take(sim: FlightSim, id: int, v: int) -> Dictionary:
 	var d := {"sys": sim.systems(id)}
-	if v == STRESS: d["stress"] = sim.stress(id)
+	if v == STRESS: d["stress"] = sim.stress(id); d["ctl"] = sim.surfaces(id)
 	if v == SYSTEMS or v == ENGINE: d["cyl"] = sim.cylinders(id)
 	if v == ENGINE: d["tr"] = sim.traces(id)
 	return d
 
 ## open: how long the picture is exposed, in seconds of the flight
 func apply(d: Dictionary, r: Dictionary, dt: float, open: float, want := false) -> void:
-	if d.has("stress"): data_from(d.stress)
+	if d.has("stress"):
+		data_from(d.stress); var c: PackedFloat32Array = d.ctl
+		for q in [mat.stress, mat.skinload]: q.set_shader_parameter("turned", Vector2(-c[1] * (0.52 if c[1] > 0 else 0.35), c[2] * 0.5)); q.set_shader_parameter("elev_at", Vector2(rig.elev[1], rig.elev[2])); q.set_shader_parameter("rud_at", rig.rud[2]); q.set_shader_parameter("tail", 792)
 	if view != SYSTEMS and view != ENGINE: return
 	var s: Dictionary = d.sys; var turned: float = r.rpm * 6.0 * open; if dt > 0.0: sweep = turned; moment = fposmod(moment + 0.754877, 1.0)
 	ang = fposmod(s.theta, 720.0) if not want else ang; var th := deg_to_rad(ang); var n := 1 if sweep < 1.5 else clampi(int(sweep / 6.0) + 3, 3, SAMPLES); var hp: PackedFloat32Array = d.cyl; var well := PackedFloat32Array(); for c in 12: well.append(clampf(hp[c * 4], 0, 1))

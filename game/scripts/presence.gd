@@ -3,7 +3,7 @@ class_name Presence extends RefCounted
 ## looked ahead to the middle of the time Discord will show them. See docs/MAINTENANCE.md.
 const TITLE := "E.S.D.A.C." ## the short name, shown in Discord
 const FULL := "E.S.D.A.C. AI Research Application"
-const VERSION := "0.11.0"
+const VERSION := "0.12.0"
 const APP_ID := "1586740208001482879" ## built-in Discord application ID; the one in the settings goes first
 const PICTURE := ["", "loop", "immelmann", "split_s", "aileron_roll", "barrel_roll", "break_turn", "sustained_turn", "zoom_climb", "steep_dive", "dive_pullout", "stall"]
 const MEDIA := "https://raw.githubusercontent.com/LandonGam3r/esdac/main/media/" ## pictures on the project's GitHub page, used once they can be reached
@@ -154,7 +154,7 @@ func activity(p: Dictionary, f: Dictionary, pack: bool) -> Dictionary:
 	var card := live(f) if pic != "intro" else ""; var a := {"name": TITLE, "details": p.details, "state": p.state, "timestamps": {"start": since}, "assets": {"large_image": card if card else url.call(pic) if online else pic if pack else "logo", "large_text": "%s, version %s" % [FULL, VERSION]}}
 	if not pic in ["logo", "intro"] and (online or pack): a.assets.small_image = url.call("logo") if online else "logo"; a.assets.small_text = "Version " + VERSION
 	if p.has("party") and p.party[0] > 0: a["party"] = {"id": "fight", "size": p.party}
-	if film and Time.get_ticks_msec() < film.until and not f.replay and not pic in ["intro", "clips/sample"]: a.assets.large_image = film.url; a.details = film.text; a.state = p.details; if online: a.assets.small_image = url.call("logo"); a.assets.small_text = "Version " + VERSION
+	if film and Time.get_ticks_msec() < film.until and not pic in ["intro", "clips/sample"]: a.assets.large_image = film.url; a.details = film.text; a.state = p.details; if online: a.assets.small_image = url.call("logo"); a.assets.small_text = "Version " + VERSION
 	if f.replay and f.tempo == 1.0: var now := int(Time.get_unix_time_from_system()); a.timestamps = {"start": now - int(f.at), "end": now + int(f.of - f.at)}
 	return a
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0 (2026-12-30)
+- The tail is now built like the real one: 338 elements for spars, skins, rivet rows, fabric, tubes and hinges. The aircraft has 1,130 in all, and 17,460 rivets. Ribs stand on the stations of the P-51D parts catalogue. The stress layer (F4) shows them, with elevators and rudder that move.
+- Its strength follows a wartime-type measurement: the tailplane of the F-51D yields at 5,570 lb (NACA TN 1719). Ours is unhurt at that load and fails at about 8,050. Before, half a tailplane could bear 14,500 lb.
+- A stalled wing shakes the tail with the force NACA measured, so a hard pull into the stall at high speed now puts real load on it.
+- Bullets damage the part of the tail they pass through. Elevators and rudder lose their effect when their fabric tears or their hinges go.
+- Live clips run on real time. Before, slow motion stopped them almost completely. Slow motion, replays and a halted replay are filmed too, and say so in the picture.
+
 ## 0.11.0 (2026-12-29)
 - Live clips show the layers of F4: systems, stress and engine, each with its own camera. In Highlights, opening a layer counts as a highlight.
 - Continuous clips are now truly continuous. They used to skip everything calm, so a take-off and climb gave no clips. Only a cold aircraft standing still is skipped. The first clip of a flight is 8 seconds, so that it shows sooner.

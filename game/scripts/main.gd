@@ -268,7 +268,7 @@ func replay_to(t: float) -> void: sim.replay_seek(clampf(t, 0, sim.replay_length
 
 ## after a jump in time: make every aircraft look the way it is at that moment
 func resync() -> void:
-	sim.take_events(); fx.clear(); told.clear()
+	sim.take_events(); fx.clear(); told.clear(); clips.jump()
 	for a in planes:
 		a.t = {}; var rd := sim.readings(a.id); var c := int(rd.crashed); var sea := sim.ground(rd.x, rd.z) <= 0.01; a.dead = not sim.alive(a.id); a.gone = c != 0 and (sea or c in [6, 7]); a.wreck = c != 0 and not sea; a.model.visible = not a.gone
 		if a.gone: continue
@@ -299,7 +299,7 @@ func _process(dt: float) -> void:
 		var order := planes.filter(func(p: Dictionary) -> bool: return p.id != 0 and not p.gone).map(func(p: Dictionary) -> Array: return [p.id, p.model.global_position.distance_to(cam.global_position), false]); order.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1]); order.push_front([0, 0.0 if view == 0 else planes[0].model.global_position.distance_to(cam.global_position), view == 0]); order = order.slice(0, 2)
 		for o in order: if not o[2]: snd.ear(o[0], planes.filter(func(p: Dictionary) -> bool: return p.id == o[0])[0].model, cam, cam_ground())
 		snd.update(order, run, tempo, world_dt)
-	if run and flying and not again: clips.tick(world_dt)
+	if flying and not paused: clips.tick(world_dt if run else 0.0, dt)
 	cough(); panel.tick(); performance(real); hud.tick(dt)
 
 func cam_ground() -> float: var c := cam.global_position; return sim.ground(c.x + world.origin.x, c.z + world.origin.y)

@@ -4,7 +4,7 @@ the Merlin maintenance manual (bore 5.4, stroke 6.0, 60 degree V). Shapes withou
 Element numbers in UV.x match native/core/airframe.hpp, circuit numbers match game/scripts/inside.gd."""
 import os, sys, json, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from meshlib import Mesh
-from p51_shape import Zs_, IN, HALF, Y0, wing, wing_pt, FZ, ring, thick, GUNS
+from p51_shape import Zs_, IN, HALF, Y0, wing, wing_pt, htail, fin, FZ, ring, thick, GUNS
 HERE = os.path.dirname(os.path.abspath(__file__)); RAW = os.path.join(HERE, '../../game/models/raw/')
 WB, WE, FB, FE = 18, 18, 12, 12; RIB = np.array([0, 27, 38.5, 50, 61.5, 75, 85.5, 93.5, 100.5, 108.8125, 117.125, 125.5, 135.5, 145.5, 155.5, 166.5, 178.5, 190.4375, 217.2]) * IN; FRAME = [80, 98, 115, 132, 150, 167, 184, 204.6, 228, 250, 270, 290, 317]
 CRANKY, PROPY = -8.2 * IN, -1.7 * IN; ROD, THROW, BORE = 10.5 * IN, 3.0 * IN, 5.4 * IN; CYLZ = [Zs_(9.6 + 6.1 * i) for i in range(6)]
@@ -201,6 +201,46 @@ def frame():
                 p, q = A[i] * sx, A[i + 1] * sx; L = np.linalg.norm(q - p)
                 while arc < L: c = p + (q - p) * arc / L; nr = np.array([(q - p)[1], -(q - p)[0], 0]) * -s; nr = nr / (np.linalg.norm(nr) + 1e-9); nr = nr if nr @ (c * [1, 1, 0]) > 0 else -nr; rivets.append([*(c + nr * .0025), *nr, fel(b, 4 + (0 if i < 10 else 2 if i >= 30 else side))]); arc += .022
                 arc -= L
+# ---------------------------------------------------------------- the tail, on the rib stations of the parts catalogue AN 01-60JE-4, figure 6
+TE = 15; T0 = 2 * WB * WE + FB * FE; HR = [0, 3.47, 15, 24.75, 35.25, 46.75, 59, 70.5, 77.1]; HREAR = [4.875, 15, 24.75, 35.25, 46.75, 59, 62.875, 70.5]; VR = [10, 19, 29.5, 40, 50.5, 61.5, 69.4]
+def tel(s, b, k): return T0 + ((0, 8, 16)[s] + b) * TE + k
+def tpt(s, st, c, u, off=.004):
+    """a point of the tail: surface 0 left, 1 right, 2 fin; station in inches; share of the chord; u: upper or lower (fin: right or left)"""
+    if s < 2: w = htail(1 if s else -1, st * IN / 1.958); return wing_pt(w, np.array(float(c)), u) + np.array([0, -u * off, 0])
+    w = fin((st - 11) / 58.4); ch = w['te'] - w['le']; return np.array([u * (float(thick(c)) * w['t'] * ch - off), w['h'], w['le'] + c * ch])
+def tail():
+    FS, RS, HG = .20, .60, .64
+    for s in (0, 1, 2):
+        R = HR if s < 2 else VR; nb = len(R) - 1; xs = np.array([0, .006, 0]) if s == 2 else np.array([.006 if s else -.006, 0, 0]); face = lambda u: np.array([u, 0, 0]) if s == 2 else np.array([0, u, 0]); bay = lambda st: min(nb - 1, max(0, int(np.searchsorted(R, st, 'right')) - 1))
+        for b in range(nb):
+            y0, y1 = R[b], R[b + 1]; q0 = max(y0, 11) if s == 2 else y0; q1 = min(y1, 76.5 if s < 2 else 68.5)
+            for r, c in enumerate((FS, RS)): # spars
+                cw = np.array([0, 0, .013 if r == 0 else .010])
+                for k, u in ((0, 1), (1, -1)):
+                    p, q = tpt(s, q0, c, u), tpt(s, q1, c, u); e = tel(s, b, 2 * r + k); d = -face(u) * .005; plate('tail', 'stress', p - cw, q - cw, q + cw, p + cw, e); plate('tail', 'stress', p - cw + d, q - cw + d, q + cw + d, p + cw + d, e); [plate('tail', 'stress', p + z, q + z, q + z + d, p + z + d, e) for z in (cw, -cw)]
+                a, bb, cc, d = tpt(s, q0, c, 1), tpt(s, q1, c, 1), tpt(s, q1, c, -1), tpt(s, q0, c, -1); plate('tail', 'stress', a, bb, cc, d, tel(s, b, 4 + r))
+            for u, o in ((1, 0), (-1, 1)): # stringers, skin, rivets along the spars
+                for c in ((.30, .40, .50) if s < 2 else (.33, .47)): p, q = tpt(s, q0, c, u), tpt(s, q1, c, u); z = np.array([0, 0, .007]); d = -face(u) * .011; e = tel(s, b, 7 + 2 * o); plate('tail', 'stress', p - z, q - z, q + d, p + d, e); plate('tail', 'stress', p + z, q + z, q + d, p + d, e)
+                for k, (c0, c1) in enumerate(((0., FS), (FS, RS + .04))):
+                    cs = np.linspace(0, 1, 6) ** 1.7 * FS if k == 0 else np.linspace(c0, c1, 5); P = np.array([[tpt(s, y, c, u, -.0012) for c in cs] for y in (q0, (q0 + q1) / 2, q1)]); M.grid('tailskin', 'stress', P, np.broadcast_to([tel(s, b, 6 + k + 2 * o) + .5, 1.], P.shape[:2] + (2,)), flip=(s * 2 - 1) * u > 0 if s < 2 else u < 0)
+                P = np.array([[tpt(s, y, c, u, .0) for c in np.linspace(HG + .02, .995, 6)] for y in (q0, (q0 + q1) / 2, q1)]); M.grid('tailskin', 'stress', P, np.broadcast_to([tel(s, b, 13 + o) + .5, 1.], P.shape[:2] + (2,)), flip=(s * 2 - 1) * u > 0 if s < 2 else u < 0) # fabric
+                for r, c in enumerate((FS, RS)):
+                    for dz in (-.008, .008):
+                        for y in np.arange(q0 + .3, q1, .75): p = tpt(s, y, c, u, -.0018) + [0, 0, dz]; rivets.append([*p, *face(u), tel(s, b, 10 + o)])
+            p, q = [(tpt(s, y, HG + .035, 1) + tpt(s, y, HG + .035, -1)) / 2 for y in (q0, q1)]; M.tube('tail', 'stress', [p, q], .013, seg=10); k = ('tail', 'stress'); t = M.parts[k][-1]; M.parts[k][-1] = (t[0], t[1], np.broadcast_to(np.array([tel(s, b, 12) + .5, 0], np.float32), t[2].shape).copy(), t[3], t[4])
+        def web(st, c0, c1, k, hole, n=7): # pressed rib: flange, web with a round hole
+            e = tel(s, bay(st), k); up = [tpt(s, st, c, 1) for c in np.linspace(c0, c1, n)]; lo = [tpt(s, st, c, -1) for c in np.linspace(c1, c0, n)]; out = np.array(up + lo + up[:1]); mid = out[:-1].mean(0); h = np.linalg.norm(up[n // 2] - lo[n // 2]); d = out - mid; a = np.arctan2(d @ np.abs(face(1)), d[:, 2]); r = hole * h; inn = mid + np.outer(np.sin(a), np.abs(face(1))) * r + np.outer(np.cos(a), [0, 0, 1]) * min(r * 1.5, abs(up[-1][2] - up[0][2]) * .33); P = np.array([out, inn]); [M.grid('tail', 'stress', P, np.broadcast_to([e + .5, 0.], P.shape[:2] + (2,)), flip=f) for f in (0, 1)]
+            for L in (up, lo): Q = np.array([L, np.array(L) + xs * 1.4]); [M.grid('tail', 'stress', Q, np.broadcast_to([e + .5, 0.], Q.shape[:2] + (2,)), flip=f) for f in (0, 1)]
+            if k < 12:
+                for u in (1, -1):
+                    for c in np.arange(c0 + .02, c1, .035): rivets.append([*(tpt(s, st, c, u, -.0018) + xs * .7), *face(u), tel(s, bay(st), k + (0 if u > 0 else 2))])
+        for st in ([3.47, 15, 24.75, 35.25, 46.75, 70.5, 76.4] if s < 2 else [19, 29.5, 40, 50.5, 61.5, 68.4]): web(st, .02, FS - .01, 6, .26) # nose ribs
+        for st in ([3.94, 15, 24.75, 35.25, 46.75, 59, 70.5, 76.4] if s < 2 else [19, 29.5, 40, 50.5, 54.56, 61.5, 68.4]): web(st, FS + .01, RS - .01, 7, .30) # between the spars
+        for st in (HREAR if s < 2 else [11.5, 19, 29.5, 40, 50.5, 68.4]): web(st, RS + .005, HG - .005, 7, .20, 4) # behind the rear spar
+        for st in (np.arange(6, 76, 5.8) if s < 2 else np.arange(13, 68, 6.2)): web(st, HG + .05, .985, 12, .24) # ribs of the elevator or rudder, spacing (e)
+    for h, (s, st) in enumerate(((0, 36), (0, 72), (1, 36), (1, 72), (1, 0.), (2, 13), (2, 36), (2, 60))): # hinges
+        p = (tpt(s, max(st, 11.2 if s == 2 else 0), .64, 1) + tpt(s, max(st, 11.2 if s == 2 else 0), .64, -1)) / 2; ax = np.array([0, 1, 0]) if s == 2 else np.array([1, 0, 0]); w = .045 if h == 4 else .018
+        for part in ([p - ax * w, p + ax * w], [p, p - [0, 0, .045]]): M.tube('tail', 'stress', part, .012 if part[1][2] == p[2] or h == 4 else .008, seg=10); k = ('tail', 'stress'); t = M.parts[k][-1]; M.parts[k][-1] = (t[0], t[1], np.broadcast_to(np.array([T0 + 22 * TE + h + .5, 0], np.float32), t[2].shape).copy(), t[3], t[4])
 def rib(s, b, y):
     """pressed rib: flange round the section and a web with a round hole in every cell"""
     w = min(b, WB - 1); xs = np.array([s, 0, 0]) * .009
@@ -211,5 +251,5 @@ def rib(s, b, y):
     for u, o in ((1, 0), (-1, 3)):
         for z in np.arange(.03, .60, .019 / (2.9 - 1.5 * y / HALF)): p = wpt(s, y, z, u, -.0022); rivets.append([p[0] + xs[0] * .8, p[1], p[2], 0, u, 0, wel(s, w, 6 + o + (0 if z < .25 else 1 if z < .43 else 2))])
 if __name__ == '__main__':
-    engine(); pipes(); electrics(); frame(); M.save(RAW + 'inside.bin'); R = np.array(rivets, np.float32); open(HERE + '/../../game/models/inside_rivets.bin', 'wb').write(R.tobytes()); print(len(R), 'rivets')
-    rig.update(cranky=CRANKY, propy=PROPY, rod=ROD, throw=THROW, bore=BORE, cylz=CYLZ, gearz=Zs_(1.0), deck=ROD + THROW + .086, crown=.056, elements=2 * WB * WE + FB * FE); json.dump(rig, open(HERE + '/../../game/models/inside_rig.json', 'w'))
+    engine(); pipes(); electrics(); frame(); tail(); M.save(RAW + 'inside.bin'); R = np.array(rivets, np.float32); open(HERE + '/../../game/models/inside_rivets.bin', 'wb').write(R.tobytes()); print(len(R), 'rivets')
+    rig.update(elev=[0, 13.5 * IN, Zs_(307.5)], rud=[0, .28, Zs_(326.5)], cranky=CRANKY, propy=PROPY, rod=ROD, throw=THROW, bore=BORE, cylz=CYLZ, gearz=Zs_(1.0), deck=ROD + THROW + .086, crown=.056, elements=2 * WB * WE + FB * FE + 22 * TE + 8); json.dump(rig, open(HERE + '/../../game/models/inside_rig.json', 'w'))

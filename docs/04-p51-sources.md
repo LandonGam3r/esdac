@@ -64,3 +64,9 @@ In 0.2.1 the fuselage is 15 cross-sections estimated by eye, and hits inside it 
 | Internet Archive | Wartime pilot and flight manuals | Free |
 
 Other games: compare behaviour and look, never files, meshes, textures or tables taken from them.
+
+## Tail (0.12.0)
+- **Parts catalogue AN 01-60JE-4, figure 6 and page 25:** ribs of the tailplane at 3 15/32, 15, 24 3/4, 35 1/4, 46 3/4, 59, 62 7/8 and 70 1/2 inches; of the fin at 10 and 19 (canted), 29 1/2, 40, 50 1/2, 54 9/16 and 61 1/2.
+- **Manual pages 85 to 88:** fin with front and rear spar, flanged ribs and stringers; fabric on elevators and rudder; elevator hinges at the outer end, the middle and the horn; three rudder hinges.
+- **NACA TN 1719** (F-51D, reinforced tail, 13.18 ft span and 41 sq ft like ours): the standard tailplane yields at 5,570 lb; 8,500 lb is above its failing load; buffeting adds up to 2,500 lb, 0.376 times pressure and area.
+- **Estimates:** place of the spars in the chord, ribs of elevators and rudder, thickness and share of each part, hinge and fabric strength, height reference of the fin stations. The fin's strength is chosen so that a sound one survives a spin at 200 mph.

@@ -3,21 +3,21 @@
 // gives way its neighbours carry the load in the next step, so damage spreads (or stops) by itself.
 // Layout: manual AN 01-60JE-2. Ribs, spar webs and rivets of the wing: factory drawings NAA 102-14001 (covered wing), 102-14004
 // (front spar) and 102-14005 (rear spar) of the P-51B, whose main structure the D kept. Total strength: real P-51D wings broke at
-// 89,600 lb (NACA TM 1397); the caps are worked back from that. Skins inboard of station 135.5 and the fuselage: estimates (e).
+// 89,600 lb (NACA TM 1397); the caps are worked back from that. Tail: ribs from the parts catalogue AN 01-60JE-4 (figure 6), strength from NACA TN 1719. Skins inboard of station 135.5 and the fuselage: estimates (e).
 #pragma once
 #include "vec.hpp"
 namespace ww2 {
 struct Airframe {
-  static constexpr int WB = 18, WE = 18, FB = 12, FE = 12, N = 2 * WB * WE + FB * FE; static constexpr double INCH = 0.0254, HALF = 217.2 * INCH;
+  static constexpr int WB = 18, WE = 18, FB = 12, FE = 12, T0 = 2 * WB * WE + FB * FE, HB = 8, VB = 6, TE = 15, H0 = T0 + (2 * HB + VB) * TE, N = H0 + 8; static constexpr double INCH = 0.0254, HALF = 217.2 * INCH;
   static double rib(int i) { static const double S[WB + 1] = {0, 27, 38.5, 50, 61.5, 75, 85.5, 93.5, 100.5, 108.8125, 117.125, 125.5, 135.5, 145.5, 155.5, 166.5, 178.5, 190.4375, 217.2}; return S[i] * INCH; }
   static double frame(int i) { static const double S[FB + 1] = {80, 98, 115, 132, 150, 167, 184, 204.6, 228, 250, 270, 290, 317}; return S[i]; } // fuselage stations in inches
   // wing elements: 0 1 main caps (upper, lower), 2 3 rear caps, 4 main web, 5 rear web, 6-8 upper skin (nose, middle, aft), 9-11 lower skin, 12-14 upper rivet rows (main spar, stringer, rear spar), 15-17 lower rows
   // fuselage elements: 0-3 longerons (upper left, upper right, lower left, lower right), 4-7 skin (top, right, bottom, left), 8-11 rivet rows along the longerons
   float left[N], load[N]; // strength left (1 = whole) and stress as a share of what a whole element can bear
   double fus[FB + 1][3] = {}; // bending up, bending sideways, twist at each frame
-  struct Off { int side, bay, strip; }; Off off[8]; int offs = 0; int collapse[2] = {-1, -1}; bool tail = false; double worst = 0; int worstAt = 0;
+  struct Off { int side, bay, strip; }; Off off[8]; int offs = 0; int collapse[2] = {-1, -1}; bool tail = false; int tailOff[3] = {-1, -1, -1}; double ctl[3][2] = {{1, 1}, {1, 1}, {1, 1}}; double worst = 0; int worstAt = 0;
   Airframe() { reset(); }
-  void reset() { for (int i = 0; i < N; i++) { left[i] = 1; load[i] = 0; } offs = 0; collapse[0] = collapse[1] = -1; tail = false; for (auto &s : skinArea) for (auto &b : s) b = 1; }
+  void reset() { for (int i = 0; i < N; i++) { left[i] = 1; load[i] = 0; } offs = 0; collapse[0] = collapse[1] = -1; tail = false; for (int s = 0; s < 3; s++) { tailOff[s] = -1; ctl[s][0] = ctl[s][1] = 1; } for (auto &s : skinArea) for (auto &b : s) b = 1; }
   static int wing(int s, int b, int k) { return (s * WB + b) * WE + k; } static int body(int b, int k) { return 2 * WB * WE + b * FE + k; }
   static int bayAt(double y) { y = std::fabs(y); for (int i = 0; i < WB; i++) if (y < rib(i + 1)) return i; return WB - 1; }
   static int frameAt(double fs) { for (int i = 0; i < FB; i++) if (fs < frame(i + 1)) return i; return FB - 1; }
@@ -65,8 +65,36 @@ struct Airframe {
       const double q = Tx / (2 * H * W * 0.85); for (int k = 0; k < 4; k++) { const double th = 0.0010 * std::max(0.05, double(e[4 + k])), qs = q + (k % 2 ? std::fabs(aft ? Fz : kg * G0 * gz) / (2 * H) : std::fabs(aft ? Fy : kg * G0 * gy) / (2 * W)); r[4 + k] = float(qs / (th * 175e6)); r[8 + k] = float((qs * 0.019 / 1726) / std::max(0.05, double(e[8 + k]))); } (void)V;
       int gone = 0; double top = 0; for (int k = 0; k < FE; k++) { if (r[k] > worst) worst = r[k], worstAt = body(b, k); if (r[k] > 1 && e[k] > 0) e[k] = std::max(0.0f, e[k] - float(dt * (4 + 30 * (r[k] - 1)))); if (k < 4) { gone += e[k] <= 0.05; top = std::max(top, double(r[k])); } }
       if (aft && (gone >= 3 || (gone >= 2 && top > 1))) tail = true; } }
+  // ---- the tail. Surfaces: 0 left and 1 right half of the tailplane, 2 the fin. Bays run between the ribs of the catalogue
+  // elements of a bay: 0 1 front spar caps (upper, lower; on the fin right, left), 2 3 rear caps, 4 front web, 5 rear web, 6 7 upper skin (nose, box), 8 9 lower skin,
+  // 10 11 rivet rows, 12 tube of the elevator or rudder, 13 14 its fabric. After those, the hinges: left elevator middle and outer, right the same, the horn, rudder lower, centre, upper
+  static constexpr double TSPAR = 0.20, TREAR = 0.60, THINGE = 0.64; // share of the chord (e)
+  static int bays(int s) { return s < 2 ? HB : VB; } static int tailEl(int s, int b, int k) { return T0 + ((s < 2 ? s * HB : 2 * HB) + b) * TE + k; }
+  static double tailRib(int s, int i) { static const double H[HB + 1] = {0, 3.47, 15, 24.75, 35.25, 46.75, 59, 70.5, 79.05}, V[VB + 1] = {10, 19, 29.5, 40, 50.5, 61.5, 69.4}; return (s < 2 ? H[i] : V[i]); } // inches; the fin's stations are heights above the thrust reference
+  static double tailChord(int s, double st) { return s < 2 ? (47.3 + (26.6 - 47.3) * st / 77.1) * INCH : (64.7 + (24.4 - 64.7) * clampd((st - 11) / 58.4, 0, 1)) * INCH; }
+  static double hingeAt(int h) { static const double S[8] = {36, 72, 36, 72, 0, 13, 36, 60}; return S[h]; }
+  static constexpr double LIMIT_H = 5570 * 4.448222, AREA_H = 3.81, AREA_V = 1.86, ULTIMATE = 1.5; // tailplane yields at 5,570 lb (NACA TN 1719, F-51D); fails at one and a half times that. The fin has no figure: 1.6 times as much for its size lets a sound one live through a spin at 200 mph, which the manual allows (e)
+  void holeTail(int s, double st, double c, double k) { int b = 0; while (b < bays(s) - 1 && st > tailRib(s, b + 1)) b++; auto h = [&](int e, double v) { hurt(tailEl(s, b, e), v * k); }; if (c > THINGE) { h(13, 0.05); h(14, 0.05); if (c < THINGE + 0.05) h(12, 0.22); } else { const int j = c < TSPAR ? 0 : 1; h(6 + j, 0.045); h(8 + j, 0.045); if (std::fabs(c - TSPAR) < 0.03) { h(4, 0.16); h(k > 0.7 ? 0 : 1, 0.20); h(10, 0.08); } if (std::fabs(c - TREAR) < 0.03) { h(5, 0.16); h(3, 0.20); h(11, 0.08); } }
+    if (c > TREAR && c < THINGE + 0.05) for (int i = s == 0 ? 0 : s == 1 ? 2 : 5, e = s == 0 ? 2 : s == 1 ? 4 : 8; i < e; i++) if (std::fabs(st - hingeAt(i)) < 2.2) hurt(H0 + i, 0.45 * k); if (s < 2 && st < 3.5 && c > THINGE) hurt(H0 + 4, 0.35 * k); }
+  // lift: force per metre in each bay, along the surface's own upward (or sideways) direction; press: airflow pressure on the moving part, turn: its angle
+  void stepTail(int s, double dt, const double *lift, double qbar, double turn) {
+    tailOff[s] = -1; const int B = bays(s); const Bear &z = bear(s); double V = 0, M = 0, T = 0, onHinge = 0; turn = std::fabs(turn);
+    for (int b = B - 1; b >= 0; b--) { const double y0 = tailRib(s, b) * INCH, y1 = tailRib(s, b + 1) * INCH, dy = y1 - y0, c = tailChord(s, (y0 + y1) / 2 / INCH), L = lift[b] * dy, move = qbar * 0.36 * c * dy * 1.1 * std::sin(turn) + 0.12 * std::fabs(L);
+      M += V * dy + L * dy / 2; V += L; T += (std::fabs(L) * 0.10 + move * 0.40) * c; onHinge += move; float *e = &left[tailEl(s, b, 0)], *r = &load[tailEl(s, b, 0)];
+      static const double W[4] = {0.38, 0.22, 0.15, 0.25}; const int side[2][4] = {{0, 2, 6, 7}, {1, 3, 8, 9}}; double S[2] = {}; for (int u = 0; u < 2; u++) for (int k = 0; k < 4; k++) S[u] += W[k] * e[side[u][k]];
+      const double m = std::fabs(M) / z.M[b], v = std::fabs(V) / z.V[b], t = T / z.T[b], Sw = 0.6 * e[4] + 0.4 * e[5]; for (int u = 0; u < 2; u++) for (int k = 0; k < 4; k++) { const double x = m / std::max(0.05, S[u]); r[side[u][k]] = float(k < 2 ? x : std::hypot(x, 0.7 * t / std::max(0.05, double(e[side[u][k]])))); }
+      r[4] = r[5] = float(v / std::max(0.05, Sw)); for (int u = 0; u < 2; u++) r[10 + u] = float((0.62 * v + 0.35 * t) / std::max(0.05, double(e[10 + u])));
+      r[12] = float(move / (2600 * dy / 0.27) / std::max(0.05, double(e[12]))); for (int u = 0; u < 2; u++) r[13 + u] = float(qbar * (0.35 + turn) / 20000 / std::max(0.05, double(e[13 + u])));
+      wear(tailEl(s, b, 0), TE, dt); for (int u = 0; u < 2; u++) if (e[13 + u] < 0.12) e[13 + u] = 0; for (int k = 6; k < 10; k++) if (e[k] > 0 && e[k] < 0.06) e[k] = 0;
+      if (std::min(S[0], S[1]) < 0.22) { tailOff[s] = b; for (int i = b; i < B; i++) for (int k = 0; k < TE; k++) left[tailEl(s, i, k)] = load[tailEl(s, i, k)] = 0; return; } }
+    // hinges share what the elevator or rudder feels; the horn takes its part from both elevators
+    const int h0 = s == 0 ? 0 : s == 1 ? 2 : 5, hn = s < 2 ? 2 : 3; double sum = s < 2 ? 0.5 * left[H0 + 4] : 0; for (int i = 0; i < hn; i++) sum += left[H0 + h0 + i]; for (int i = 0; i < hn; i++) load[H0 + h0 + i] = float(onHinge / std::max(0.1, sum) / 3500); if (s == 1) load[H0 + 4] = float(onHinge / std::max(0.1, sum) / 3500); wear(H0 + h0, hn, dt); if (s == 1) wear(H0 + 4, 1, dt);
+    for (int i = 0; i < 2; i++) { double on = 0, w = 0, tube = 1; for (int b = 0; b < B; b++) if ((b < B / 2) == (i == 0)) { const double dy = tailRib(s, b + 1) - tailRib(s, b); on += dy * std::min(left[tailEl(s, b, 13)], left[tailEl(s, b, 14)]); w += dy; } for (int b = 0; b < B && ((b < B / 2) || i); b++) if (left[tailEl(s, b, 12)] <= 0.05) tube = 0; ctl[s][i] = sum < 0.4 ? 0 : tube * (0.08 + 0.92 * on / w); } }
   double wingLeft(int s, int b) const { return std::min(left[wing(s, b, 0)], left[wing(s, b, 1)]); }
 private:
+  void wear(int at, int n, double dt) { for (int i = at; i < at + n; i++) { if (load[i] > worst && left[i] > 0) worst = load[i], worstAt = i; if (load[i] > 1 && left[i] > 0) left[i] = std::max(0.0f, left[i] - float(dt * (4 + 30 * (load[i] - 1)))); } }
+  struct Bear { double M[8], V[8], T[8]; }; // what each bay of the tail can take: the failing load spread over the area, with metal to spare towards the tip (e)
+  static const Bear &bear(int s) { static Bear Z[3]; static const bool ready = [] { for (int q = 0; q < 3; q++) { const double p = LIMIT_H * ULTIMATE / AREA_H * (q == 2 ? 1.6 : 1); double V = 0, M = 0, T = 0; for (int b = bays(q) - 1; b >= 0; b--) { const double y0 = tailRib(q, b) * INCH, y1 = tailRib(q, b + 1) * INCH, dy = y1 - y0, c = tailChord(q, (y0 + y1) / 2 / INCH), L = p * c * dy; M += V * dy + L * dy / 2; V += L; T += L * 0.30 * c; const double more = 1 + 0.07 * std::max(0, b - 1); Z[q].M[b] = M * more; Z[q].V[b] = V * 1.10 * more; Z[q].T[b] = T * 1.6 * more; } } return true; }(); (void)ready; return Z[s]; }
   struct Size { double cap, cap2, web, web2, t, skin[3]; };
   // Caps are sized so that the wing gives way at the load that broke real ones (1.22 is fitted); the outer wing also carries the ailerons in a rolling pull-out (e).
   static const Size &size(int b) { static Size S[WB]; static bool ready = false; if (!ready) { ready = true; const double half = 89600 * 0.45359237 * G0 / 2; double V[WB + 1] = {}, M[WB + 1] = {}; double all = 0; for (int i = 0; i < WB; i++) { const double y = (rib(i) + rib(i + 1)) / 2; all += chord(y) * std::sqrt(1 - 0.72 * y * y / HALF / HALF) * (rib(i + 1) - rib(i)); }

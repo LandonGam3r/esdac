@@ -85,21 +85,26 @@ func event(kind: String, who: int, by: int, text := "") -> void:
 	news.append([t, kind, who, by, text])
 
 ## called once for every picture of the game that moves time
-func tick(dt: float) -> void:
+## The camera runs on the clock of the wall, not of the flight: slow motion, a halted replay and the replay itself are filmed as the player sees them
+var passed := 0.0 ## time of the flight since the last picture
+var leap := false
+func jump() -> void: leap = true ## the flight continues at another moment
+func tick(flight: float, dt: float) -> void:
 	if not active():
 		if past: forget()
 		return
-	t += dt; if t < next: return
+	t += dt; passed += flight; if t < next: return
 	next = maxf(next + 1.0 / pace, t); if vp == null: _build()
 	var mv: Dictionary = g.sim.moves(); var k: int = mv.count[mv.kind] * 100 + mv.kind if mv.kind > 0 else 0
 	if _move >= 0 and k != _move and mv.kind > 0 and mv.age < 1.0: event("turn" if "turn" in mv.name.to_lower() else "move", 0, -1, mv.name)
 	_move = k; past.append(_look()); news = news.filter(func(e: Array) -> bool: return e[0] > t - DELAY - LONGEST - 6.0)
 	if past[0].t > t - DELAY: return
-	while past.size() > 1 and past[1].t <= t - DELAY: past.pop_front()
+	while past.size() > 1 and past[1].t <= t - DELAY: past[1].dt += past[0].dt; past[1].jump = past[1].jump or past[0].jump; past.pop_front()
 	_film(past[0]); past.pop_front()
 
 func _look() -> Dictionary:
-	var o := {"t": t, "now": g.fx.now, "p": [], "r": [g.r.ias, g.r.alt, g.r.g, g.r.agl, g.r.firing, g.r.tas, g.r.rpm]}
+	var o := {"t": t, "now": g.fx.now, "p": [], "dt": passed, "tempo": g.tempo, "again": g.sim.replay_on(), "jump": leap, "r": [g.r.ias, g.r.alt, g.r.g, g.r.agl, g.r.firing, g.r.tas, g.r.rpm]}
+	passed = 0.0; leap = false
 	for a in g.planes:
 		var id: int = a.id; var q: PackedFloat64Array = g.sim.position(id); var dm: Dictionary = g.dmg if id == 0 else g.sim.damage(id)
 		o.p.append([Vector3(q[0], q[1], q[2]), g.sim.basis(id), g.sim.velocity(id), g.sim.surfaces(id), g.sim.sections(id) if dm.hits > 0 or a.dead else PackedFloat32Array(), g.sim.torn(id), dm.hits, dm.fire, a.gone, a.dead])
@@ -129,6 +134,7 @@ func _film(s: Dictionary) -> void:
 	if g.cfg.d.clips == 1: # a second kill makes it longer
 		for e in _ahead(s.t, s.t + 6.0): if GOOD[e[1]] >= 4.0: clip.end = maxf(clip.end, minf(e[0] + 4.5, clip.from + LONGEST))
 	for e in _ahead(s.t - 0.1, s.t): if GOOD[e[1]] > clip.best and _words(e) != "": clip.best = GOOD[e[1]]; clip.text = _words(e)
+	if s.again and clip.text == "": clip.text = "Watching a replay"
 	if lay and clip.text == "": clip.text = "Inside: " + Inside.NAMES[lay]
 	if shot.is_empty() or s.t >= shot.until or shot.get("layer", 0) != lay: shot = _choose(s)
 	_place(s); _aim(s); _draw(s)
@@ -191,18 +197,20 @@ func _place(s: Dictionary) -> void:
 	while ghosts.size() < s.p.size():
 		var m := AircraftModel.new(); add_child(m); m.setup(false, Color(1, 1, 1) if g.planes[ghosts.size()].team == 0 else Color(0.62, 0.05, 0.03)); mark(m, THEN); m.set_meta("sc", PackedFloat32Array()); ghosts.append(m)
 	for i in s.p.size():
-		var a: Array = s.p[i]; var m: AircraftModel = ghosts[i]; m.visible = not a[8]; if a[8]: continue
-		m.basis = a[1]; m.position = g.world.local(a[0].x, a[0].y, a[0].z); m.pose(a[3], 1.0 / pace)
+		var a: Array = s.p[i]; var m: AircraftModel = ghosts[i]; m.visible = not a[8]
+		if s.jump: m.restore(); m.set_meta("sc", PackedFloat32Array()); m.set_meta("layer", -1)
+		if a[8]: continue
+		m.basis = a[1]; m.position = g.world.local(a[0].x, a[0].y, a[0].z); m.pose(a[3], s.dt)
 		if i == 0:
 			var lay := _layer(s); if m.get_meta("layer", 0) != lay: m.set_meta("layer", lay); m.cutaway(lay); mark(m, THEN)
 			if lay == Inside.ENGINE: m.parts["disc"].visible = false # it would cut through a picture this close
-			if lay: m.show_parts(s.layer[3]); m.works.apply(s.layer[1], s.layer[2], 1.0 / pace, 1.0 / 60.0)
+			if lay: m.show_parts(s.layer[3]); m.works.apply(s.layer[1], s.layer[2], s.dt, s.tempo / 60.0)
 		if a[5] != m.torn: m.tear(a[5]); mark(m, THEN)
 		if a[4] and a[4] != m.get_meta("sc"): m.set_meta("sc", a[4]); m.damage(a[4], clampf(a[7] * 0.6, 0, 1)); m.parts["body"].set_instance_shader_parameter("hurt", clampf(a[6] * 0.012, 0, 0.5))
 	puffs.set_shader_parameter("now", s.now); puffs.set_shader_parameter("world_origin", g.world.origin); var here := {}
 	for w in s.w: here[w[0]] = true; var c: Node3D = debris.get(w[0]); if c: c.visible = true; c.basis = w[2]; c.position = g.world.local(w[1].x, w[1].y, w[1].z)
 	for id in debris.keys(): if not here.has(id) and debris[id].visible: debris[id].queue_free(); debris.erase(id)
-	var metric: bool = g.cfg.d.units == "metric"; strip.text = (Inside.NAMES[_layer(s)] + "   " if _layer(s) else "") + "%s   %s   %.1f g" % [Presence.speed(s.r[0], metric), Presence.height(s.r[1], metric), s.r[2]]
+	var metric: bool = g.cfg.d.units == "metric"; strip.text = ("Replay   " if s.again else "") + ("1/%d speed   " % roundi(1.0 / s.tempo) if s.tempo < 1.0 else "") + (Inside.NAMES[_layer(s)] + "   " if _layer(s) else "") + "%s   %s   %.1f g" % [Presence.speed(s.r[0], metric), Presence.height(s.r[1], metric), s.r[2]]
 
 ## ---- from picture to file
 var drawing := [] ## pictures asked for, not drawn yet
