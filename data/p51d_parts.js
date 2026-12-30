@@ -9,6 +9,7 @@
 'use strict';
 const both = (n, f) => [f(-1, 'l', 'Left', n), f(1, 'r', 'Right', n)];
 const gunBL = [79.123, 87.091, 95.076], gunN = ['inboard', 'centre', 'outboard'];
+const raw = require('./p51d_cables.json'), cables = Object.fromEntries(Object.entries(raw).filter(([k]) => k !== 'about').map(([k, l]) => [k, s => l.map(([f, b, w]) => [f, b * s, w])]));
 const parts = [
   // ---- armour and glass
   { id: 'armour_seat', name: 'Seat armour, 5/16 in', sys: 'armour', box: [143, 143.3125, -9.5, 9.5, -9, 15], lean: 0.10, stop: 1000, hp: 99, at: 'p404, p409 thickness; read' },
@@ -24,8 +25,10 @@ const parts = [
   ...both('', (s, k, N) => ({ id: 'bank_' + k, name: N + ' cylinder bank', sys: 'bank', box: [6, 48, s < 0 ? -13.5 : 1.5, s < 0 ? -1.5 : 13.5, -1, 15.5], stop: 130, hp: 6, at: 'p162 read' })),
   { id: 'blower', name: 'Supercharger and aftercooler', sys: 'blower', box: [48, 66, -11, 11, -10, 14], stop: 90, hp: 5, at: 'p162 read' },
   { id: 'carb', name: 'Carburettor and fuel pump', sys: 'carb', box: [52, 66, -7, 7, -22, -10], stop: 90, hp: 2, at: 'p233, p162 read' },
-  { id: 'mount_l', name: 'Left engine mount', sys: 'mount', line: [[4, -12, -14], [48, -14, -12], [84, -15.5, 14]], r: 2.2, stop: 45, hp: 5, side: -1, at: 'p179, p162 read' },
-  { id: 'mount_r', name: 'Right engine mount', sys: 'mount', line: [[4, 12, -14], [48, 14, -12], [84, 15.5, 14]], r: 2.2, stop: 45, hp: 5, side: 1, at: 'p179, p162 read' },
+  // the mount: manual figure 165, catalogue figure 9; frame stations 3-7/16 and 48, bolts at the ends of the longerons (stations 80.75 and 75). n: element of the airframe model
+  ...both('', (s, k, N) => { const j = +(s > 0), M = (id, name, kind, line, r, stop, hp) => ({ id: id + k, name: `${N} engine mount ${name}`, sys: 'mount', side: s, n: kind * 2 + j, line, r, stop, hp, at: 'p160, p162' }); return [
+    M('beam_', 'beam', 0, [[4, s * 12, -14.5], [48, s * 14, -13.5]], 2.2, 45, 5), M('beam2_', 'beam', 1, [[48, s * 14, -13.5], [75, s * 13.3, -25]], 2.0, 45, 5), M('strut_', 'strut', 2, [[52, s * 14.2, -10.5], [80, s * 15.4, 11]], 1.3, 45, 3),
+    M('lordf_', 'front bushing', 3, [[6, s * 9.2, -14], [10, s * 9.2, -12]], 1.7, 60, 2), M('lordr_', 'rear bushing', 4, [[44, s * 10.5, -14], [48, s * 10.5, -12]], 1.7, 60, 2), M('boltu_', 'upper bolt', 5, [[80, s * 15.5, 11], [83, s * 15.5, 11]], 0.7, 170, 1.5), M('boltl_', 'lower bolt', 6, [[74, s * 13.3, -25.5], [77, s * 13.3, -25.5]], 0.7, 170, 1.5)]; }).flat(),
   // ---- cooling
   { id: 'header', name: 'Coolant header tank', sys: 'coolant', box: [-4, 3, -10, 10, -3, 14], stop: 20, hp: 2, leak: 0.030, at: 'p253, p162' },
   { id: 'cool_out', name: 'Coolant pipe to the radiator', sys: 'coolant', line: [[50, -9, 6], [76, -11, -22], [120, -10, -29], [172, -8, -28]], r: 1.1, stop: 40, hp: 1, leak: 0.028, at: 'p253 read' },
@@ -46,9 +49,14 @@ const parts = [
   { id: 'panel', name: 'Instrument panel', sys: 'panel', box: [104, 108, -14, 14, -2, 13], stop: 25, hp: 3, at: 'p20 read' },
   { id: 'sight', name: 'Gunsight', sys: 'sight', box: [104, 110, -2.5, 2.5, 18, 27], stop: 40, hp: 1, at: 'p404, height p410' },
   // ---- controls: every surface has its own cables
-  ...both('', (s, k, N) => ({ id: 'elev_' + k, name: (s < 0 ? 'Upper' : 'Lower') + ' elevator cable', sys: 'elevator', line: [[147, s * 1.6, -23], [200, s * 1.6, -17 + s * 1.5], [262, s * 1.4, 3 + s * 1.5], [308, s * 1.2, 12]], r: 0.35, stop: 90, hp: 0.3, at: 'p110' })),
-  ...both('', (s, k, N) => ({ id: 'rud_' + k, name: N + ' rudder cable', sys: 'rudder', side: s, line: [[104, s * 7, -20], [147, s * 7.5, -24], [200, s * 5, -19], [262, s * 3.2, -2], [320, s * 2, 3]], r: 0.35, stop: 90, hp: 0.3, at: 'p113' })),
-  ...both('', (s, k, N) => ({ id: 'ail_' + k, name: N + ' aileron cable', sys: 'aileron', side: s, wing: [6, 166, 0.635, 0.650, -0.10, 0.10], stop: 90, hp: 0.3, at: 'p107: behind the rear spar' })),
+  // the elevator has a double set (figure 108, four pulleys at the rear bulkhead); each pedal its own cable and a balance cable forward (figure 111); each aileron its own loop (104); trim cables: 109, 112. Heights read by eye
+  ...both('', (s, k, N) => ({ id: 'elev_u' + k, name: N + ' elevator cable, up', sys: 'elevator', n: s < 0 ? 0 : 1, line: cables.elevUp(s), r: 0.35, stop: 90, hp: 0.3, at: 'p110' })),
+  ...both('', (s, k, N) => ({ id: 'elev_d' + k, name: N + ' elevator cable, down', sys: 'elevator', n: s < 0 ? 2 : 3, line: cables.elevDown(s), r: 0.35, stop: 90, hp: 0.3, at: 'p110' })),
+  ...both('', (s, k, N) => ({ id: 'rud_' + k, name: N + ' rudder cable', sys: 'rudder', n: s < 0 ? 4 : 5, side: s, line: cables.rudder(s), r: 0.35, stop: 90, hp: 0.3, at: 'p113' })),
+  ...both('', (s, k, N) => ({ id: 'ail_' + k, name: N + ' aileron cable', sys: 'aileron', n: s < 0 ? 6 : 7, side: s, wing: [6, 166, 0.635, 0.650, -0.10, 0.10], stop: 90, hp: 0.3, at: 'p107: behind the rear spar' })),
+  { id: 'trim_e', name: 'Elevator trim cable', sys: 'elevator', n: 8, line: cables.trimE(1), r: 0.35, stop: 90, hp: 0.3, at: 'p111' },
+  { id: 'trim_r', name: 'Rudder trim cable', sys: 'rudder', n: 9, line: cables.trimR(1), r: 0.35, stop: 90, hp: 0.3, at: 'p114' },
+  { id: 'trim_a', name: 'Aileron trim cable', sys: 'aileron', n: 10, side: -1, wing: [6, 140, 0.655, 0.668, -0.10, 0.10], stop: 90, hp: 0.3, at: 'p109, p101: left aileron only' },
   // ---- guns and ammunition
   ...both('', (s, k, N) => gunBL.map((b, i) => ({ id: `gun_${k}${i}`, name: `${N} ${gunN[i]} gun`, sys: 'gun', side: s, n: (s > 0 ? 3 : 0) + i, wing: [b - 1.9, b + 1.9, 0.02 + i * 0.015, 0.50 + i * 0.015, -0.35, 0.35], stop: 330, hp: 2, at: 'p410 station; p404' }))).flat(),
   ...both('', (s, k, N) => gunBL.map((b, i) => ({ id: `ammo_${k}${i}`, name: `${N} ${gunN[i]} ammunition`, sys: 'ammo', side: s, n: (s > 0 ? 3 : 0) + i, wing: [101, i === 0 ? 136 : 130, 0.31 + i * 0.07, 0.37 + i * 0.07, -0.65, 0.65], stop: 110, hp: 2, at: 'p404' }))).flat(),

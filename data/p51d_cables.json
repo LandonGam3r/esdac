@@ -1,0 +1,8 @@
+{
+  "about": "Control cables of the P-51D in inches [fuselage station, right of centre, above the reference line]. Routes from the manual AN 01-60JE-2, figures 104, 108, 109, 111 and 112; heights and widths read by eye. The first five are for the right side and mirrored; trim cables are where they are.",
+  "elevUp": [[147, 2.6, -19.5], [200, 2.6, -13.5], [248, 2.4, -0.5], [308, 1.4, 16]],
+  "elevDown": [[147, 1.4, -26], [200, 1.4, -18.5], [248, 1.4, -3.5], [308, 0.9, 8.5]],
+  "rudder": [[104, 7, -9], [112, 11, -20], [147, 11, -22], [200, 7, -15.5], [248, 4, -5], [296, 3, 1.5]],
+  "trimE": [[116, -12, -5], [124, -9.5, -20], [147, -5, -21], [200, -4, -15], [248, -3, 1.5], [290, -1.6, 12.5]],
+  "trimR": [[114, -12.6, -6], [122, -10, -21.5], [147, -7, -23], [200, -5.5, -17], [248, -4.4, -6], [288, -2, -1.5], [300, -0.8, 8], [306, -0.8, 36]]
+}

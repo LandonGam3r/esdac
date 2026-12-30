@@ -182,4 +182,12 @@ def build():
     # simple shape for far away and for parked aircraft shadows is made by Godot's own simplifier
     return M, rig
 if __name__ == '__main__':
-    G = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../game'); M, rig = build(); M.save(f'{G}/models/raw/p51.bin'); json.dump(rig, open(f'{G}/models/p51_rig.json', 'w'))
+    G = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../game'); M, rig = build()
+    for k in [k for k in M.parts if k[0] == 'body']: # the nose is a part of its own, in front of the firewall: it can be lost with the engine
+        keep, off = [], []
+        for p, n, u, i, c in M.parts[k]: i = np.asarray(i).reshape(-1, 3); f = p[i][:, :, 2].mean(1) < Zs_(80.75); part = lambda t: (lambda w, r: (p[w], n[w], u[w], r.astype(np.int32), np.asarray(c)[w]))(*np.unique(t.ravel(), return_inverse=True)); keep += [part(i[~f])] if (~f).any() else []; off += [part(i[f])] if f.any() else []
+        M.parts[k] = keep; M.parts[('nose', k[1])] = off
+        if not off: del M.parts[('nose', k[1])]
+        if not keep: del M.parts[k]
+    A = ring([np.interp(Zs_(82), FZ[:, 0], FZ[:, i]) for i in range(7)]) * [.985, .985, 1]; W = np.array([A, A * [-1, 1, 1]]); [M.grid('body', 'rib', W, np.zeros((2, len(A), 2)), flip=f) for f in (0, 1)] # firewall, seen when the engine is gone
+    M.save(f'{G}/models/raw/p51.bin'); json.dump(rig, open(f'{G}/models/p51_rig.json', 'w'))

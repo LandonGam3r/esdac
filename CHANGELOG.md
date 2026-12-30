@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.0 (2026-12-30)
+- The engine hangs in its real mount: two Y-shaped beams with struts and jury braces, two cross frames, eight rubber bushings in four places, and four bolts at the firewall (manual figure 165, parts catalogue figure 9). It replaces a few plain tubes.
+- The mount carries weight, propeller torque and gyroscopic forces: 14 new elements, 1,144 in all. Whole, it gives way at about 14 g. With one strut shot away, about 8 g. A damaged mount lets the engine sag and point aside. If it fails, the engine leaves with the propeller and cowling, and what is left is far too tail-heavy to fly.
+- Control cables run from the cockpit to the surfaces with pulleys, cranks and turnbuckles (figures 104, 108, 109, 111, 112). They move with your stick, pedals and trim, and a cut one turns red.
+- A cable can only pull. Cutting the left rudder cable kills the left pedal and leaves the right one. The elevator has a double set, so one hit there only costs strength. A trim tab whose cable is cut stays where it was. Losing one aileron cable leaves the other aileron.
+- Fuselage frames stand on the stations of the parts catalogue. They were estimates.
+- Fixed: when a wing broke off after losing skin, its ribs and spars stayed in the air.
+- Discord: the version now shows the GitHub address, and a click on either picture opens it.
+- Live clips: the game looks each clip up as a viewer would before showing it, and logs the result. New option "Light clips" for when Discord shows a "?". The clip server keeps clips for an hour instead of 15 minutes, once server/live-card.mjs is pasted again.
+
 ## 0.12.0 (2026-12-30)
 - The tail is now built like the real one: 338 elements for spars, skins, rivet rows, fabric, tubes and hinges. The aircraft has 1,130 in all, and 17,460 rivets. Ribs stand on the stations of the P-51D parts catalogue. The stress layer (F4) shows them, with elevators and rudder that move.
 - Its strength follows a wartime-type measurement: the tailplane of the F-51D yields at 5,570 lb (NACA TN 1719). Ours is unhurt at that load and fails at about 8,050. Before, half a tailplane could bear 14,500 lb.

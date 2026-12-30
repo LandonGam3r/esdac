@@ -19,7 +19,7 @@ func run() -> void:
 	ok("the clip arrives: " + c.said, got[0][0]); var q := HTTPRequest.new(); root.add_child(q); q.request(got[0][1]); var r: Array = await q.request_completed; ok("and comes back unchanged", r[1] == 200 and r[3] == d)
 	var seen := []; c.ready_to_show.connect(func(_u: String, t: String, _l: float) -> void: seen.append(t)); for n in ["one", "two", "three"]: c._offer(d, n, 15.0)
 	while seen.size() < 2 or c.busy: await process_frame
-	ok("clips go one at a time and a late one makes way for the newest", seen == ["one", "three"] and c.skipped == 1 and "upload" in g.said)
+	ok("clips go one at a time and a late one makes way for the newest, and each is looked up before it is shown", seen == ["one", "three"] and c.skipped == 1 and "viewer: whole" in g.said)
 	var own: String = g.cfg.d.clip_key; g.cfg.d.clip_key = Clips.new_key(); got.clear(); c.send(d, func(good: bool, url: String) -> void: got.append([good, url]))
 	while got.is_empty(): await process_frame
 	ok("another key is refused: " + c.said, not got[0][0]); ok("the key never reaches the log", not own in g.said and not g.cfg.d.clip_key in g.said and own.length() == 48)
@@ -27,6 +27,6 @@ func run() -> void:
 	while got.is_empty(): await process_frame
 	ok("no server: " + c.said, not got[0][0])
 	var p := Presence.new(); p.online = true; p.show_clip("https://x.workers.dev/c/ab.webp", "Shot down Nora Feld", 15.0); var page := {"id": "flight", "details": "9,350 ft, 290 mph", "state": "x", "pic": "stress"}; var fx := {"flying": true, "replay": false, "dead": false, "tempo": 1.0, "r": {}, "s": {}}
-	var a := p.activity(page, fx, false); ok("Discord gets the clip and the telemetry", a.assets.large_image == "https://x.workers.dev/c/ab.webp" and a.details == "Shot down Nora Feld" and a.state == page.details)
+	var a := p.activity(page, fx, false); ok("Discord gets the clip and the telemetry", a.assets.large_image == "https://x.workers.dev/c/ab.webp" and a.details == "Shot down Nora Feld" and a.assets.small_url == Presence.REPO and "github.com" in a.assets.small_text and a.state == page.details)
 	p.film.until = 0; ok("an old clip makes way for the pages", "stress" in p.activity(page, fx, false).assets.large_image)
 	print("clips: %d failed" % bad); quit(1 if bad else 0)

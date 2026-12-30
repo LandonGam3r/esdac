@@ -88,7 +88,7 @@ func pose(sf: PackedFloat32Array, dt: float, speed := 0.0, tempo := 1.0) -> void
 	var g := (1.0 - sf[4]) * 1.55; turn("gearL", -g); turn("gearR", -g); turn("gearT", (1.0 - sf[4]) * 1.5); for p in ["gearL", "gearR", "gearT"]: parts[p].visible = sf[4] > 0.02 and not broken.has(p)
 	for p in ["bays", "baydoors", "gearTdoors"]: if parts.has(p): parts[p].visible = sf[4] > 0.02
 	spin = fposmod(spin + sf[5] * 0.479 / 60.0 * TAU * dt, TAU * 100.0); var sweep := sf[5] * 0.479 / 60.0 * TAU * dt; if dt <= 0.0: sweep = last_sweep
-	last_sweep = sweep; var blur := sweep > 0.03; turn("spin", -spin); parts["blades"].visible = not blur; parts["disc"].visible = blur; if not blur: turn("blades", -spin)
+	last_sweep = sweep; var blur := sweep > 0.03; turn("spin", -spin); parts["blades"].visible = not blur and not broken.has("nose"); parts["disc"].visible = blur and not broken.has("nose"); if not blur: turn("blades", -spin)
 	disc_mat.set_shader_parameter("spin", -spin); disc_mat.set_shader_parameter("sweep", sweep); if speed > 0.0: for w in ["wheelL", "wheelR"]: roll = fposmod(roll + speed / 0.343 * dt * 0.5, TAU); parts[w].basis = Basis(Vector3.RIGHT, -roll)
 
 ## skin state from the simulation: 14 wing, 4 tailplane, 2 fin sections; -1 means torn off
@@ -98,7 +98,23 @@ func damage(sc: PackedFloat32Array, soot: float) -> void:
 		if sc[i] < 0: if n.visible: n.visible = false; broken[p] = true
 		else: n.visible = true; (n as MeshInstance3D).set_instance_shader_parameter("hurt", 1.0 - sc[i]); (n as MeshInstance3D).set_instance_shader_parameter("soot", soot if i % 7 < 3 and i < 14 else 0.0)
 	for s in ["L", "R"]: parts["ail" + s].visible = not broken.has("wing%s5" % s); parts["flap" + s].visible = not broken.has("wing%s2" % s); parts["elev" + s].visible = not broken.has("tail%s0" % s); if broken.has("wing%s2" % s): broken["gear" + s] = true
-	parts["rudder"].visible = not broken.has("fin0")
+	parts["rudder"].visible = not broken.has("fin0"); if sc.size() > 20: _nose(sc[20] >= 0)
+	_ends()
+
+## ribs and spars go with the wing that broke off
+func _ends() -> void:
+	if bones == null: return
+	var e := [9.0, 9.0]
+	for k in 2: for i in range(6, -1, -1): if broken.has("wing%s%d" % ["LR"[k], i]): e[k] = i * 5.517 / 7.0
+	bones.set_instance_shader_parameter("ends", Vector2(e[0], e[1]))
+
+## engine, propeller and cowling leave together
+func _nose(on: bool) -> void:
+	if on == (not broken.has("nose")): return
+	for p in ["nose", "spin", "blades", "disc"]:
+		parts[p].visible = on
+		if on: broken.erase(p)
+		else: broken[p] = true
 
 func restore() -> void:
 	broken.clear(); tear(PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])); for p in parts: parts[p].visible = true
@@ -107,8 +123,9 @@ func restore() -> void:
 ## a loose copy of the parts that just came off
 func debris(kind: int, side: int, from: int) -> Node3D:
 	var o := Node3D.new(); var names := []; var s := "L" if side < 0 else "R"
-	var root: String = ["wing" + s, "tail" + s, "fin"][kind]
-	for i in range(from, 7 if kind == 0 else 2): names.append("%s%d" % [root, i])
+	if kind == 3: names = ["nose", "spin", "blades"]; side = 0
+	var root: String = ["wing" + s, "tail" + s, "fin", "nose"][kind]
+	for i in range(from, 7 if kind == 0 else 0 if kind == 3 else 2): names.append("%s%d" % [root, i])
 	if kind == 0 and from <= 5: names.append("ail" + s)
 	if kind == 0 and from <= 2: names.append("flap" + s)
 	if kind == 1 and from == 0: names.append("elev" + s)
@@ -154,7 +171,7 @@ func _build_inner() -> void:
 		inner.add_child(mi)
 
 static var _ghost: ShaderMaterial
-const ALSO := ["armour", "glass", "panel", "sight", "elevator", "rudder", "aileron"] ## simple shapes shown among the detailed systems
+const ALSO := ["armour", "glass", "panel", "sight"] ## simple shapes shown among the detailed systems
 var works: Inside ## engine, pipes and frame in detail
 ## look inside: 0 off, 1 systems, 2 stress in the frame, 3 the engine by itself
 func cutaway(v: int) -> void:
@@ -173,15 +190,15 @@ func cutaway(v: int) -> void:
 var torn := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 var torn_mat: ShaderMaterial
 var bones: MeshInstance3D
-static var _bone: StandardMaterial3D
+static var _bone: ShaderMaterial
 ## skin strips that were carried away: cut them out of the picture and show the ribs and spars underneath
 func tear(t: PackedInt32Array) -> void:
 	if t == torn or t.size() < 12: return
 	torn = t; if torn_mat == null:
 		torn_mat = mats()["wing"].duplicate(); torn_mat.set_shader_parameter("peel", true)
 		for p in parts: if p.begins_with("wing"): for m in ([parts[p]] if parts[p] is MeshInstance3D else parts[p].find_children("*", "MeshInstance3D", true, false)): for i in m.mesh.get_surface_count(): if m.mesh.surface_get_name(i) == "wing": m.set_surface_override_material(i, torn_mat)
-		if _bone == null: _bone = StandardMaterial3D.new(); _bone.albedo_color = Color(0.33, 0.37, 0.15); _bone.roughness = 0.6; _bone.metallic = 0.3; _bone.cull_mode = BaseMaterial3D.CULL_DISABLED
-		bones = MeshInstance3D.new(); bones.mesh = load("res://models/inside_frame.res"); bones.material_override = _bone; bones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; frame.add_child(bones); bones.visibility_range_end = 400.0
+		if _bone == null: _bone = ShaderMaterial.new(); _bone.shader = Shader.new(); _bone.shader.code = "shader_type spatial; render_mode cull_disabled; instance uniform vec2 ends = vec2(9.0); varying float x; varying flat int el; void vertex(){ x = VERTEX.x; el = int(UV.x); } void fragment(){ if (el < 648 && (x < -ends.x || x > ends.y)) discard; ALBEDO = vec3(0.33, 0.37, 0.15); ROUGHNESS = 0.6; METALLIC = 0.3; }"
+		bones = MeshInstance3D.new(); bones.mesh = load("res://models/inside_frame.res"); bones.material_override = _bone; bones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; frame.add_child(bones); bones.visibility_range_end = 400.0; _ends()
 	torn_mat.set_shader_parameter("torn", torn)
 
 ## a loose piece of wing skin

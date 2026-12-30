@@ -27,7 +27,10 @@ func _draw() -> void:
 	var st := []; if game.gear: st.append("Gear down")
 	if game.tempo < 1.0: st.append("Time 1/%d" % roundi(1.0 / game.tempo))
 	if game.flap > 0.01: st.append("Flaps %d°" % roundi(game.flap * 47))
-	if game.sim.systems(0).horn: st.append("WHEELS ARE UP")
+	var sy: Dictionary = game.sim.systems(0)
+	if sy.horn: st.append("WHEELS ARE UP")
+	if sy.torn: st.append("NO ENGINE")
+	elif sy.loose > 0.3: st.append("ENGINE LOOSE: fly gently")
 	if game.controls.brake > 0.1 or game.parked: st.append("Brakes")
 	if game.autopilot: st.append("Autopilot")
 	if not game.cfg.d.assist: st.append("Flight help off")
@@ -83,6 +86,7 @@ func _inside(met: bool) -> void:
 static func _ramp(x: float) -> Color: x = sqrt(x); var a := Color(0.10, 0.17, 0.34); var b := Color(0.05, 0.50, 0.42); var c := Color(0.95, 0.75, 0.10); var d := Color(1.0, 0.10, 0.02); return a.lerp(b, x / 0.45) if x < 0.45 else b.lerp(c, (x - 0.45) / 0.30) if x < 0.75 else c.lerp(d, (x - 0.75) / 0.25)
 static func _element(e: int) -> String:
 	if e < 648: var k := e % 18; return "%s wing, %s, bay %d" % ["left" if e < 324 else "right", ["upper main spar cap", "lower main spar cap", "upper rear spar cap", "lower rear spar cap", "main spar web", "rear spar web", "upper nose skin", "upper middle skin", "upper aft skin", "lower nose skin", "lower middle skin", "lower aft skin", "upper rivets, main spar", "upper rivets, stringer", "upper rivets, rear spar", "lower rivets, main spar", "lower rivets, stringer", "lower rivets, rear spar"][k], (e % 324) / 18 + 1]
+	if e >= 1130: var q := e - 1130; return "engine mount, %s %s" % ["left" if q % 2 == 0 else "right", ["beam at the engine", "beam to the firewall", "strut", "front rubber bushing", "rear rubber bushing", "upper bolt", "lower bolt"][q / 2]]
 	if e >= 1122: return "tail, " + ["left elevator, middle hinge", "left elevator, outer hinge", "right elevator, middle hinge", "right elevator, outer hinge", "elevator horn", "rudder, lower hinge", "rudder, centre hinge", "rudder, upper hinge"][e - 1122]
 	if e >= 792:
 		var b := (e - 792) / 15; var fin := b >= 16; var u: Array = ["right", "left"] if fin else ["upper", "lower"]

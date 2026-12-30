@@ -1,4 +1,4 @@
-E.S.D.A.C. AI RESEARCH APPLICATION 0.12.0
+E.S.D.A.C. AI RESEARCH APPLICATION 0.13.0
 
 START
 Unzip the whole folder and run ESDAC.exe.
@@ -43,8 +43,9 @@ A horn sounds in the air when the throttle is almost closed and the wheels are u
 
 LIVE CLIPS
 Discord lab > Live clips films your flight for your Discord profile: only highlights, or a new clip every 15 seconds while there is something to see.
+"Light clips" makes them smaller, for when Discord shows a "?" instead of the picture.
 It needs your own free clip server; docs/MAINTENANCE.md on the project's GitHub page explains it. Fill in its address and press Test.
-Without a server, "Also keep the last 12 clips on this PC" still makes them for you. Anyone with the address of a clip can see it for 15 minutes.
+Without a server, "Also keep the last 12 clips on this PC" still makes them for you. Anyone with the address of a clip can see it for an hour (15 minutes with the clip server of before 0.13.0).
 Discord stops moving pictures while its own window is not active. Look on your phone or another PC.
 
 IF SOMETHING GOES WRONG

@@ -60,6 +60,9 @@
 | FR-44 | Clips and replays show the inside layer that was open at that moment | Must | game/tools/test_play.gd, filmed test flights |
 | FR-45 | The tail has its own elements on the real rib stations; the tailplane is unhurt at 5,570 lb and fails between 7,900 and 9,000 | Must | native/tests (tail) |
 | FR-46 | Clips keep their pace in slow motion, in a replay and while it is halted | Must | game/tools/test_play.gd |
+| FR-47 | The engine mount carries weight, torque and gyroscopic load; whole it holds 11 to 17 g, with a side gone level flight goes on | Must | native/tests (mounts) |
+| FR-48 | Each control cable only pulls its own way; a cut trim cable leaves the tab where it was | Must | native/tests (cables) |
+| FR-49 | A clip is fetched once by the game before Discord hears of it | Should | game/tools/test_clips.gd |
 | NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground |
 | NFR-5 | All physics under 1 ms a frame with ten aircraft | Must | measured 0.34 ms on the build machine |
 | UP-4 | Old settings files are migrated, newer ones still load, the old file is backed up | Must | game/tools/test_settings.gd |

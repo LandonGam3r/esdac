@@ -414,8 +414,8 @@ func events() -> void:
 			2:
 				var sd := 1 if e[i + 3] >= 0 else -1; var fr := absi(int(e[i + 3])) - 100; if fr < 0: fr = 0
 				var m: AircraftModel = a.model; var d := m.debris(int(e[i + 2]), sd, fr); fx.throw(d, m.basis, at, sim.velocity(id), true); for k in 6: fx.puff(at + fx.rv(1), sim.velocity(id) * 0.7 + fx.rv(6), 0.3, 2.2, 1.0, Color(0.3, 0.3, 0.29, 0.5))
-				m.damage(sim.sections(id), 0); if not again: clips.event("lost", id, by, "Lost a wing" if id == 0 and int(e[i + 2]) == 0 else "")
-				if id == 0: hud.say(["A wing broke off!", "Part of the tailplane is gone!", "The fin is gone!"][int(e[i + 2])], 5)
+				m.damage(sim.sections(id), 0); if not again: clips.event("lost", id, by, "Lost a wing" if id == 0 and int(e[i + 2]) == 0 else "Lost the engine" if id == 0 and int(e[i + 2]) == 3 else "")
+				if id == 0: hud.say(["A wing broke off!", "Part of the tailplane is gone!", "The fin is gone!", "The engine tore out of the aircraft! Get out."][int(e[i + 2])], 5)
 			3: if id == 0: hud.say("You are on fire! Dive to try to blow it out.", 6)
 			4: if id == 0: hud.say("The fire is out.", 4)
 			5: if id == 0: hud.say("The engine has stopped. Find a field.", 7)

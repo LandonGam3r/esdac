@@ -1,5 +1,5 @@
 // Draws the live Discord picture from the web address itself: /card.png?a=2870&v=131&g=4.8&b=30&p=-10&w=0.9&f=62&k=1.3&n=NORA+FELD&u=m
-// It also keeps the live clips of the game for 15 minutes (below). For the card, nothing is stored and no password is needed: every moment has its own address, so no old copy can get in the way.
+// It also keeps the live clips of the game for an hour (below). For the card, nothing is stored and no password is needed: every moment has its own address, so no old copy can get in the way.
 // No libraries. Runs as a Cloudflare Worker (paste it in the dashboard) and in Node: node server/live-card.mjs 8080
 // a height m, v speed m/s, g load, b bank and p pitch in degrees, w power 0-1, f airframe load %, k kills.enemies, n opponent, u m or i
 const S = 512, COL = [[24, 34, 52], [70, 112, 160], [110, 160, 200], [150, 190, 215], [120, 150, 120], [98, 126, 100], [70, 98, 76], [50, 74, 58], [240, 242, 245], [205, 208, 212], [140, 146, 152], [238, 178, 58], [240, 90, 60], [90, 120, 150], [10, 14, 20], [120, 190, 140]];
@@ -27,9 +27,9 @@ export async function png(px) { // 16 colours, 4 bits a pixel
   const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer()), h = new Uint8Array(13), v = new DataView(h.buffer); v.setUint32(0, S); v.setUint32(4, S); h[8] = 4; h[9] = 3;
   const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", h), chunk("PLTE", new Uint8Array(COL.flat())), chunk("IDAT", z), chunk("IEND", new Uint8Array())], o = new Uint8Array(parts.reduce((s, q) => s + q.length, 0)); let i = 0; for (const q of parts) { o.set(q, i); i += q.length; } return o; }
 export async function answer(url) { const u = new URL(url); if (u.pathname !== "/card.png") return new Response("Live card server. Use /card.png?a=2870&v=131&g=4.8&b=30", { status: u.pathname === "/" ? 200 : 404 }); return new Response(await png(draw(u.searchParams)), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400, immutable" } }); }
-// ---- live clips. PUT /c/<name>.webp stores a moving picture for 15 minutes, GET shows it. Storage: a KV namespace bound as CLIPS.
+// ---- live clips. PUT /c/<name>.webp stores a moving picture for an hour, GET shows it. Storage: a KV namespace bound as CLIPS.
 // The first key that sends a clip owns the server (only its SHA-256 is kept). To reset: delete the entry "owner" in the storage.
-const LIFE = 900, MOST = 4e6, plain = (t, c) => new Response(t, { status: c, headers: { "cache-control": "no-store" } });
+const LIFE = 3600, MOST = 4e6, plain = (t, c) => new Response(t, { status: c, headers: { "cache-control": "no-store" } });
 export async function clips(r, env) {
   const name = new URL(r.url).pathname.slice(3), kv = env?.CLIPS; if (!/^[0-9a-f]{12,40}\.webp$/.test(name)) return plain("no such clip", 404); if (!kv) return plain("no storage named CLIPS", 503);
   if (r.method === "GET" || r.method === "HEAD") { const d = await kv.get(name, "arrayBuffer"); return d ? new Response(r.method === "HEAD" ? null : d, { headers: { "content-type": "image/webp", "content-length": String(d.byteLength), "cache-control": `public, max-age=${LIFE}, immutable`, "x-content-type-options": "nosniff" } }) : plain("no such clip", 404); }

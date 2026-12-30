@@ -105,7 +105,7 @@ func _clips() -> void:
 	var c: Clips = game.clips; head("Live clips", 22); pick("Film the flight", "clips", ["Off", "Highlights", "Continuous"], [0, 1, 2]); note("A second camera films what happened 8 seconds ago, and the clip appears on your profile. Highlights: kills, hits and manoeuvres. Continuous: a new clip every 15 seconds while there is something to see. It costs some speed.")
 	var ad := LineEdit.new(); ad.placeholder_text = "https://..."; ad.text = cfg.d.clip_host; ad.size_flags_horizontal = SIZE_EXPAND_FILL; var keep := func(x: String) -> void: cfg.d.clip_host = Presence.clean_host(x); cfg.save_file()
 	ad.text_submitted.connect(func(x: String) -> void: keep.call(x); open("discord")); ad.focus_exited.connect(func() -> void: keep.call(ad.text)); var h := row("Clip server"); h.add_child(ad); btn("Test", func() -> void: keep.call(ad.text); _test_clip(), h)
-	check("Also keep the last %d clips on this PC" % Clips.KEPT, "clip_keep"); btn("Open the folder with clips", func() -> void: DirAccess.make_dir_recursive_absolute("user://clips"); OS.shell_open(ProjectSettings.globalize_path("user://clips")))
+	check("Light clips: smaller, easier on Discord", "clip_light"); check("Also keep the last %d clips on this PC" % Clips.KEPT, "clip_keep"); btn("Open the folder with clips", func() -> void: DirAccess.make_dir_recursive_absolute("user://clips"); OS.shell_open(ProjectSettings.globalize_path("user://clips")))
 	if c.said: note(c.said)
 
 func _tell(t: String) -> void:

@@ -108,16 +108,16 @@ private:
       case Sys::bank: { Cylinder &y = S.cyl[pot + (side ? 0 : 6)]; y.seal = std::max(0.0, y.seal - 0.30 * bite); if (power > 6) y.hole += HOLE50 * bite; if (q.z < c.a.z - c.b.z * 0.4) y.spark = std::max(0.0, y.spark - 0.5); S.coolHole += HOLE50 * 0.35 * bite; spark(D, 0.010); break; } // the cylinder that was hit, not the engine as a whole
       case Sys::blower: S.blow = std::max(0.3, S.blow - 0.06 * bite - (out ? 0.30 : 0)); S.afterHole += HOLE50 * 0.6 * bite; break;
       case Sys::carb: spark(D, 0.06); if (out) S.fuelPump = false; break;
-      case Sys::mount: if (out) S.bearing -= 0.15; break;
+      case Sys::mount: a.frame.hurt(Airframe::M0 + p.n, 1.05 * bite / p.hp); break; // the mount's own element: the rest carries on until the load is too much
       case Sys::coolant: S.coolHole += HOLE50 * bite * p.leak / 0.028; break;
       case Sys::oil: (std::string(p.id) == "oil_tank" ? S.oilTankHole : S.oilLineHole) += HOLE50 * bite * (std::string(p.id) == "oil_cooler" ? 0.6 : 1); break;
       case Sys::fuel: if (fuelThere > 5) { D.fuelLeak[side] += bite; D.seal[side] += out || left <= 0 ? 2.5 : 0.02; spark(D, left <= 0 ? 0.10 : 0.030); } break; // sealed until the rubber is shot to pieces
       case Sys::fuel_empty: spark(D, 0.010); break;
       case Sys::fuel_line: if (out) S.fuelHole += HOLE50; spark(D, 0.07); break;
       case Sys::pilot: { const double hurt = std::min(1.0, power / 8); D.pilot -= hurt * (std::string(p.id) == "pilot_head" ? 0.95 : std::string(p.id) == "pilot_body" ? 0.50 : 0.22); break; }
-      case Sys::elevator: if (out) D.elevator = D.elevator > 0.9 ? 0.7 : 0; break;
-      case Sys::rudder: if (out) D.rudder = std::max(0.0, D.rudder - 0.5); break;
-      case Sys::aileron: if (out) D.aileron = std::max(0.0, D.aileron - 0.5); break;
+      case Sys::elevator: if (out) D.snap(p.n, a.ctl.trimPitch); break;
+      case Sys::rudder: if (out) D.snap(p.n, a.ctl.trimYaw); break;
+      case Sys::aileron: if (out) D.snap(p.n, a.ctl.trimRoll); break;
       case Sys::gun: if (out) e.guns[p.n].jammed = true; break;
       case Sys::ammo: if (out) e.guns[p.n].ammo = 0; break;
       case Sys::spar: case Sys::spar2: { const double z = std::fabs((q.z - c.a.z) - c.lean.z * (q.y - c.a.y)) / c.b.z; const bool top = (q.z - c.a.z) - c.lean.z * (q.y - c.a.y) < 0, rear = p.sys == Sys::spar2; const int b = Airframe::bayAt(q.y); a.frame.hurt(Airframe::wing(side, b, z > 0.68 ? (rear ? 2 : 0) + !top : 4 + rear), (z > 0.68 ? 0.24 : 0.05) * bite); left = 1; for (int j = 0; j < Airframe::WB; j++) for (int m = 0; m < 2; m++) left = std::min(left, std::max(0.02f, a.frame.left[Airframe::wing(side, j, m + 2 * rear)])); return; } // the caps carry the load, the web between them little

@@ -50,7 +50,7 @@ static func mark(n: Node, bits: int) -> void:
 	if n is VisualInstance3D: n.layers = bits
 	for c in n.get_children(): mark(c, bits)
 
-func size() -> int: return 320 if level == 0 else 256
+func size() -> int: return 192 if g.cfg.d.clip_light else 320 if level == 0 else 256
 ## the small view is made new for another size. It has no glow: that left white blocks in a picture this small, and costs time
 func _view() -> void:
 	if vp: vp.queue_free()
@@ -94,7 +94,7 @@ func tick(flight: float, dt: float) -> void:
 		if past: forget()
 		return
 	t += dt; passed += flight; if t < next: return
-	next = maxf(next + 1.0 / pace, t); if vp == null: _build()
+	next = maxf(next + 1.0 / (minf(pace, 8.0) if g.cfg.d.clip_light else pace), t); if vp == null: _build()
 	var mv: Dictionary = g.sim.moves(); var k: int = mv.count[mv.kind] * 100 + mv.kind if mv.kind > 0 else 0
 	if _move >= 0 and k != _move and mv.kind > 0 and mv.age < 1.0: event("turn" if "turn" in mv.name.to_lower() else "move", 0, -1, mv.name)
 	_move = k; past.append(_look()); news = news.filter(func(e: Array) -> bool: return e[0] > t - DELAY - LONGEST - 6.0)
@@ -129,7 +129,7 @@ func _film(s: Dictionary) -> void:
 	if clip.is_empty():
 		var big := _ahead(s.t, s.t + 5.0).filter(func(e: Array) -> bool: return GOOD[e[1]] >= 4.0 or e[1] == "hit" and (e[2] == 0 or e[3] == 0)); var stream: bool = g.cfg.d.clips == 2
 		if big.is_empty() and not (stream and (s.r[5] > 2.0 or s.r[6] > 30.0 or lay)): return # continuous: everything, except a cold aircraft standing still
-		if built != level: _view()
+		if built != level or vp.size.x != size(): _view()
 		clip = {"from": s.t, "end": s.t + (8.0 if quick else LONGEST) if stream else minf(big[-1][0] + 4.5, s.t + LONGEST), "n": 0, "ms": PackedInt32Array(), "pics": [], "size": size(), "last": s.t, "left": 0, "closed": false, "lock": Mutex.new(), "text": "", "best": 0.0}; shot = {}; quick = false
 	if g.cfg.d.clips == 1: # a second kill makes it longer
 		for e in _ahead(s.t, s.t + 6.0): if GOOD[e[1]] >= 4.0: clip.end = maxf(clip.end, minf(e[0] + 4.5, clip.from + LONGEST))
@@ -275,9 +275,22 @@ func _offer(d: PackedByteArray, text: String, long: float) -> void:
 	_go(c)
 func _go(c: Array) -> void: busy = true; var t0 := Time.get_ticks_msec(); send(c[0], _arrived.bind(c, t0))
 func _arrived(ok: bool, url: String, c: Array, t0: int) -> void:
-	busy = false; var now := Time.get_ticks_msec()
-	if ok: g.note("clip %d sent: waited %.1f s, upload %.1f s, %d KB, skipped so far %d. Its first picture is now %.0f s old" % [c[4], (t0 - c[3]) / 1000.0, (now - t0) / 1000.0, c[0].size() / 1024, skipped, DELAY + c[2] + (now - c[3]) / 1000.0]); ready_to_show.emit(url, c[1], c[2])
+	var now := Time.get_ticks_msec()
+	if ok: g.note("clip %d sent: waited %.1f s, upload %.1f s, %d KB, skipped so far %d. Its first picture is now %.0f s old" % [c[4], (t0 - c[3]) / 1000.0, (now - t0) / 1000.0, c[0].size() / 1024, skipped, DELAY + c[2] + (now - c[3]) / 1000.0]); _look_back(url, c)
+	else: _next()
+func _next() -> void:
+	busy = false
 	if waiting: var w := waiting; waiting = []; _go(w)
+
+## fetch the clip once, as a viewer would, before anybody is told where it is
+func _look_back(url: String, c: Array) -> void:
+	var q := HTTPRequest.new(); q.timeout = 4.0; q.use_threads = true; q.max_redirects = 0; add_child(q); var t0 := Time.get_ticks_msec()
+	q.request_completed.connect(func(res: int, code: int, _h: PackedStringArray, b: PackedByteArray) -> void:
+		q.queue_free(); var whole: bool = res == HTTPRequest.RESULT_SUCCESS and code == 200 and b.size() == c[0].size()
+		g.note("clip %d looked up as a viewer: %s, %d ms" % [c[4], "whole" if whole else "NOT whole (result %d, code %d, %d of %d bytes)" % [res, code, b.size(), c[0].size()], Time.get_ticks_msec() - t0])
+		if code != 404: ready_to_show.emit(url, c[1], c[2])
+		_next())
+	if q.request(url) != OK: q.queue_free(); ready_to_show.emit(url, c[1], c[2]); _next()
 
 ## the key is made by the game itself; the first game that sends a clip owns the server
 func key() -> String:

@@ -8,16 +8,16 @@
 #include "vec.hpp"
 namespace ww2 {
 struct Airframe {
-  static constexpr int WB = 18, WE = 18, FB = 12, FE = 12, T0 = 2 * WB * WE + FB * FE, HB = 8, VB = 6, TE = 15, H0 = T0 + (2 * HB + VB) * TE, N = H0 + 8; static constexpr double INCH = 0.0254, HALF = 217.2 * INCH;
+  static constexpr int WB = 18, WE = 18, FB = 12, FE = 12, T0 = 2 * WB * WE + FB * FE, HB = 8, VB = 6, TE = 15, H0 = T0 + (2 * HB + VB) * TE, M0 = H0 + 8, N = M0 + 14; static constexpr double INCH = 0.0254, HALF = 217.2 * INCH;
   static double rib(int i) { static const double S[WB + 1] = {0, 27, 38.5, 50, 61.5, 75, 85.5, 93.5, 100.5, 108.8125, 117.125, 125.5, 135.5, 145.5, 155.5, 166.5, 178.5, 190.4375, 217.2}; return S[i] * INCH; }
-  static double frame(int i) { static const double S[FB + 1] = {80, 98, 115, 132, 150, 167, 184, 204.6, 228, 250, 270, 290, 317}; return S[i]; } // fuselage stations in inches
+  static double frame(int i) { static const double S[FB + 1] = {80.75, 89.75, 104, 133, 150, 168, 184, 200, 216, 232, 248, 282, 317}; return S[i]; } // fuselage stations in inches: parts catalogue figure 10, up to the joint with the rear section at 248
   // wing elements: 0 1 main caps (upper, lower), 2 3 rear caps, 4 main web, 5 rear web, 6-8 upper skin (nose, middle, aft), 9-11 lower skin, 12-14 upper rivet rows (main spar, stringer, rear spar), 15-17 lower rows
   // fuselage elements: 0-3 longerons (upper left, upper right, lower left, lower right), 4-7 skin (top, right, bottom, left), 8-11 rivet rows along the longerons
   float left[N], load[N]; // strength left (1 = whole) and stress as a share of what a whole element can bear
   double fus[FB + 1][3] = {}; // bending up, bending sideways, twist at each frame
-  struct Off { int side, bay, strip; }; Off off[8]; int offs = 0; int collapse[2] = {-1, -1}; bool tail = false; int tailOff[3] = {-1, -1, -1}; double ctl[3][2] = {{1, 1}, {1, 1}, {1, 1}}; double worst = 0; int worstAt = 0;
+  struct Off { int side, bay, strip; }; Off off[8]; int offs = 0; int collapse[2] = {-1, -1}; bool tail = false; int tailOff[3] = {-1, -1, -1}; double hold[2] = {1, 1}; bool engineOff = false; double ctl[3][2] = {{1, 1}, {1, 1}, {1, 1}}; double worst = 0; int worstAt = 0;
   Airframe() { reset(); }
-  void reset() { for (int i = 0; i < N; i++) { left[i] = 1; load[i] = 0; } offs = 0; collapse[0] = collapse[1] = -1; tail = false; for (int s = 0; s < 3; s++) { tailOff[s] = -1; ctl[s][0] = ctl[s][1] = 1; } for (auto &s : skinArea) for (auto &b : s) b = 1; }
+  void reset() { for (int i = 0; i < N; i++) { left[i] = 1; load[i] = 0; } offs = 0; collapse[0] = collapse[1] = -1; tail = engineOff = false; hold[0] = hold[1] = 1; for (int s = 0; s < 3; s++) { tailOff[s] = -1; ctl[s][0] = ctl[s][1] = 1; } for (auto &s : skinArea) for (auto &b : s) b = 1; }
   static int wing(int s, int b, int k) { return (s * WB + b) * WE + k; } static int body(int b, int k) { return 2 * WB * WE + b * FE + k; }
   static int bayAt(double y) { y = std::fabs(y); for (int i = 0; i < WB; i++) if (y < rib(i + 1)) return i; return WB - 1; }
   static int frameAt(double fs) { for (int i = 0; i < FB; i++) if (fs < frame(i + 1)) return i; return FB - 1; }
@@ -90,6 +90,21 @@ struct Airframe {
     // hinges share what the elevator or rudder feels; the horn takes its part from both elevators
     const int h0 = s == 0 ? 0 : s == 1 ? 2 : 5, hn = s < 2 ? 2 : 3; double sum = s < 2 ? 0.5 * left[H0 + 4] : 0; for (int i = 0; i < hn; i++) sum += left[H0 + h0 + i]; for (int i = 0; i < hn; i++) load[H0 + h0 + i] = float(onHinge / std::max(0.1, sum) / 3500); if (s == 1) load[H0 + 4] = float(onHinge / std::max(0.1, sum) / 3500); wear(H0 + h0, hn, dt); if (s == 1) wear(H0 + 4, 1, dt);
     for (int i = 0; i < 2; i++) { double on = 0, w = 0, tube = 1; for (int b = 0; b < B; b++) if ((b < B / 2) == (i == 0)) { const double dy = tailRib(s, b + 1) - tailRib(s, b); on += dy * std::min(left[tailEl(s, b, 13)], left[tailEl(s, b, 14)]); w += dy; } for (int b = 0; b < B && ((b < B / 2) || i); b++) if (left[tailEl(s, b, 12)] <= 0.05) tube = 0; ctl[s][i] = sum < 0.4 ? 0 : tube * (0.08 + 0.92 * on / w); } }
+  // ---- the engine mount: manual figure 165, parts catalogue figure 9. On each side a Y-shaped box beam with a strut up to the upper longeron, two rubber
+  // (Lord) bushings under the engine and two bolts at the firewall. Elements, left then right: 0 beam between the bushings, 2 beam behind them, 4 strut, 6 front bushing, 8 rear bushing, 10 upper bolt, 12 lower bolt
+  static constexpr double MOUNTED = 1100, ARM = 1.27, WIDE = 0.71, TALL = 0.93, BETWEEN = 0.965; // kg of engine, propeller and what hangs on them (e); metres: engine to firewall, between the beams, between the bolts, between the bushings
+  static int mount(int kind, int s) { return M0 + kind * 2 + s; }
+  // what each kind carries on one side: pull along the body's up and side axes, turning force of the propeller on the airframe, and its gyroscopic moment
+  static void mountForce(double *o, double share, double turn, double gz, double gy, double gyro) {
+    const double Fs = MOUNTED * G0 * gz * share + turn, side = MOUNTED * G0 * gy * share, Ff = 0.47 * Fs + gyro * share / BETWEEN, Fr = 0.53 * Fs - gyro * share / BETWEEN, m = std::fabs(Fs) * ARM / TALL, ax = std::fabs(side) * ARM / WIDE;
+    o[0] = std::fabs(Ff) + 0.3 * std::fabs(side); o[1] = o[2] = m * 1.25 + ax * 0.5; o[3] = std::hypot(Ff, 0.47 * side); o[4] = std::hypot(Fr, 0.53 * side); o[5] = o[6] = std::hypot(m + ax * 0.5, 0.5 * std::fabs(Fs)); }
+  void stepMount(double dt, double gz, double gy, double torque, double gyro) {
+    if (engineOff) return; static double can[7]; static const bool ready = [] { mountForce(can, 0.5, 7400 / WIDE, 12, 2, 4000); return true; }(); (void)ready; // sized for 12 g with full power and a hard turn at once (e)
+    const double sum = std::max(0.05, hold[0] + hold[1]); for (int s = 0; s < 2; s++) { double f[7]; mountForce(f, hold[s] / sum, (s ? -1 : 1) * torque / WIDE * std::min(hold[0], hold[1]), gz, gy, gyro); // the propeller's torque presses the left side down
+      const double up = std::min(left[mount(2, s)], left[mount(5, s)]); f[1] *= 1 + 2.5 * (1 - up); for (int k = 0; k < 7; k++) load[mount(k, s)] = float(f[k] / can[k] / std::max(0.05, double(left[mount(k, s)]))); }
+    wear(M0, 14, dt);
+    for (int s = 0; s < 2; s++) { auto e = [&](int k) { return double(left[mount(k, s)]); }; hold[s] = std::min(std::min(e(0), 0.5 * (e(3) + e(4))), std::min(e(1), e(6)) * (0.3 + 0.7 * std::min(e(2), e(5)))); }
+    if (hold[0] + hold[1] < 0.16) { engineOff = true; for (int i = 0; i < 14; i++) left[M0 + i] = load[M0 + i] = 0; } }
   double wingLeft(int s, int b) const { return std::min(left[wing(s, b, 0)], left[wing(s, b, 1)]); }
 private:
   void wear(int at, int n, double dt) { for (int i = at; i < at + n; i++) { if (load[i] > worst && left[i] > 0) worst = load[i], worstAt = i; if (load[i] > 1 && left[i] > 0) left[i] = std::max(0.0f, left[i] - float(dt * (4 + 30 * (load[i] - 1)))); } }

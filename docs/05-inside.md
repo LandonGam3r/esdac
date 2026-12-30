@@ -4,9 +4,9 @@
 |---|---|---|
 | Engine | native/core/merlin.hpp | Gas in 12 cylinders by crank angle (steps of 4 degrees): valves, burning, heat to the walls, leaks |
 | Fluids | native/core/plant.hpp | Coolant, aftercooler, oil, fuel, hydraulics, oxygen, air through both blower stages |
-| Metal | native/core/airframe.hpp | 1,130 elements: spar caps, webs, skin strips, longerons, rivet rows. 120 times a second |
+| Metal | native/core/airframe.hpp | 1,144 elements: spar caps, webs, skin strips, longerons, rivet rows. 120 times a second |
 | Starting, electricity, governor | native/core/start.hpp | Firing beat by beat until the engine runs; battery, generator and loads; blade angle from oil pressure and speed (0.9.0) |
-| Picture | tools/models/p51_inside.py, game/scripts/inside.gd | Moving engine, pipes, tanks, ribs, stringers, 17,460 rivets. F4 |
+| Picture | tools/models/p51_inside.py, game/scripts/inside.gd | Moving engine, pipes, tanks, ribs, stringers, 18,244 rivets. F4 |
 
 The crank-by-crank engine runs only for the player. Other aircraft average the state of the same 12 cylinders. Everything else is the same for all.
 Flight power still comes from the published power curves; the gas model decides what share is left when something is broken. At full power they agree within 2% at low level and 9% at 25,000 ft; at low cruise power the gas model gives 11% less.
@@ -31,8 +31,10 @@ Flight power still comes from the published power curves; the gas model decides 
 Since 0.9.0 also: inner resistance of the battery, starter pull (900 Nm at the crank), engine speed at which the generator comes in (1,150 rpm), chance of each firing, loads of single units, the curve of propeller power against blade angle, and the exact places of electrical units within the compartment the manual names.
 Connecting rod length, valve flow areas, combustion share (0.90), spar caps, wing skin inboard of station 135, rivet spacing along the ribs, longeron and fuselage skin sizes, bearing wear, hydraulic cylinder volumes, accumulator size, pipe routes, outer shapes of engine castings. These are what further factory drawings should replace. Ribs, spar webs and the rivets along the spars are from the drawings since 0.7.0.
 
+Since 0.13.0 also: depth and width of the mount beams, its strength (12 g with full power and a hard turn at once), the mass that hangs on it (1,100 kg), heights and widths of the cable routes, crank radii, and that the elevator's "dual set" means two cables each way.
+
 ## Not simulated yet
-Engine mount loads, tail surfaces by element, fatigue, propeller damage, tank sloshing.
+Stretch of the control cables, the elevator bobweight, fatigue, propeller damage, tank sloshing.
 
 ## Drawings
 LandonGam3r reports (2026-12-27) that permission was given to use the drawings. None have been received here yet. Keep the written permission next to the project and check what it covers: use in the program, publishing the game, and sharing the drawings themselves are three different things. The drawings themselves stay out of this repository.

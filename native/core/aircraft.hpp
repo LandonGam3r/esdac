@@ -28,6 +28,10 @@ struct Damage {
   bool engineDead = false;
   // What is left of each internal part (1 = whole, 0 = failed), in the order of PARTS
   std::array<float, NPARTS> part; double seal[2] = {0, 0}; bool gearStuck = false; int longerons = 0;
+  // cables that are shot through: 0 1 pull the elevator up, 2 3 down, 4 5 the left and right pedal, 6 7 the loop to each aileron, 8 9 10 the trim tabs of elevator, rudder and left aileron
+  bool cut[11] = {}; double held[3] = {0, 0, 0}; // a trim tab without its cable stays where it was
+  void snap(int i, double tab) { if (cut[i]) return; cut[i] = true; if (i >= 8) held[i - 8] = tab; elevator = (elevator_(true) + elevator_(false)) / 2; rudder = (2 - cut[4] - cut[5]) / 2.0; aileron = (2 - cut[6] - cut[7]) / 2.0; }
+  double elevator_(bool up) const { const int n = up ? cut[0] + cut[1] : cut[2] + cut[3]; return n == 0 ? 1 : n == 1 ? 0.6 : 0; } // one cable of a pair pulls less hard
   Damage() { part.fill(1); }
 };
 struct Readings { double V = 0, mach = 0, ias = 0, alt = 0, agl = 0, alpha = 0, beta = 0, climb = 0, pitch = 0, roll = 0, heading = 0, gLoad = 1, gSide = 0, gLong = 0, buffet = 0, rho = 1.225, map = 10, hp = 0, thrust = 0, vi = 0, CL = 0, propEff = 0; bool valid = false; };
@@ -40,7 +44,7 @@ public:
   V3 pos{0, 0, -1000}, vel{100, 0, 0}, w; double q[4] = {1, 0, 0, 0};
   double mass, fuel[2], time = 0, rpm = 2700, gear = 0, flap = 0, defl[3] = {0, 0, 0}, alphaI = 0, coolantT = 100, oilT = 75; int blower = 0;
   bool burnFuel = true, heat = true, onGround = false, breakable = true; Crash crashed = Crash::None; GroundFn ground = [](double, double) { return 0.0; }; Weather wx; Rng rng;
-  Motor mot; Electric el; Plant sys; Airframe frame; int tick = 0; // what flows, and what carries the load
+  Motor mot; Electric el; Plant sys; Airframe frame; bool torn = false; int tick = 0; // what flows, and what carries the load
   struct Lost { int kind, side, from; }; std::vector<Lost> lost; std::vector<Airframe::Off> peeled; // parts that broke off this step
 
   explicit Aircraft(const AircraftData &d) : data(d) { build(); mass = d.gross; fuel[0] = fuel[1] = d.fuel / 2; }
@@ -53,7 +57,7 @@ public:
     q[0] = c0 * c1 * c2 + n0 * n1 * n2; q[1] = n0 * c1 * c2 - c0 * n1 * n2; q[2] = c0 * n1 * c2 + n0 * c1 * n2; q[3] = c0 * c1 * n2 - n0 * n1 * c2;
     crashed = Crash::None; alphaI = 0; defl[0] = defl[1] = defl[2] = 0; for (auto &s : sec) { s.att = 1; s.cl = s.ind = 0; } gust = {}; out.valid = false; rot();
   }
-  void repair() { dmg = Damage(); for (auto &s : sec) { s.skin = s.spar = 1; s.gone = false; } fuel[0] = fuel[1] = data.fuel / 2; mass = data.gross; coolantT = 100; oilT = 75; sys.reset(); mot = Motor(); el = Electric(); frame.reset(); lost.clear(); peeled.clear(); crashed = Crash::None; }
+  void repair() { dmg = Damage(); torn = false; for (auto &s : sec) { s.skin = s.spar = 1; s.gone = false; } fuel[0] = fuel[1] = data.fuel / 2; mass = data.gross; coolantT = 100; oilT = 75; sys.reset(); mot = Motor(); el = Electric(); frame.reset(); lost.clear(); peeled.clear(); crashed = Crash::None; }
   double fuelTotal() const { return fuel[0] + fuel[1]; }
 
   void step(double dt) {
@@ -66,15 +70,17 @@ public:
       gear = clampd(gear + clampd(dg * dt, -std::fabs(dg0), std::fabs(dg0)), 0, 1); flap = clampd(flap + clampd(df * dt, -std::fabs(df0), std::fabs(df0)), 0, 1); }
     const auto &C = data.ctl; auto lim = [&](double v, double qr) { return std::min(1.0, qr / std::max(qbar, 1.0)) * clampd(v, -1, 1); };
     const double pilotOk = dmg.pilot > 0.05 ? 1 : 0;
-    const double want[3] = {(lim(ctl.roll, C.qAileron) * dmg.aileron + ctl.trimRoll * 0.2) * pilotOk, (lim(ctl.pitch, C.qElevator) * dmg.elevator + ctl.trimPitch * 0.35) * pilotOk, (lim(ctl.yaw, C.qRudder) * dmg.rudder + ctl.trimYaw * 0.35) * pilotOk};
+    // a cable can only pull: with one gone the surface still goes the other way, and streams back to where its tab holds it
+    const double el = dmg.elevator_(ctl.pitch > 0), tabE = dmg.cut[8] ? dmg.held[0] : ctl.trimPitch, tabR = dmg.cut[9] ? dmg.held[1] : ctl.trimYaw, tabA = dmg.cut[10] ? dmg.held[2] : ctl.trimRoll;
+    const double want[3] = {lim(ctl.roll, C.qAileron) * pilotOk + tabA * 0.2, (el > 0 ? lim(ctl.pitch, C.qElevator * el) * pilotOk : 0) + tabE * 0.35, (dmg.cut[ctl.yaw > 0 ? 5 : 4] ? 0 : lim(ctl.yaw, C.qRudder) * pilotOk) + tabR * 0.35};
     for (int i = 0; i < 3; i++) defl[i] += clampd(clampd(want[i], -1, 1) - defl[i], -C.rate * dt, C.rate * dt);
     const double dA = defl[0] * C.aileron, dE = defl[1] * (defl[1] > 0 ? C.elevUp : C.elevDown), dR = defl[2] * C.rudder;
 
-    const double hp = engine(dt, std::max(0.0, vb.x), Mach), T = propeller(hp, std::max(0.0, vb.x), air.rho);
+    const double hp = engine(dt, std::max(0.0, vb.x), Mach), T = torn ? 0 : propeller(hp, std::max(0.0, vb.x), air.rho);
     const double jet = hp > 0 ? data.engine.exhaustN * hp * std::pow(1.225 / air.rho, 0.25) * clampd(rpm / 3000, 0, 1) : 0;
-    push({T * std::cos(data.prop.tilt), 0, T * std::sin(data.prop.tilt)}, {2.97, 0, data.prop.z}); push({jet, 0, 0}, {2.6, 0, data.prop.z});
-    const double om = rpm * data.engine.gear * 2 * PI / 60, tq = mot.shaft / data.engine.gear; M.x -= tq;
-    const double H = data.prop.inertia * om; M.y -= r * H; M.z += qq * H;
+    { const double sag = data.prop.tilt + 0.05 * (2 - frame.hold[0] - frame.hold[1]), slew = 0.06 * (frame.hold[1] - frame.hold[0]); push({T * std::cos(sag), T * slew, T * std::sin(sag)}, {2.97, 0, data.prop.z}); } /* a loose engine hangs and points aside */ push({jet, 0, 0}, {2.6, 0, data.prop.z});
+    const double om = rpm * data.engine.gear * 2 * PI / 60, tq = torn ? 0 : mot.shaft / data.engine.gear; M.x -= tq;
+    const double H = torn ? 0 : data.prop.inertia * om; turning = tq; gyro = r * H; M.y -= r * H; M.z += qq * H;
     const double aP = clampd(std::atan2(vb.z, std::max(20.0, vb.x)), -0.5, 0.5), bP = clampd(std::atan2(vb.y, std::max(20.0, vb.x)), -0.5, 0.5), pf = std::max(0.0, T) * data.prop.diameter * 0.16; M.z -= pf * aP; M.y -= pf * bP;
     const double propA = PI * data.prop.diameter * data.prop.diameter / 4, vi = out.vi, swirl = hp > 0 ? 0.42 * tq / (air.rho * propA * std::max(25.0, vb.x + vi) * 1.1) : 0;
 
@@ -85,24 +91,25 @@ public:
       if (s.kind == Section::Wing) wingArea += s.area; if (s.gone) { s.cl = s.lift = 0; continue; }
       const double wash = s.wash * vi * (s.kind == Section::Wing ? 1.3 : 1.7), u = vb.x + qq * s.r.z - r * s.r.y + wash, v = vb.y + r * s.r.x - p * s.r.z, ww = vb.z + p * s.r.y - qq * s.r.x;
       if (s.kind == Section::Wing) {
-        const double dl = s.ail * -s.side * dA, d = dl * ailEff + s.flap * W.flapEff * std::sin(std::min(fl, 0.55)) * 0.95;
+        const double dl = dmg.cut[s.side > 0 ? 7 : 6] ? 0 : s.ail * -s.side * dA, d = dl * ailEff + s.flap * W.flapEff * std::sin(std::min(fl, 0.55)) * 0.95;
         lift += surface(s, u, v * s.down.y + ww * s.down.z, d, s.flap * W.flapClmax * std::min(1.0, sf / 0.72), s.flap * W.flapCd * sf * sf + s.ail * 0.012 * std::fabs(dl), aI, Mach, dt); minAtt = std::min(minAtt, s.att);
       } else if (s.kind == Section::HTail) surface(s, u, ww, -dE * data.htail.eff * frame.ctl[s.side > 0][s.index], 0.25 * std::fabs(dE), 0.01 * dE * dE, 1.62 * aI * ge + own(s, data.htail.ar), Mach, dt);
       else surface(s, u, v - swirl * s.wash, dR * data.vtail.eff * frame.ctl[2][s.index], 0.25 * std::fabs(dR), 0.01 * dR * dR, own(s, data.vtail.ar), Mach, dt);
     }
     const double CL = lift / std::max(1.0, qbar * wingArea), aiT = clampd(CL, -2.5, 2.5) / (PI * W.span * W.span / wingArea * W.oswald) * ge; alphaI += (aiT - alphaI) * std::min(1.0, dt * 25);
-    const auto &B = data.body; const double qs = 0.5 * air.rho * V, cda = B.cdA * (1 + waveDrag(Mach) / 0.012) + B.gearCdA * gear;
+    const auto &B = data.body; const double qs = 0.5 * air.rho * V, cda = B.cdA * (1 + waveDrag(Mach) / 0.012) + B.gearCdA * gear + (torn ? 0.55 : 0);
     push({-qs * vb.x * cda, 0, 0}, {0, 0, 0.1 + 0.9 * gear * B.gearCdA / cda});
     push({0, -0.5 * air.rho * std::fabs(vb.y) * vb.y * B.sideArea * B.sideCd - qbar * 0.55 * (V > 1 ? vb.y / V : 0), -0.5 * air.rho * std::fabs(vb.z) * vb.z * 3.2}, {B.sideX, 0, 0});
     if (V > 1) { M.y += qbar * B.munkPitch * vb.z * vb.x / (V * V); M.z -= qbar * B.munkYaw * vb.y * vb.x / (V * V) + qbar * B.yawDamp * r / std::max(V, 20.0); }
     if (fuel[0] != fuel[1]) M.x += (fuel[1] - fuel[0]) * G0 * 1.6 * R.m[8]; // uneven tanks make one wing heavy
     contact(h, gh);
+    if (torn) { const double back = 1.89 * GONE / mass; M.y -= back * F.z; M.z += back * F.y; } // the balance point moves back by this much
     out.gLoad = -F.z / (mass * G0); out.gSide = F.y / (mass * G0); out.gLong = F.x / (mass * G0);
     if (breakable) structure(qbar);
     if (heat) systems(dt);
 
     const double im = 1 / mass; const V3 a = R.out(F) * im; vel += V3{a.x, a.y, a.z + G0} * dt; pos += vel * dt;
-    const double Ix = data.ixx, Iy = data.iyy, Iz = data.izz, Xz = data.ixz, Lx = M.x - (Iz - Iy) * qq * r + Xz * p * qq, Ly = M.y - (Ix - Iz) * p * r - Xz * (p * p - r * r), Lz = M.z - (Iy - Ix) * p * qq - Xz * qq * r, det = Ix * Iz - Xz * Xz;
+    const double Ix = data.ixx, Iy = data.iyy * (torn ? 0.55 : 1), Iz = data.izz * (torn ? 0.65 : 1), Xz = data.ixz, Lx = M.x - (Iz - Iy) * qq * r + Xz * p * qq, Ly = M.y - (Ix - Iz) * p * r - Xz * (p * p - r * r), Lz = M.z - (Iy - Ix) * p * qq - Xz * qq * r, det = Ix * Iz - Xz * Xz;
     w.x += (Iz * Lx + Xz * Lz) / det * dt; w.y += Ly / Iy * dt; w.z += (Xz * Lx + Ix * Lz) / det * dt;
     const double k = dt / 2, qa = q[0], qb = q[1], qc = q[2], qd = q[3]; q[0] = qa + k * (-qb * w.x - qc * w.y - qd * w.z); q[1] = qb + k * (qa * w.x + qc * w.z - qd * w.y); q[2] = qc + k * (qa * w.y - qb * w.z + qd * w.x); q[3] = qd + k * (qa * w.z + qb * w.y - qc * w.x);
     const double nn = 1 / std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]); for (double &v : q) v *= nn; time += dt;
@@ -114,7 +121,7 @@ public:
   void breakOff(int kind, int side, int from) { bool any = false; for (auto &s : sec) if (s.kind == kind && (kind == Section::VTail || s.side == side) && s.index >= from && !s.gone) { s.gone = true; any = true; mass -= kind == Section::Wing ? s.area * 28 : s.area * 14; } if (any) lost.push_back({kind, side, from}); if (kind == Section::Wing && from <= 2) { int t = side > 0; mass -= fuel[t]; fuel[t] = 0; } }
 
 private:
-  Air air; V3 F, M, gust; double shake[4] = {};
+  static constexpr double GONE = 1200; Air air; double turning = 0, gyro = 0; V3 F, M, gust; double shake[4] = {};
   void push(const V3 &f, const V3 &r) { F += f; M += r.cross(f); }
   static double own(Section &s, double ar) { return s.ind += (s.cl / (PI * ar * 0.85) - s.ind) * 0.25; }
   double waveDrag(double m) const { const auto &W = data.wave; return (m > W.m0 ? W.k1 * (m - W.m0) * (m - W.m0) : 0) + (m > W.m1 ? W.k2 * (m - W.m1) * (m - W.m1) : 0); }
@@ -168,6 +175,7 @@ private:
     if (tick & 1) for (int s = 0; s < 2; s++) { double L[Airframe::WB], m[Airframe::WB]; for (int b = 0; b < Airframe::WB; b++) { const double y = (Airframe::rib(b) + Airframe::rib(b + 1)) / 2; const Section &c = sec[s * n + std::min(n - 1, int(y / (data.wing.span / 2) * n))]; L[b] = c.gone ? 0 : c.lift / (2 * c.halfSpan); m[b] = c.gone ? 0 : c.mom; }
       frame.stepWing(s, dt, L, m, fuel[s], 100, out.gLoad); if (frame.collapse[s] >= 0) { const int at = std::min(n - 1, int(Airframe::rib(frame.collapse[s]) / (data.wing.span / 2) * n + 0.15)); if (!sec[s * n + at].gone) breakOff(Section::Wing, s ? 1 : -1, at); }
       for (int i = 0; i < n; i++) { Section &c = sec[s * n + i]; if (c.gone) continue; double on = 1, cap = 1; for (int b = 0; b < Airframe::WB; b++) if (Airframe::rib(b) < (i + 1) * data.wing.span / 2 / n - 0.01 && Airframe::rib(b + 1) > i * data.wing.span / 2 / n + 0.01) { on = std::min(on, frame.skinArea[s][b]); cap = std::min(cap, frame.wingLeft(s, b)); } c.skin = std::min(c.skin, 0.15 + 0.85 * on); c.spar = cap; } }
+    if (tick & 1 && !torn) { frame.stepMount(dt, out.gLoad, out.gSide, turning, gyro); if (frame.engineOff) { torn = true; mass -= GONE; rpm = 0; sys.dead = true; sys.fuelHole += 40 * HOLE50; sys.coolHole += 200 * HOLE50; sys.oilLineHole += 100 * HOLE50; lost.push_back({3, 0, 0}); } }
     if (tick & 1) { double fz = 0, fy = 0, mx = 0; for (auto &c : sec) { if (c.gone) continue; if (c.kind == Section::HTail) { fz += c.lift; mx += c.lift * c.r.y; } else if (c.kind == Section::VTail) { fy += c.lift; mx += c.lift * 0.9; } } frame.stepBody(dt, fz, fy, mx, out.gLoad, out.gSide);
       if (frame.tail) { breakOff(Section::HTail, -1, 0); breakOff(Section::HTail, 1, 0); breakOff(Section::VTail, 1, 0); } for (int i = 0; i < frame.offs; i++) { const auto &o = frame.off[i]; if (!sec[o.side * n + std::min(n - 1, int(Airframe::rib(o.bay) / (data.wing.span / 2) * n))].gone) peeled.push_back(o); } }
     if (tick & 1) for (int s = 0; s < 3; s++) { // the tail. A stalled wing shakes it: peaks of 0.376 times pressure and area on the whole tailplane (NACA TN 1719)

@@ -39,7 +39,7 @@ func setup() -> void:
 	for f in ResourceLoader.list_directory("res://models"):
 		if not (f.begins_with("inside_") and f.ends_with(".res")): continue
 		var n := f.trim_prefix("inside_").trim_suffix(".res"); if n in ["piston", "rod", "valveI", "valveE", "gas"]: continue
-		var i := _mesh(n); add_child(i); m[n] = i
+		var i := _mesh(n); add_child(i); m[n] = i; if rig.cranks.has(n): i.position = AircraftModel.v3(rig.cranks[n])
 	var O := Vector3(0, rig.cranky, 0); for n in ["crank", "pinion", "gear", "hub", "wheel1", "wheel2", "cam"]: m[n].queue_free(); m.erase(n)
 	m.crank = _moving("crank", 0, [Vector4.ZERO], O, 1.0, -PI / 6); m.pinion = _moving("pinion", 0, [Vector4.ZERO], Vector3(0, rig.cranky, rig.gearz), 1.0, 0.0); m.gear = _moving("gear", 0, [Vector4.ZERO], Vector3(0, rig.propy, rig.gearz), -0.477, 0.0)
 	m.hub = _moving("hub", 0, [Vector4.ZERO], Vector3(0, rig.propy, 0), -0.477, 0.0); m.hub.multimesh.custom_aabb = AABB(Vector3(-0.4, -0.4, -4.5), Vector3(0.8, 0.8, 4.0))
@@ -72,6 +72,7 @@ func _mesh(n: String) -> MeshInstance3D:
 	for s in i.mesh.get_surface_count():
 		var k: String = i.mesh.surface_get_name(s); if TANKS.has(n): k = n
 		elif n in ["skinload", "tailskin"]: k = "skinload"
+		elif n == "mount" and k == "stress": k = "mount"
 		i.set_surface_override_material(s, mat.get(k))
 	return i
 
@@ -79,21 +80,26 @@ func _materials() -> void:
 	var s := func(n: String, r: float, me: float) -> void: var q := StandardMaterial3D.new(); q.vertex_color_use_as_albedo = true; q.vertex_color_is_srgb = true; q.roughness = r; q.metallic = me; q.emission_enabled = true; q.emission = Color(0.035, 0.037, 0.04); mat[n] = q
 	s.call("metal", 0.32, 0.85); s.call("metal2", 0.35, 0.8); mat.metal2.cull_mode = BaseMaterial3D.CULL_DISABLED; s.call("cast", 0.62, 0.35); s.call("cover", 0.35, 0.2); s.call("pipe", 0.5, 0.6); mat.pipe.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for n in ["stress", "skinload"]: var q := ShaderMaterial.new(); q.shader = load("res://shaders/stress.gdshader") if n == "stress" else _alpha(); q.set_shader_parameter("data", data); mat[n] = q
-	mat.skinload.set_shader_parameter("skin", 1.0); var rv := ShaderMaterial.new(); rv.shader = load("res://shaders/rivet.gdshader"); rv.set_shader_parameter("data", data); mat["rivet"] = rv; var fl := ShaderMaterial.new(); fl.shader = load("res://shaders/flow.gdshader"); mat["flow"] = fl
+	mat.skinload.set_shader_parameter("skin", 1.0); var rv := ShaderMaterial.new(); rv.shader = load("res://shaders/rivet.gdshader"); rv.set_shader_parameter("data", data); mat["rivet"] = rv; var mo := ShaderMaterial.new(); mo.shader = mat.stress.shader; mo.set_shader_parameter("data", data); mat["mount"] = mo; var cb := ShaderMaterial.new(); cb.shader = load("res://shaders/cable.gdshader"); mat["cable"] = cb; var fl := ShaderMaterial.new(); fl.shader = load("res://shaders/flow.gdshader"); mat["flow"] = fl
 	for n in ["liquid", "tankL", "tankR"]: var q := ShaderMaterial.new(); q.shader = load("res://shaders/liquid.gdshader"); q.render_priority = 2; mat[n] = q
 	var gh := ShaderMaterial.new(); gh.shader = Shader.new(); gh.render_priority = 3; gh.shader.code = "shader_type spatial; render_mode cull_back, depth_draw_never, blend_mix, shadows_disabled; void fragment(){ float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2); ALBEDO = mix(vec3(0.55, 0.66, 0.78), COLOR.rgb, 0.3); EMISSION = vec3(0.10, 0.13, 0.17) * f; ALPHA = 0.035 + 0.34 * f; ROUGHNESS = 0.3; }"; mat["ghost"] = gh
 
 ## the stress shader draws opaque metal; the skin needs the same colours but see-through
 static func _alpha() -> Shader: var s := Shader.new(); s.code = load("res://shaders/stress.gdshader").code.replace("render_mode cull_disabled,", "render_mode cull_disabled, blend_mix, depth_draw_never,"); return s
 
+var torn := false ## the engine is gone, mount and all
+func _no_engine() -> void:
+	for n in ["crank", "cam", "cam2", "pinion", "gear", "hub", "wheel1", "wheel2", "bankA", "bankB", "case", "blower", "intake", "mount"]: m[n].visible = false
+	for a in [pistons, rods, gas, valves]: for q in a: q.visible = false
+
 func show_view(v: int) -> void:
 	view = v; visible = v != OFF; var eng := ["crank", "cam", "cam2", "pinion", "gear", "hub", "wheel1", "wheel2", "bankA", "bankB", "case", "blower", "intake"]
-	for n in m: m[n].visible = v == ENGINE and n in eng or v == SYSTEMS and not n in ["frame", "skinload", "tail", "tailskin"] or v == STRESS and n in ["frame", "skinload", "tail", "tailskin"]
+	for n in m: m[n].visible = v == ENGINE and n in eng or v == SYSTEMS and not n in ["frame", "skinload", "tail", "tailskin"] or v == STRESS and n in ["frame", "skinload", "tail", "tailskin", "mount"]
 	if m.is_empty(): return
 	for a in [pistons, rods]: for q in a: q.visible = v == ENGINE or v == SYSTEMS
 	for q in gas: q.visible = v == ENGINE
 	for q in valves: q.visible = v == ENGINE
-	rivets.visible = v == STRESS
+	rivets.visible = v == STRESS; mat.mount.set_shader_parameter("show", 1.0 if v == STRESS else 0.0); torn = false
 	for n in ["bankA", "bankB", "case", "blower", "intake"]: m[n].material_override = mat.ghost if v == ENGINE else null
 
 static func heat(t: float, a: float, b: float) -> Color: var x := clampf((t - a) / (b - a), 0, 1); return Color(0.10, 0.42, 0.95).lerp(Color(0.20, 0.80, 0.50), x * 2) if x < 0.5 else Color(0.20, 0.80, 0.50).lerp(Color(1.0, 0.22, 0.06), x * 2 - 1)
@@ -104,7 +110,8 @@ func update(sim: FlightSim, id: int, r: Dictionary, dt: float, want := false, te
 ## everything a layer shows of one moment, so that a clip can show it again later
 static func take(sim: FlightSim, id: int, v: int) -> Dictionary:
 	var d := {"sys": sim.systems(id)}
-	if v == STRESS: d["stress"] = sim.stress(id); d["ctl"] = sim.surfaces(id)
+	if v == STRESS or v == SYSTEMS: d["stress"] = sim.stress(id); d["ctl"] = sim.surfaces(id)
+	if v == SYSTEMS: d["cables"] = sim.cables(id)
 	if v == SYSTEMS or v == ENGINE: d["cyl"] = sim.cylinders(id)
 	if v == ENGINE: d["tr"] = sim.traces(id)
 	return d
@@ -114,6 +121,10 @@ func apply(d: Dictionary, r: Dictionary, dt: float, open: float, want := false) 
 	if d.has("stress"):
 		data_from(d.stress); var c: PackedFloat32Array = d.ctl
 		for q in [mat.stress, mat.skinload]: q.set_shader_parameter("turned", Vector2(-c[1] * (0.52 if c[1] > 0 else 0.35), c[2] * 0.5)); q.set_shader_parameter("elev_at", Vector2(rig.elev[1], rig.elev[2])); q.set_shader_parameter("rud_at", rig.rud[2]); q.set_shader_parameter("tail", 792)
+	if d.sys.torn != torn: show_view(view); torn = d.sys.torn; if torn: _no_engine()
+	if d.has("cables"):
+		var cb: PackedFloat32Array = d.cables; mat.cable.set_shader_parameter("go", cb.slice(0, 11)); mat.cable.set_shader_parameter("cut", cb.slice(11, 22))
+		m.ecrank.rotation.x = -d.ctl[1] * 0.55; m.ehorn.rotation.x = -d.ctl[1] * (0.52 if d.ctl[1] > 0 else 0.35); m.rcrank.rotation.y = d.ctl[2] * 0.5; m.erod.position.z = d.ctl[1] * 0.045; m.rrod.position.z = -d.ctl[2] * 0.036
 	if view != SYSTEMS and view != ENGINE: return
 	var s: Dictionary = d.sys; var turned: float = r.rpm * 6.0 * open; if dt > 0.0: sweep = turned; moment = fposmod(moment + 0.754877, 1.0)
 	ang = fposmod(s.theta, 720.0) if not want else ang; var th := deg_to_rad(ang); var n := 1 if sweep < 1.5 else clampi(int(sweep / 6.0) + 3, 3, SAMPLES); var hp: PackedFloat32Array = d.cyl; var well := PackedFloat32Array(); for c in 12: well.append(clampf(hp[c * 4], 0, 1))

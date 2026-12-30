@@ -6,7 +6,7 @@ import os, sys, json, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from meshlib import Mesh
 from p51_shape import Zs_, IN, HALF, Y0, wing, wing_pt, htail, fin, FZ, ring, thick, GUNS
 HERE = os.path.dirname(os.path.abspath(__file__)); RAW = os.path.join(HERE, '../../game/models/raw/')
-WB, WE, FB, FE = 18, 18, 12, 12; RIB = np.array([0, 27, 38.5, 50, 61.5, 75, 85.5, 93.5, 100.5, 108.8125, 117.125, 125.5, 135.5, 145.5, 155.5, 166.5, 178.5, 190.4375, 217.2]) * IN; FRAME = [80, 98, 115, 132, 150, 167, 184, 204.6, 228, 250, 270, 290, 317]
+WB, WE, FB, FE = 18, 18, 12, 12; RIB = np.array([0, 27, 38.5, 50, 61.5, 75, 85.5, 93.5, 100.5, 108.8125, 117.125, 125.5, 135.5, 145.5, 155.5, 166.5, 178.5, 190.4375, 217.2]) * IN; FRAME = [80.75, 89.75, 104, 133, 150, 168, 184, 200, 216, 232, 248, 282, 317]
 CRANKY, PROPY = -8.2 * IN, -1.7 * IN; ROD, THROW, BORE = 10.5 * IN, 3.0 * IN, 5.4 * IN; CYLZ = [Zs_(9.6 + 6.1 * i) for i in range(6)]
 M = Mesh(); C = lambda *c: np.array([*c, 1.], np.float32); rig = {}
 def T(P, z=0): P = np.asarray(P, float); return P
@@ -73,7 +73,6 @@ def engine():
         for s in (-1, 1): u = ROD + THROW + .146; M.tube('intake', 'cast', [(0, sy + .36, CYLZ[i]), (s * (np.sin(np.pi / 6) * u - .135 * np.cos(np.pi / 6)), CRANKY + np.cos(np.pi / 6) * u + .135 * .5, CYLZ[i])], .032, seg=10, col=CAST, cap=False)
     for s in (-1, 1): cyl('blower', 'metal', .052, 0, .15, axis='y', at=(s * .19, CRANKY + .10, z1 + .06), seg=16, col=BLACK) # magnetos
     M.box('blower', 'cast', (-.07, CRANKY - .27, z1 - .06), (.07, CRANKY - .16, z1 + .04), col=DARK); cyl('blower', 'metal', .06, z1 + .01, z1 + .13, at=(.15, CRANKY - .15, 0), seg=18, col=CAST); cyl('blower', 'metal', .045, z1 + .01, z1 + .11, at=(-.16, CRANKY - .14, 0), seg=16, col=CAST) # oil pumps, coolant pump, aftercooler pump
-    for s in (-1, 1): M.tube('mount', 'cast', [(s * .305, -.356, Zs_(3)), (s * .355, -.305, Zs_(48)), (s * .39, .30, Zs_(84))], [.040, .046, .040], seg=8, col=C(.42, .46, .24)); M.tube('mount', 'cast', [(s * .355, -.305, Zs_(48)), (s * .36, -.62, Zs_(82))], .038, seg=8, col=C(.42, .46, .24)); [M.box('mount', 'cast', (min(s * .18, s * .33), -.32, Zs_(f) - .04), (max(s * .18, s * .33), -.25, Zs_(f) + .04), col=DARK) for f in (8, 46)]
 def teeth(part, R, w, n, col):
     a = []; r = []
     for k in range(n):
@@ -180,7 +179,7 @@ def frame():
     for b in range(FB):
         f0, f1 = FRAME[b], FRAME[b + 1]; A, B = F(f0), F(f1); n = len(A) # half ring from top to bottom
         ang = {0: 10, 2: 30} # points of the ring where the longerons run
-        cut = 98 <= (f0 + f1) / 2 <= 150 # open cockpit: nothing above the sill
+        cut = 100 <= (f0 + f1) / 2 <= 150 # open cockpit: nothing above the sill
         for j, i in ang.items():
             for s in (-1, 1):
                 sx = np.array([s, 1, 1]); p, q = A[i] * sx, B[i] * sx; nrm = p * [1, 1, 0]; nrm = nrm / np.linalg.norm(nrm); tn = np.array([-nrm[1], nrm[0], 0]); w = .024 * (1 - .4 * b / FB); e = fel(b, j + (s > 0)); p, q = p - nrm * .004, q - nrm * .004
@@ -250,6 +249,75 @@ def rib(s, b, y):
         for q in (up, lo): Q = np.array([q, np.array(q) + xs * 1.6]); [M.grid('frame', 'stress', Q, np.broadcast_to([e + .5, 0.], Q.shape[:2] + (2,)), flip=f) for f in (0, 1)]
     for u, o in ((1, 0), (-1, 3)):
         for z in np.arange(.03, .60, .019 / (2.9 - 1.5 * y / HALF)): p = wpt(s, y, z, u, -.0022); rivets.append([p[0] + xs[0] * .8, p[1], p[2], 0, u, 0, wel(s, w, 6 + o + (0 if z < .25 else 1 if z < .43 else 2))])
+# ---------------------------------------------------------------- engine mount: manual figure 165, parts catalogue figure 9. Stations of frames and bolts are given; depth and width of the beams are read by eye (e)
+MT = T0 + 22 * TE + 8
+def mel(kind, s): return MT + kind * 2 + (s > 0)
+def stube(part, pts, r, e, seg=10):
+    M.tube(part, 'stress', pts, r, seg=seg); t = M.parts[(part, 'stress')]
+    for k in range(len(t) - 1, max(-1, len(t) - 2 - 2 * seg), -1):
+        if t[k][2].max() < 600: t[k] = (t[k][0], t[k][1], np.broadcast_to(np.array([e + .5, 0], np.float32), t[k][2].shape).copy(), t[k][3], t[k][4])
+def beam(a0, a1, b0, b1, w, e, holes=(), rows=True):
+    """box beam: upper edge a0 to a1, lower edge b0 to b1, w wide; holes: (place along it, size as a share of the depth)"""
+    a0, a1, b0, b1 = (np.asarray(P3([q])[0]) for q in (a0, a1, b0, b1)); x = np.array([w / 2 * IN, 0, 0]); pt = lambda t, v: (a0 + (a1 - a0) * t) * (1 - v) + (b0 + (b1 - b0) * t) * v
+    for u, v in ((a0, a1), (b0, b1)): plate('mount', 'stress', u - x * 1.25, v - x * 1.25, v + x * 1.25, u + x * 1.25, e)
+    cuts = sorted(holes); ed = [0.] + [(cuts[k][0] + cuts[k + 1][0]) / 2 for k in range(len(cuts) - 1)] + [1.] if cuts else [0., 1.]
+    for sd in (-1, 1):
+        if not cuts: plate('mount', 'stress', *(pt(t, v) + x * sd for t, v in ((0, 0), (1, 0), (1, 1), (0, 1))), e); continue
+        for k, (c, r) in enumerate(cuts): # a panel with a round hole, its edge turned in
+            m = pt(c, .5); rad = r * np.linalg.norm(pt(c, 0) - pt(c, 1)); per = [(ed[k] + (ed[k + 1] - ed[k]) * q, 0) for q in np.linspace(0, 1, 9)] + [(ed[k + 1], q) for q in np.linspace(0, 1, 7)[1:]] + [(ed[k + 1] + (ed[k] - ed[k + 1]) * q, 1) for q in np.linspace(0, 1, 9)[1:]] + [(ed[k], 1 - q) for q in np.linspace(0, 1, 7)[1:]]
+            O = np.array([pt(*q) for q in per]); d = O - m; n = np.linalg.norm(d, axis=1, keepdims=True); I = m + d / n * rad; P = np.array([O, I, I - x * sd * .35]) + x * sd; [M.grid('mount', 'stress', P, np.broadcast_to([e + .5, 0.], P.shape[:2] + (2,)), flip=f) for f in (0, 1)]
+        if rows:
+            L = np.linalg.norm(a1 - a0)
+            for v in (.05, .95):
+                for q in np.arange(.012, L, .022): rivets.append([*(pt(q / L, v) + x * sd * 1.03), sd, 0, 0, e])
+def mount():
+    for s in (-1, 1):
+        e = lambda k: mel(k, s)
+        beam((3.44, s * 12.2, -11), (48, s * 14, -8.5), (3.44, s * 12.2, -17), (48, s * 14, -17.5), 2.0, e(0), ((.10, .20), (.26, .24), (.42, .28), (.58, .28), (.75, .22), (.90, .18)))
+        beam((48, s * 14, -8.5), (74.5, s * 13.4, -21.5), (48, s * 14, -17.5), (74.5, s * 13.4, -28), 2.0, e(1), ((.13, .20), (.38, .28), (.62, .26), (.86, .18)))
+        beam((49, s * 14.1, -8.4), (80, s * 15.4, 12), (54.5, s * 14.2, -11), (82, s * 15.4, 8.8), 1.7, e(2), rows=True)
+        stube('mount', P3([(64, s * 14.1, .8), (65, s * 13.8, -17)]), .011, e(2)); stube('mount', P3([(71, s * 14.6, 4.5), (66, s * 13.8, -17.6)]), .009, e(2)) # jury brace
+        stube('mount', P3([(72.5, s * 13.4, -20.8), (72.5, s * 13.4, -18.6)]), .013, e(1)); a = P3([(72.5, s * 13.4, -17.6)])[0]; ring_ = [a + np.array([0, .024 * np.cos(q), .024 * np.sin(q)]) for q in np.linspace(0, 2 * np.pi, 13)]; stube('mount', ring_, .007, e(1), 6) # hoisting lug
+        for fs, wl, k, bl in ((8, -13.5, 3, 9.6), (46, -12.5, 4, 11.0)): # a pair of rubber bushings in steel housings, and the adapter to the crankcase
+            for d in (-2.1, 2.1):
+                lathe('mount', 'stress', [(0, (wl - 2.4) * IN), (.040, (wl - 2.4) * IN), (.046, (wl - 2.0) * IN), (.046, (wl + 1.6) * IN)], axis='y', at=(s * bl * IN, 0, Zs_(fs + d)), seg=20); t = M.parts[('mount', 'stress')]; q = t[-1]; t[-1] = (q[0], q[1], np.broadcast_to(np.array([e(k) + .5, 0], np.float32), q[2].shape).copy(), q[3], q[4])
+                lathe('mount', 'cast', [(.044, (wl + 1.6) * IN), (.040, (wl + 2.1) * IN), (.014, (wl + 2.2) * IN)], axis='y', at=(s * bl * IN, 0, Zs_(fs + d)), seg=20, col=BLACK * 1.4); lathe('mount', 'metal', [(.014, (wl + 2.2) * IN), (.014, (wl + 2.9) * IN), (0, (wl + 2.9) * IN)], axis='y', at=(s * bl * IN, 0, Zs_(fs + d)), seg=6, col=STEEL)
+            a, b = P3([(fs - 3.6, s * 6.4, wl + 2.2), (fs + 3.6, s * (bl + .8), wl + 3.1)]); M.box('mount', 'cast', np.minimum(a, b), np.maximum(a, b), col=CAST); a, b = P3([(fs - 3.4, s * bl, wl - 1.8), (fs + 3.4, s * (12.0 if fs < 20 else 13.2), wl + .8)]); M.box('mount', 'cast', np.minimum(a, b), np.maximum(a, b), col=C(.36, .39, .20))
+        for fs, bl, wl, k in ((80.75, 15.45, 10.4, 5), (75, 13.4, -24.8, 6)): # forged fittings and the four bolts at the firewall
+            a, b = P3([(fs - 2.6, s * bl - 1.3, wl - 1.9), (fs - .2, s * bl + 1.3, wl + 1.9)]); M.box('mount', 'cast', np.minimum(a, b), np.maximum(a, b), col=C(.40, .42, .40)); a, b = P3([(fs + .1, s * bl - 1.4, wl - 2.1), (fs + 3.4, s * bl + 1.4, wl + 2.1)]); M.box('mount', 'cast', np.minimum(a, b), np.maximum(a, b), col=C(.33, .36, .18)); stube('mount', P3([(fs - 3.7, s * bl, wl), (fs + 4.4, s * bl, wl)]), .0095, e(k), 8); [stube('mount', P3([(fs + q, s * bl, wl), (fs + q + d, s * bl, wl)]), .017, e(k), 6) for q, d in ((-3.6, .55), (3.5, .6))]
+    for fs, lean, top, low, w, k in ((3.44, 0, -13, -23.6, 12.2, 0), (48, 5.5, -13, -27.5, 14, 0)): # the two cross frames: an arch under the engine; the rear one is canted
+        n = 17; an = np.linspace(-np.pi / 2, np.pi / 2, n); rows = []
+        for r in (1., .84): rows.append([(fs + lean * np.cos(q) ** 2, w * r * np.sign(np.sin(q)) * abs(np.sin(q)) ** .7, top + (low - top) * r * np.cos(q) ** .8) for q in an])
+        O, I = (P3(r) for r in rows); z = np.array([0, 0, .028]); el = np.array([[mel(k, -1 if i < n // 2 else 1) + .5, 0.] for i in range(n)])
+        for P in (np.array([O, I]), np.array([O - z, O + z]), np.array([I - z * .6, I + z * .6])): [M.grid('mount', 'stress', P, np.broadcast_to(el, (2, n, 2)), flip=f) for f in (0, 1)]
+# ---------------------------------------------------------------- control cables: data/p51d_cables.json (manual figures 104, 108, 109, 111, 112). Vertex: UV.x cable, UV.y metres along it; COLOR.r place of the turnbuckle / 12 m, g length / 12 m, b which way it runs
+def cable(k, pts, way=1., tb=.45, inches=True):
+    P = smooth(P3(pts) if inches else np.asarray(pts, float), 7); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; n = max(4, int(d[-1] / .02)); u = np.linspace(0, d[-1], n); Q = np.stack([np.interp(u, d, P[:, i]) for i in range(3)], 1); M.tube('cables', 'cable', Q, .0016, seg=6, col=np.array([tb * d[-1] / 12, d[-1] / 12, .5 + .5 * way, 1]), cap=False); t = M.parts[('cables', 'cable')]; q = t[-1]; t[-1] = (q[0], q[1], np.stack([np.full(len(q[2]), k + .5), q[2][:, 1]], 1).astype(np.float32), q[3], q[4])
+    R = P3(pts) if inches else np.asarray(pts, float)
+    for i in range(1, len(R) - 1): # a pulley at every bend
+        a, b = R[i - 1] - R[i], R[i + 1] - R[i]; a, b = a / np.linalg.norm(a), b / np.linalg.norm(b); m = a + b; ax = np.cross(a, b)
+        if np.linalg.norm(m) < .02: continue
+        r = .038 if k < 8 else .019; ax = ax / np.linalg.norm(ax); c = R[i] + m / np.linalg.norm(m) * (r + .001); M.tube('gear_', 'metal', [c - ax * .006, c - ax * .003, c + ax * .003, c + ax * .006], [r, r * .90, r * .90, r], seg=18, col=C(.42, .30, .18)); M.tube('gear_', 'metal', [c - ax * .016, c + ax * .016], .006, seg=8, col=STEEL)
+def cables():
+    J = json.load(open(HERE + '/../../data/p51d_cables.json')); side = lambda n, s: [(f, b * s, w) for f, b, w in J[n]]
+    for i, s in enumerate((-1, 1)):
+        cable(i, side('elevUp', s), 1, .40 + .03 * i); cable(2 + i, side('elevDown', s), 1, .44 + .03 * i); cable(4 + i, side('rudder', s), 1, .52)
+        cable(4 + i, [(104, s * 7, -9), (92, s * 9, -11), (90, 0, -11)], -1, .4) # balance cable, forward of the pedals
+        for o, w in ((.632, 1), (.648, -1)): cable(6 + i, [wpt(s, y * IN, .64, 1, .05) * [1, 1, 0] + [0, -.012 * w, wing(s, y * IN / HALF)['le'] + o * (wing(s, y * IN / HALF)['te'] - wing(s, y * IN / HALF)['le'])] for y in (6, 60, 125, 166)], w, .5 + .04 * w, False)
+    for o, w in ((-.45, 1), (.45, -1)):
+        cable(8, [(f, b + o, h + o * .5) for f, b, h in J['trimE']] + [(300, o * 2, 13.2)], w, .5 + .03 * w); cable(8, [(300, o * 2, 13.2), (301.5, 22.5 * np.sign(o), 13.4)], w, .5)
+        cable(9, [(f, b + o, h) for f, b, h in J['trimR']], w, .46 + .03 * w)
+        cable(10, [wpt(-1, y * IN, .66, 1, .05) * [1, 1, 0] + [0, o * .02, wing(-1, y * IN / HALF)['le'] + .665 * (wing(-1, y * IN / HALF)['te'] - wing(-1, y * IN / HALF)['le'])] for y in (6, 70, 140)], w, .5 + .05 * w, False)
+    for s in (-1, 1): p, q = P3([(301.5, s * 22.0, 13.4), (301.5, s * 23.0, 13.4)]); M.tube('gear_', 'metal', [p, q], .022, seg=16, col=BRASS); M.tube('gear_', 'metal', P3([(301.5, s * 22.5, 13.4), (315, s * 22.5, 13.4)]), .004, seg=8, col=STEEL) # drums and screws of the elevator tabs
+    M.tube('gear_', 'metal', P3([(306, -1.2, 36), (306, -.3, 36)]), .022, seg=16, col=BRASS); M.tube('gear_', 'metal', P3([(306, -.8, 36), (324, -.8, 36)]), .004, seg=8, col=STEEL)
+    M.tube('gear_', 'metal', P3([(115, -13, -5), (115, -11, -5)]), .030, seg=18, col=BRASS); M.tube('gear_', 'metal', P3([(114, -12.6, -7), (114, -12.6, -6)]), .026, seg=18, col=BRASS)
+    # cranks, about their own pivots (moved by the game)
+    def crank(part, arms, ax, w):
+        M.tube(part, 'metal', [-np.array(ax) * w, np.array(ax) * w], .013, seg=12, col=STEEL)
+        for a, r in arms: M.tube(part, 'metal', [np.zeros(3) + np.array(ax) * r, np.array(a) * IN + np.array(ax) * r], [.012, .008], seg=8, col=C(.60, .62, .60))
+    X, Y = np.array([1., 0, 0]), np.array([0, 1., 0]); d = P3([(147, 0, -22.75), (308, 0, 12.25), (296, 0, 1.5), (126, 0, -19)]); rig['cranks'] = dict(ecrank=d[0].tolist(), ehorn=d[1].tolist(), rcrank=d[2].tolist(), stickroot=d[3].tolist())
+    crank('ecrank', [((0, 3.25, 0), .066), ((0, 3.25, 0), -.066), ((0, -3.25, 0), .036), ((0, -3.25, 0), -.036), ((0, 3.4, 0), 0)], X, .10); crank('ehorn', [((0, 3.75, 0), .036), ((0, 3.75, 0), -.036), ((0, -3.75, 0), .023), ((0, -3.75, 0), -.023)], X, .09); crank('rcrank', [((3, 0, 0), 0), ((-3, 0, 0), 0), ((-1.4, 0, 3), .02)], Y, .05)
+    M.tube('erod', 'metal', P3([(126, 0, -19.35), (147, 0, -19.35)]), .012, seg=10, col=C(.62, .64, .62)); M.tube('rrod', 'metal', P3([(299, -1.4, 2.3), (324, -1.4, 3.4)]), .010, seg=10, col=C(.62, .64, .62))
 if __name__ == '__main__':
-    engine(); pipes(); electrics(); frame(); tail(); M.save(RAW + 'inside.bin'); R = np.array(rivets, np.float32); open(HERE + '/../../game/models/inside_rivets.bin', 'wb').write(R.tobytes()); print(len(R), 'rivets')
-    rig.update(elev=[0, 13.5 * IN, Zs_(307.5)], rud=[0, .28, Zs_(326.5)], cranky=CRANKY, propy=PROPY, rod=ROD, throw=THROW, bore=BORE, cylz=CYLZ, gearz=Zs_(1.0), deck=ROD + THROW + .086, crown=.056, elements=2 * WB * WE + FB * FE + 22 * TE + 8); json.dump(rig, open(HERE + '/../../game/models/inside_rig.json', 'w'))
+    engine(); pipes(); electrics(); frame(); tail(); mount(); cables(); M.save(RAW + 'inside.bin'); R = np.array(rivets, np.float32); open(HERE + '/../../game/models/inside_rivets.bin', 'wb').write(R.tobytes()); print(len(R), 'rivets')
+    rig.update(elev=[0, 13.5 * IN, Zs_(307.5)], rud=[0, .28, Zs_(326.5)], cranky=CRANKY, propy=PROPY, rod=ROD, throw=THROW, bore=BORE, cylz=CYLZ, gearz=Zs_(1.0), deck=ROD + THROW + .086, crown=.056, elements=2 * WB * WE + FB * FE + 22 * TE + 22); json.dump(rig, open(HERE + '/../../game/models/inside_rig.json', 'w'))
