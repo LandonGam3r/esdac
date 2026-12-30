@@ -1,6 +1,6 @@
-# Multiplayer: research and proposed design
+# Multiplayer: research, design and state
 
-*2026-12-30. Research only. Nothing here is built yet.*
+*2026-12-30. Steps 1 to 3 of the build order are in 0.16.0, for the home network. Internet, encryption, CID and host takeover are not built.*
 
 ## Proposal in short
 1. **Your own aircraft is always simulated on your own PC.** No input lag, whatever the connection.
@@ -44,8 +44,25 @@ Experiment: `native/experiments/net_predict.cpp`.
 | Each PC owns its aircraft, neighbours predicted by simple formulas | How many flight games appear to work. Good base, but shots miss by up to a metre or more |
 | **Each PC owns its aircraft, neighbours predicted by the full flight model, host checks** | **Chosen** |
 
+## Built and measured in 0.16.0
+Several complete computers in one test program, each with its own clock and frame rate. Error between where an aircraft is and where another PC shows it at the same moment: median / 95% / 99%.
+
+| Line | Aircraft | Error in metres | Clocks agree to |
+|---|---|---|---|
+| 1 ms | 2 | 0.01 / 0.02 / 0.02 | 0.1 ms |
+| 30 ms, 1% lost | 4 | 0.02 / 0.08 / 0.12 | 1 ms |
+| 100 ms, 5% lost | 4 | 0.07 / 0.27 / 0.39 | 2.6 ms |
+| 100 ms, 5% lost | 8 | 0.08 / 0.27 / 0.37 | 2.0 ms |
+| 40 ms there, 120 ms back | 2 | 5.5 / 6.4 / 6.5 | 40.6 ms |
+
+These figures are larger than in the first experiment, because that one assumed clocks in perfect agreement. At 130 m/s one millisecond is 13 cm. The last row cannot be solved by any protocol: a difference between the way there and the way back cannot be measured. That is why the shooter's view decides a hit.
+
+- One aircraft is 52 bytes, 20 times a second; those beyond 4 km half as often. About 16 to 73 kbit/s for each player with 2 to 8 aircraft.
+- The ageing problem of the first experiment is solved: each remote aircraft has a copy that stands at the last certain moment and is only ever moved forward once.
+- Code: `native/core/net.hpp` (no sockets, no engine), `native/net/udp.hpp` (the only file that touches addresses), `native/tools/server.cpp` (dedicated host), `game/scripts/together.gd`.
+
 ## Shooting
-Bullets are not sent one by one. A burst is sent as start time, gun state and a random seed; every PC then calculates the same bullets. The shooter reports a hit, the host checks it against its own picture and passes it on, and the target's PC applies the damage. The host also refuses impossible speed, turn, ammunition and rate of fire. This makes cheating harder, not impossible: a player who hosts can cheat.
+Only "the trigger is pressed" is sent; every PC draws its own bullets from that. The shooter's PC reports each hit: which bullet path met the aircraft where. The host checks range, aim and rate of fire against its own picture and passes it on, and the target's PC applies the damage and tells everyone how the aircraft is doing. The host also refuses impossible speed and jumps, and ends the visit after too many. This makes cheating harder, not impossible: a player who hosts can cheat.
 
 ## Connection
 - Candidate: Valve's GameNetworkingSockets (C++, BSD licence, encrypted, with peer-to-peer support). Kept behind one adapter of ours. Alternative: iroh 1.0 (addresses by key instead of IP), but it is Rust and needs a C++ bridge.
@@ -55,16 +72,16 @@ Bullets are not sent one by one. A burst is sent as start time, gun state and a 
 
 ## Privacy: the rules this must meet
 - Players choose a name. No account, e-mail or real name.
-- The game, the host program and our own service never write an IP address to a log or a file.
+- We do not log or store IP addresses: not in the game, not in the host program, not in our own service. Logging at the company that runs our service is switched off. The honest wording is "we don't log or store", not "nobody can see": the owner of a service account could switch such a log on.
 - Players and hosts do not see each other's IP address while the relay is used. A direct connection is a choice, and the game says beforehand that the other side can then technically see the address.
 - An internet connection cannot exist without IP addresses: the relay company handles them while passing traffic on, under its own policy.
 - For bans the game shows a computer ID (CID): a protected code that does not contain readable hardware or network data. It is a pseudonym, not full anonymity. The player is told and asked before the first online game. How it is made is deliberately not described.
 - Bans have a reason, an end date where possible, and a way to appeal: computers and parts are resold.
 
 ## Build order
-1. Packet format with version number, tests with delay and loss, two aircraft on one PC.
-2. Host program, without graphics and inside the game. Two PCs at home.
-3. Shots, damage, joining later, leaving.
+1. Done: packet format with version number, tests with delay and loss, two aircraft on one PC.
+2. Done in code, not yet tried on two real PCs: host program, without graphics and inside the game.
+3. Done: shots, damage, joining later, leaving.
 4. Internet: invite codes, relay, encryption.
 5. CID and bans. 6. Host takeover, more players.
 

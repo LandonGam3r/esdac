@@ -89,7 +89,7 @@ func _ready() -> void:
 	var l := CanvasLayer.new(); l.layer = 2; add_child(l); hud.game = self; l.add_child(hud); l.add_child(panel); panel.setup(self); controls.on_panel = panel.over; menu.game = self; menu.cfg = cfg; l.add_child(menu); Input.joy_connection_changed.connect(func(_d: int, _c: bool) -> void: find_sticks(); if menu.visible and menu.page in ["main", "sticks"]: menu.open(menu.page))
 	var fell := FileAccess.get_file_as_string("user://running.txt") if FileAccess.file_exists("user://running.txt") else ""
 	safe = "starting" in fell and test.is_empty(); mark(true, "starting"); RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
-	bar.game = self; l.add_child(bar)
+	bar.game = self; l.add_child(bar); others.game = self; add_child(others)
 	for p in (["user://squadron.txt"] if test.is_empty() else []) + ["res://pilots/squadron.txt"]: # your own squadron first; it keeps learning between versions
 		if has_squad or not FileAccess.file_exists(p): continue
 		has_squad = squad.load(FileAccess.get_file_as_string(p)); note("squadron from %s: %s" % [p, "ok" if has_squad else "not readable, left alone"])
@@ -141,6 +141,7 @@ func switch_driver() -> bool:
 	note("graphics driver: %s instead of %s" % [want, driver()]); return OS.create_process(OS.get_executable_path(), ["--rendering-driver", want, "--", "switched"]) > 0 and leave()
 func leave() -> bool: set_process(false); get_tree().quit(); return true
 
+var others := Together.new() ## multiplayer
 var hangar: Hangar
 func enter_hangar() -> void:
 	if hangar: return
@@ -157,7 +158,7 @@ func _notification(w: int) -> void:
 func apply() -> void: ## put the settings into effect
 	var q: int = 0 if safe else clampi(cfg.d.quality, 0, 3); var vp := get_viewport(); vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q < 2 else Viewport.SCREEN_SPACE_AA_DISABLED; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; scale3d = [0.77, 1.0, 1.0, 1.0][q]; vp.scaling_3d_scale = scale3d; relief = 0
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true); world.sun.directional_shadow_max_distance = [140.0, 220.0, 380.0, 600.0][q]; world.sun.shadow_blur = 0.7; world.cloud_scale = [0.25, 0.34, 0.5, 0.6][q]; world.march.set_shader_parameter("steps", [30, 40, 56, 72][q]); scenery.tree_range = [2600.0, 3800.0, 5200.0, 7500.0][q]; scenery.layers[1].r = scenery.tree_range
-	world.set_weather([0.0, 0.33, 0.45, 0.60][0 if safe else clampi(cfg.d.clouds, 0, 3)]); sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)]); sim.set_unlimited_ammo(cfg.d.unlimited); snd.master(cfg.d.volume)
+	world.set_weather([0.0, 0.33, 0.45, 0.60][0 if safe else clampi(cfg.d.clouds, 0, 3)]); sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)]); sim.set_unlimited_ammo(cfg.d.unlimited and not others.on); others.line(); snd.master(cfg.d.volume)
 	if DisplayServer.get_name() != "headless": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if cfg.d.fullscreen else DisplayServer.WINDOW_MODE_MAXIMIZED if test.is_empty() else DisplayServer.WINDOW_MODE_WINDOWED)
 	cfg.save_file(); if test.is_empty(): presence.apply(cfg)
 
@@ -179,6 +180,8 @@ func setup_scene(m: String) -> void:
 			if m == "cold": sim.cold(id, 15.0); flap = 0; panel.visible = true; panel.shown = -1; hud.say("The engine is cold. Press %s to start it, or use the switches yourself." % controls.names_for("engine"), 14)
 			else: hud.say("Runway 36. Full throttle, a little right rudder, let the tail come up, lift off near 110 mph.", 10)
 		"free": add(0, true, -3000, 1981, 5000, 150, 0.6, -1); controls.reset(0.75)
+		"online":
+			var h: Array = others.home(0); add(0, true, h[0], h[1], h[2], h[3], h[4], -1); controls.reset(0.9)
 		"fight":
 			add(0, true, 0, 3000, 5200, 155, 0, -1); controls.reset(0.95); var na: int = cfg.d.allies; var ne: int = [1, 2, 3, 4, 6][cfg.d.enemies]
 			for i in na: add(0, false, (i + 1) * 90.0 * (1 if i % 2 else -1), 3000 + 40 * i, 5260 + 60 * i, 155, 0, 0.6)
@@ -198,6 +201,7 @@ func next_target() -> void:
 	var at: Vector3 = planes[0].model.global_position; c.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.model.global_position.distance_squared_to(at) < b.model.global_position.distance_squared_to(at)); target_id = c[0].id
 
 func act(n: String) -> void:
+	if menu.visible and n != "menu" and get_viewport().gui_get_focus_owner() is LineEdit: return # typing
 	if n == "assigned": menu.open("sticks"); return
 	if n.begins_with("key_set:"): menu.taken = n.trim_prefix("key_set:"); menu.open("keys"); return
 	if n == "fullscreen": cfg.d.fullscreen = not cfg.d.fullscreen; apply(); return
@@ -214,8 +218,12 @@ func act(n: String) -> void:
 		return
 	if not flying: return
 	if n == "help": hud.show_help = not hud.show_help; return
-	if n == "restart": start(mode); return
+	if n == "restart":
+		if others.on: others.respawn()
+		else: start(mode)
+		return
 	if paused: return
+	if others.on and n in ["slower", "faster", "replay"]: hud.say("Together with others, time runs in real time and there is no replay.", 3); return
 	if n in ["slower", "faster"]: var k := TEMPOS.find(tempo); tempo = TEMPOS[clampi(k + (1 if n == "slower" else -1), 0, TEMPOS.size() - 1)]; hud.msgs.clear(); hud.say("Real time" if tempo == 1.0 else "Time runs %d times slower" % roundi(1.0 / tempo), 2); return
 	if n == "replay":
 		if sim.replay_on(): close_replay()
@@ -286,20 +294,21 @@ func resync() -> void:
 	chase = sim.basis(0); over = 0.01 if planes[0].dead else 0.0
 
 func _process(dt: float) -> void:
-	var real := dt; dt = minf(dt, 0.1); var again := sim.replay_on(); var run := not paused and not (again and halted); var world_dt := dt * tempo
+	var real := dt; dt = minf(dt, 0.1); var again := sim.replay_on(); var run := (not paused or others.on) and not (again and halted); var world_dt := dt * tempo
 	if again and not paused:
 		var tap := (1 if Input.is_action_just_pressed("ui_right") else 0) - (1 if Input.is_action_just_pressed("ui_left") else 0)
 		if tap and Input.is_key_pressed(KEY_SHIFT): halted = true; run = false; replay_to(sim.replay_time() + tap / 240.0)
 		elif tap: replay_to(sim.replay_time() + tap * 5.0)
 		if run and sim.replay_time() >= sim.replay_length() - 0.005: halted = true; run = false
 		controls.looking(dt)
-	if flying and run and not again:
+	if flying and run and not again and not (paused and others.on):
 		controls.update(dt); var c := controls
 		if not autopilot and planes[0].get("auto") == null: sim.set_controls(0, c.roll, c.pitch, c.yaw, cfg.d.assist)
 		if parked and (c.throttle > 0.22 or not r.get("on_ground", true)): parked = false; hud.say("Brakes off", 2)
 		sim.set_levers(0, c.throttle, wep, flap, gear, 1.0 if parked else c.brake, c.fire, 3000.0 if wep and not c.own_prop else c.rpm); sim.set_brakes(0, 1.0 if parked else c.brake, 0.0 if parked else c.skew); if not autopilot: sim.set_trim(0, c.trim.x, c.trim.y, c.trim.z)
 		if autopilot and (absf(c.roll) > 0.3 or absf(c.pitch) > 0.3): act("autopilot")
 	if run: sim.advance(world_dt)
+	others.tick(dt)
 	r = sim.readings(0); if again and not own_layer and layer_at(r.time) != cutaway: set_layer(layer_at(r.time))
 	events(); camera(dt if run or again and not paused else 0.0); draw_planes(world_dt if run else 0.0); fx.update(world_dt if run else 0.0, sim.velocity(0) if view != 2 else Vector3.ZERO)
 	if run and not again: rules(world_dt)
@@ -444,7 +453,7 @@ func events() -> void:
 	for a in planes:
 		if a.dead or sim.alive(a.id): continue
 		a.dead = true; var by := -1
-		if a.id != 0 and flying: hud.say("%s is going down." % (crew[a.id].who.name if crew.has(a.id) else "An enemy" if a.team else "A friend"), 4)
+		if a.id != 0 and flying: hud.say("%s is going down." % (a.name if a.get("name", "") else crew[a.id].who.name if crew.has(a.id) else "An enemy" if a.team else "A friend"), 4)
 		if not again: settle(a.id if a.id else -1); clips.event("kill" if a.id and sim.score(0).x > kills else "down", a.id, 0 if a.id and sim.score(0).x > kills else hunter if a.id == 0 else -1)
 
 ## frame times go to a small log, and the picture is drawn a little coarser when it falls behind
@@ -516,7 +525,8 @@ func one_test() -> void:
 	apply(); fov = float(test.get("fov", "74")); if test.has("scale"): get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; get_viewport().scaling_3d_scale = float(test.scale) # the software renderer cannot run FSR
 	if test.has("fake"): controls.fake = [{"id": "P", "name": "Rudder pedals", "axes": PackedStringArray(["X", "Y", "Rz"]), "values": PackedFloat32Array([-1, -1, 0.3]), "buttons": PackedByteArray(), "hat": Vector2.ZERO}, {"id": "S", "name": "Flight stick", "axes": PackedStringArray(["X", "Y", "Rz", "Slider"]), "values": PackedFloat32Array([0.4, -0.2, 0, -0.6]), "buttons": PackedByteArray([0, 0, 0, 0]), "hat": Vector2.ZERO}]; controls.scan()
 	if hangar: hangar.close(); await get_tree().process_frame
-	if test.mode == "hangar": flying = false; paused = false; setup_scene("demo"); menu.open("main"); enter_hangar(); hangar.rehearse(test)
+	if test.mode == "practice": others.practice()
+	elif test.mode == "hangar": flying = false; paused = false; setup_scene("demo"); menu.open("main"); enter_hangar(); hangar.rehearse(test)
 	elif test.mode == "menu": flying = false; paused = false; setup_scene("demo"); menu.open(test.get("page", "main"))
 	else: start(test.mode)
 	if test.has("auto"): sim.set_ai(0, true, float(test.auto)); planes[0]["auto"] = 1

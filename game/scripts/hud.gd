@@ -38,6 +38,7 @@ func _draw() -> void:
 	var my := 84.0
 	for m in msgs: t(Vector2(0, my), m[0], 24, Color(1, 1, 1, clampf(m[1], 0, 1)), HORIZONTAL_ALIGNMENT_CENTER, size.x); my += 34
 	if game.enemies_left >= 0: t(Vector2(34, 44), "Enemies left: %d    Shot down: %d    Hits: %d of %d" % [game.enemies_left, game.kills, game.my_hits, game.my_shots], 18)
+	if game.others.on: t(Vector2(34, 44), "%s    Shot down: %d    Hits: %d of %d" % [game.others.says(), game.kills, game.my_hits, game.my_shots], 16)
 	t(Vector2(0, 40), "%.0f fps" % (1000.0 / maxf(frame_ms, 0.1)), 15, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 34)
 	var cam: Camera3D = game.cam
 	if game.cfg.d.markers and not game.photo:
@@ -48,7 +49,8 @@ func _draw() -> void:
 			var h := clampf(9.0 / d * size.y, 9, 60); c.a = clampf((d - 60) / 100, 0, 0.9); var tl := s - Vector2(h, h); var k := h * 0.5
 			for q in [[Vector2(0, 0), Vector2(1, 0), Vector2(0, 1)], [Vector2(2 * h, 0), Vector2(-1, 0), Vector2(0, 1)], [Vector2(0, 2 * h), Vector2(1, 0), Vector2(0, -1)], [Vector2(2 * h, 2 * h), Vector2(-1, 0), Vector2(0, -1)]]: draw_line(tl + q[0], tl + q[0] + q[1] * k, c, 1.6, true); draw_line(tl + q[0], tl + q[0] + q[2] * k, c, 1.6, true)
 			var ds := ("%.1f km" % (d / 1000) if d >= 1000 else "%d m" % (roundi(d / 10) * 10)) if met else ("%.1f mi" % (d / 1609.34) if d >= 1609 else "%d yd" % (roundi(d / 9.144) * 10)); t(s + Vector2(-60, h + 18), ds, 14, c, HORIZONTAL_ALIGNMENT_CENTER, 120)
-			if game.crew.has(a.id): t(s + Vector2(-110, -h - 8), game.crew[a.id].who.name, 14, c, HORIZONTAL_ALIGNMENT_CENTER, 220)
+			if a.get("name", ""): t(s + Vector2(-110, -h - 8), a.name, 14, c, HORIZONTAL_ALIGNMENT_CENTER, 220)
+			elif game.crew.has(a.id): t(s + Vector2(-110, -h - 8), game.crew[a.id].who.name, 14, c, HORIZONTAL_ALIGNMENT_CENTER, 220)
 	if game.cfg.d.lead and game.target_id > 0:
 		var v: Vector3 = game.sim.lead_point(0, game.target_id)
 		if v.length() < 1100:

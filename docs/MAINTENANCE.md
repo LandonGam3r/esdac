@@ -69,3 +69,10 @@
 **Inside model:** `python3 tools/models/p51_inside.py`, then build_meshes.gd. Close pictures: game/tools/studio.tscn.
 
 **Signals that something is wrong:** the message "The simulation lost its footing", "sound gaps" above 0 or a middle frame time above 17 ms in flight-log.txt, or errors in the logs folder.
+
+## Multiplayer
+- The game version is also in `native/core/version.hpp`. Players must have the same version; the host refuses others with the reason.
+- Raise `PROTOCOL` in `native/core/net.hpp` with every change to a message.
+- New state that others must see goes into `State` (moves all the time) or `Cond` (changes now and then).
+- `tools/test_native.sh` also runs `native/tests/net_tests.cpp`. Try a build with `-fsanitize=address,undefined` after every change that reads packets.
+- Addresses may only be handled in `native/net/udp.hpp`, and never written.

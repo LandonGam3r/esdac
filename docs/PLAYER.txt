@@ -1,4 +1,4 @@
-E.S.D.A.C. AI RESEARCH APPLICATION 0.15.0
+E.S.D.A.C. AI RESEARCH APPLICATION 0.16.0
 
 START
 Unzip the whole folder and run ESDAC.exe.
@@ -12,6 +12,11 @@ If a bar does not follow your hand, press Set and move the right axis all the wa
 
 KEYS
 F1 in flight shows them all. Change them in the menu under Keys. F4 looks inside the aircraft: systems, stress, engine. The mouse wheel moves closer.
+
+MULTIPLAYER (first version, home network)
+Menu > Multiplayer. Choose a name and a side. "Practice" gives you one opponent over a simulated line, alone on one PC. "Host a flight" opens your flight; on another PC with the same version it appears under Multiplayer by itself. Backspace gives you a new aircraft. The flight goes on behind the menu.
+esdac-server.exe hosts without graphics: esdac-server "name" players. Close it with Ctrl+C.
+The game never saves or shows an IP address. PCs that connect directly do need each other's address to talk. The traffic is not encrypted yet: use it only on a network you trust.
 
 HANGAR
 Menu > Hangar. Drag to look round, right button to move, wheel to come closer. Click a part for its name and source, double-click to go to it.

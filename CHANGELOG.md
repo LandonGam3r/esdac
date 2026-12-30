@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.0 (2026-12-30)
+- Multiplayer, first version, for the home network (menu > Multiplayer). Host a flight or join one; flights on the network appear by themselves. Up to 8 players when a player hosts.
+- Practice alone: one computer opponent who really comes in over the network code, behind a line you can make as bad as you like.
+- Everyone's own aircraft is simulated on his own PC. The others are flown by the full flight model between updates. Hits are decided by what the shooter saw, checked by the host, and the damage is worked out on the target's PC.
+- `esdac-server.exe`: a dedicated host without graphics. It prints names, never addresses, and writes no files.
+- During a multiplayer flight time cannot be slowed or replayed, and the flight goes on behind the menu.
+- No IP address is saved or shown. The traffic is not encrypted yet: use it only on a network you trust.
+
 ## 0.15.0 (2026-12-30)
 - Hangar, in the menu: walk round the aircraft, cut it open from the nose, side or top, take it apart, and move gear, flaps, stick and rudder. Run the engine there at real speed or up to 500 times slower. Click any part for its name, its source and its load now; 993 parts are in a searchable list. A flight in progress waits.
 - Radiator duct and rear of the scoop from the factory drawing (102-00008). The scoop is now one shape down to its exit door, and the door moves with the coolant temperature. The coolant radiator sat 13 in too far forward and the oil cooler 15 in; both, their pipes and their hit boxes are now where the drawing puts them. The systems layer shows the air going in cool and coming out warm.

@@ -17,12 +17,16 @@ struct Event { Ev type; int id, a = 0, b = 0; V3 pos; int by = -1; };
 
 class World {
 public:
-  struct Entry { std::unique_ptr<Aircraft> a; Assist assist; std::vector<GunMount> guns; int team = 0; double lastBy = -1; int kills = 0, shots = 0, hits = 0; bool wasDead = false, wasFire = false, wasPilot = false, credited = false; };
-  std::vector<Entry> planes; std::vector<Bullet> bullets; std::vector<Event> events; GunSpec gun; GroundFn ground = [](double, double) { return 0.0; }; Rng rng; double time = 0; Weather wx; bool unlimitedAmmo = false;
+  struct Entry { std::unique_ptr<Aircraft> a; Assist assist; std::vector<GunMount> guns; int team = 0; double lastBy = -1; int kills = 0, shots = 0, hits = 0; bool wasDead = false, wasFire = false, wasPilot = false, credited = false;
+    // multiplayer: this aircraft is flown on another computer, and here only by prediction (net.hpp). down: how its owner says it ended
+    bool remote = false; Crash down = Crash::None; V3 shift, twist; }; // shift and twist: what is left of the last correction, for the eye only
+  // a hit by one of our own guns on an aircraft that lives elsewhere: its own computer works out the damage
+  struct Report { int by, target; V3 p0, u; double speed; }; std::vector<Report> reports;
+  std::vector<Entry> planes; std::vector<Bullet> bullets; std::vector<Event> events; GunSpec gun; GroundFn ground = [](double, double) { return 0.0; }; Rng rng; double time = 0; Weather wx; bool unlimitedAmmo = false, online = false;
 
   // everything that decides what happens next, so that a flight can be replayed exactly
   struct Snap { std::vector<Entry> planes; std::vector<Bullet> bullets; Rng rng; double time = 0; Weather wx; };
-  static Entry twin(const Entry &e) { Entry o; o.a = e.a->copy(); o.assist = e.assist; o.guns = e.guns; o.team = e.team; o.lastBy = e.lastBy; o.kills = e.kills; o.shots = e.shots; o.hits = e.hits; o.wasDead = e.wasDead; o.wasFire = e.wasFire; o.wasPilot = e.wasPilot; o.credited = e.credited; return o; }
+  static Entry twin(const Entry &e) { Entry o; o.a = e.a->copy(); o.assist = e.assist; o.guns = e.guns; o.team = e.team; o.lastBy = e.lastBy; o.kills = e.kills; o.shots = e.shots; o.hits = e.hits; o.wasDead = e.wasDead; o.wasFire = e.wasFire; o.wasPilot = e.wasPilot; o.credited = e.credited; o.remote = e.remote; o.down = e.down; o.shift = e.shift; o.twist = e.twist; return o; }
   Snap save() const { Snap s; for (auto &e : planes) s.planes.push_back(twin(e)); s.bullets = bullets; s.rng = rng; s.time = time; s.wx = wx; return s; }
   void load(const Snap &s) { planes.clear(); for (auto &e : s.planes) planes.push_back(twin(e)); bullets = s.bullets; rng = s.rng; time = s.time; wx = s.wx; events.clear(); }
   int add(const AircraftData &d, int team) {
@@ -36,7 +40,7 @@ public:
 
   void step(double dt) {
     time += dt;
-    for (int id = 0; id < int(planes.size()); id++) { auto &e = planes[id]; Aircraft &a = *e.a; const bool was = a.crashed != Crash::None; a.wx = wx; a.step(dt); if (!was) shoot(id, dt);
+    for (int id = 0; id < int(planes.size()); id++) { auto &e = planes[id]; Aircraft &a = *e.a; const bool was = a.crashed != Crash::None; a.wx = wx; if (e.remote) a.wx.turbulence = 0; a.step(dt); if (e.remote) a.crashed = e.down; /* only its owner knows how it ends */ if (!was) shoot(id, dt);
       for (auto &l : a.lost) events.push_back({Ev::PartLost, id, l.kind, l.side * 100 + l.from * (l.side < 0 ? -1 : 1), a.pos, int(e.lastBy)});
       for (auto &p : a.peeled) { const double y = (Airframe::rib(p.bay) + Airframe::rib(p.bay + 1)) / 2 * (p.side ? 1 : -1); events.push_back({Ev::PanelOff, id, p.side * 100 + p.bay, p.strip, a.pos + a.R.out({-0.2, y, 0.3}), int(e.lastBy)}); }
       if (a.dmg.engineDead && !e.wasDead) { e.wasDead = true; events.push_back({Ev::EngineDead, id, 0, 0, a.pos, int(e.lastBy)}); }
@@ -44,7 +48,7 @@ public:
       if (a.dmg.pilot <= 0.05 && !e.wasPilot) { e.wasPilot = true; events.push_back({Ev::PilotHit, id, 0, 0, a.pos, int(e.lastBy)}); }
       if (!was && a.crashed != Crash::None) events.push_back({Ev::Crash, id, int(a.crashed), 0, a.pos, int(e.lastBy)});
     }
-    for (size_t i = 0; i < planes.size(); i++) for (size_t j = i + 1; j < planes.size(); j++) { Aircraft &a = *planes[i].a, &b = *planes[j].a; if (a.crashed == Crash::None && b.crashed == Crash::None && (a.pos - b.pos).len() < 6.5) for (int k : {int(i), int(j)}) { planes[k].a->crashed = Crash::Collision; events.push_back({Ev::Crash, k, int(Crash::Collision), 0, planes[k].a->pos, -1}); } }
+    for (size_t i = 0; i < planes.size(); i++) for (size_t j = i + 1; j < planes.size(); j++) { Aircraft &a = *planes[i].a, &b = *planes[j].a; if (a.crashed == Crash::None && b.crashed == Crash::None && (a.pos - b.pos).len() < 6.5) for (int k : {int(i), int(j)}) { if (planes[k].remote) continue; planes[k].a->crashed = Crash::Collision; events.push_back({Ev::Crash, k, int(Crash::Collision), 0, planes[k].a->pos, -1}); } }
     fly(dt);
     for (int id = 0; id < int(planes.size()); id++) { auto &e = planes[id]; if (!e.credited && (e.a->crashed != Crash::None || !alive(id) || wingless(*e.a))) { e.credited = true; if (e.lastBy >= 0 && int(e.lastBy) != id) planes[int(e.lastBy)].kills++; } }
   }
@@ -81,20 +85,27 @@ private:
 public:
   bool strike(int id, Bullet &b, double dt) {
     auto &e = planes[id]; Aircraft &a = *e.a; const V3 rel = b.vel - a.vel, p1 = a.R.in(b.pos - a.pos), p0 = a.R.in(b.prev - (a.pos - a.vel * dt)), step = p1 - p0; if (step.len() < 1e-6) return false;
+    return impact(id, b.owner, p0, step.norm(), step.len() / 14.0, rel.len());
+  }
+  // a bullet at p0 going along u, both in the aircraft's own axes. reach: how far it gets in this step, as part of 14 m
+  bool impact(int id, int owner, const V3 &p0, const V3 &u, double reach, double speed) {
+    auto &e = planes[id]; Aircraft &a = *e.a; const bool mine = owner < 0 || !planes[owner].remote || reach > 1;
     // follow the bullet's straight line right through the aircraft, and settle everything at once when it first touches
-    const V3 u = step.norm(), d = u * 14.0; const double reach = step.len() / 14.0; struct H { double t0, t1; int kind, i, cell; }; H hit[48]; int n = 0; double t0, t1;
+    const V3 d = u * 14.0; struct H { double t0, t1; int kind, i, cell; }; H hit[48]; int n = 0; double t0, t1;
     for (int i = 0; i < int(a.sec.size()) && n < 40; i++) { const Section &s = a.sec[i]; if (s.gone) continue; const double dn = d.dot(s.down); if (std::fabs(dn) < 1e-9) continue; const double t = (s.r - p0).dot(s.down) / dn; if (t < 0 || t > 1) continue; const V3 q = p0 + d * t - s.r; if (q.x > 0.27 * s.chord || q.x < -0.75 * s.chord) continue; const double y = s.kind == Section::VTail ? q.z : q.y; if (std::fabs(y) > s.halfSpan) continue; hit[n++] = {t, t, 0, i, -1}; }
     const bool body = hull(p0, d, t0); if (body) hit[n++] = {t0, t0, 1, 0, -1}; if (!n) return false; int last = -1;
     for (int i = 0; i < int(sizeof CELLS / sizeof CELLS[0]) && n < 47; i++) { const Cell &c = CELLS[i]; if (c.sec >= 0 && a.sec[(c.a.y > 0) * a.data.wing.sections + std::min(c.sec, a.data.wing.sections - 1)].gone) continue; if (!cross(c, p0, d, t0, t1)) continue; if (c.part == last && hit[n - 1].kind == 2) { hit[n - 1].t0 = std::min(hit[n - 1].t0, t0); hit[n - 1].t1 = std::max(hit[n - 1].t1, t1); continue; } hit[n++] = {t0, t1, 2, c.part, i}; last = c.part; }
     std::sort(hit, hit + n, [](const H &x, const H &y) { return x.t0 < y.t0; }); if (hit[0].t0 > reach) return false; // not there yet: the next step finds it
-    auto &D = a.dmg; D.hits++; if (b.owner >= 0) { e.lastBy = b.owner; planes[b.owner].hits++; }
+    if (e.remote || !mine) { // seen here, decided elsewhere
+      if (e.remote && mine && owner >= 0) { reports.push_back({owner, id, p0, u, speed}); planes[owner].hits++; } events.push_back({Ev::Hit, id, -1, 0, a.pos + a.R.out(p0 + d * hit[0].t0), owner}); return true; }
+    auto &D = a.dmg; D.hits++; if (owner >= 0) { e.lastBy = owner; planes[owner].hits++; }
     // armour the bullet can still go through, in millimetres: about 22 mm of steel close in for a .50 API round, less as it slows
-    double power = 22 * std::pow(rel.len() / 870, 1.6); int first = -1; const V3 at = a.pos + a.R.out(p0 + d * hit[0].t0);
+    double power = 22 * std::pow(speed / 870, 1.6); int first = -1; const V3 at = a.pos + a.R.out(p0 + d * hit[0].t0);
     for (int i = 0; i < n && power > 0.3; i++) { const H &h = hit[i];
       if (h.kind == 0) { Section &s = a.sec[h.i]; const double k = std::min(1.3, power / 16); s.skin = std::max(0.15, s.skin - (s.kind == Section::Wing ? 0.042 : 0.05) * k); if (s.kind != Section::Wing) { const V3 w = p0 + d * h.t0; const bool fin = s.kind == Section::VTail; const double st = fin ? 40 - (w.z - a.data.vtail.z) / 0.0254 : std::fabs(w.y) / 0.0254; a.frame.holeTail(fin ? 2 : s.side > 0, st, 0.25 - (w.x - s.r.x) / Airframe::tailChord(fin ? 2 : 0, st), k); } else { const V3 w = p0 + d * h.t0; const double c = 0.25 - (w.x - s.r.x) / s.chord; a.frame.holeWing(s.side > 0, w.y, c, true, k); a.frame.holeWing(s.side > 0, w.y, c, false, k); } power -= 0.8 / std::max(0.15, std::fabs(u.dot(s.down))); continue; }
       if (h.kind == 1) { const V3 w = p0 + d * h.t0; a.frame.holeBody(99 - (w.x - 0.09) / 0.0254, w.y, w.z + 0.1, 1); power -= 0.8; continue; }
       const Part &p = PARTS[h.i]; const double need = p.stop * (h.t1 - h.t0) * 14.0, took = std::min(power, need); if (took < 0.25 && p.sys != Sys::pilot && p.stop > 30) { power -= took; continue; } const double bite = std::min(1.0, 0.35 + took / 8); if (first < 0) first = h.i; injure(id, h.i, CELLS[h.cell], p0 + d * h.t0, bite, power, at); power -= need; }
-    if (D.pilot < 0) D.pilot = 0; a.gauges(); events.push_back({Ev::Hit, id, first, 0, at, b.owner}); return true;
+    if (D.pilot < 0) D.pilot = 0; a.gauges(); events.push_back({Ev::Hit, id, first, 0, at, owner}); return true;
   }
 private:
   void spark(Damage &D, double chance) { if (rng.u() < chance) D.fire = std::max(D.fire, 0.25); } // the one thing still left to chance: whether an incendiary lights what it hits

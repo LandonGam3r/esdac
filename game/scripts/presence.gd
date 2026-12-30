@@ -4,7 +4,7 @@ class_name Presence extends RefCounted
 const TITLE := "E.S.D.A.C." ## the short name, shown in Discord
 const FULL := "E.S.D.A.C. AI Research Application"
 const REPO := "https://github.com/LandonGam3r/esdac" ## opened by a click on either picture
-const VERSION := "0.15.0"
+const VERSION := "0.16.0"
 const APP_ID := "1586740208001482879" ## built-in Discord application ID; the one in the settings goes first
 const PICTURE := ["", "loop", "immelmann", "split_s", "aileron_roll", "barrel_roll", "break_turn", "sustained_turn", "zoom_climb", "steep_dive", "dive_pullout", "stall"]
 const MEDIA := "https://raw.githubusercontent.com/LandonGam3r/esdac/main/media/" ## pictures on the project's GitHub page, used once they can be reached
@@ -68,7 +68,7 @@ static func attitude(r: Dictionary) -> String: return "live/b%02d_p%d" % [posmod
 
 ## the state of the game as plain values, so the pages can be tested without a flight
 static func facts(g: Node) -> Dictionary:
-	var f := {"flying": g.flying, "mode": g.mode, "metric": g.cfg.d.units == "metric", "kills": g.kills, "left": g.enemies_left, "dead": g.planes[0].dead, "tempo": g.tempo, "replay": g.sim.replay_on(), "at": 0.0, "of": 0.0, "enemies": 0, "hits": g.my_hits, "shots": g.my_shots, "hangar": g.get("hangar") != null, "part": g.hangar.subject() if g.get("hangar") else ""}
+	var f := {"flying": g.flying, "mode": g.mode, "metric": g.cfg.d.units == "metric", "kills": g.kills, "left": g.enemies_left, "dead": g.planes[0].dead, "tempo": g.tempo, "replay": g.sim.replay_on(), "at": 0.0, "of": 0.0, "enemies": 0, "hits": g.my_hits, "shots": g.my_shots, "others": g.others.st.get("planes", 1) - 1 if g.get("others") and g.others.on and not g.others.st.get("practice", false) else -1, "hangar": g.get("hangar") != null, "part": g.hangar.subject() if g.get("hangar") else ""}
 	f.r = g.r; f.s = g.sim.systems(0) if g.flying else {}; f.m = g.sim.moves() if g.flying else {}; f.enemies = g.planes.filter(func(p: Dictionary) -> bool: return p.team != 0).size() if g.mode == "fight" else 0
 	f.host = g.cfg.d.presence_url; f.foe = {}; f.duel = g.duel; f.squad = {}
 	if g.has_squad and not g.flying: f.squad = g.squad.stats(); var l: Array = g.squad.pilots(); f.squad.best = l[0] if l else {}
@@ -91,6 +91,7 @@ static func pages(f: Variant) -> Array:
 	var r: Dictionary = f.r; var s: Dictionary = f.s
 	if r.get("on_ground", false): o.append({"id": "ground", "details": "On the runway", "state": "%d rpm" % roundi(r.rpm), "pic": "logo"})
 	else: o.append({"id": "flight", "details": "%s, %s" % [height(r.alt, M), speed(r.ias, M)], "state": "Heading %s, %.1f g" % [compass(r.heading), r.g], "pic": attitude(r)})
+	if f.get("others", -1) >= 0: o.append({"id": "online", "details": "Flying with %d other%s" % [f.others, "" if f.others == 1 else "s"] if f.others else "Waiting for others", "state": "%d shot down" % f.kills, "pic": "fight"})
 	if f.mode == "fight": o.append({"id": "fight", "details": "Dogfight won" if f.left == 0 else "Dogfight, %d of %d left" % [f.left, f.enemies], "state": "%d shot down%s" % [f.kills, ", %d%% of rounds hit" % roundi(100.0 * f.hits / f.shots) if f.shots > 20 else ""], "pic": "fight", "party": [f.enemies - f.left, f.enemies]})
 	if s and s.get("lit", 1.0) < 0.9: o = [{"id": "start", "details": "Starting the Merlin" if r.rpm > 15 else "Engine off", "state": "%.0f volts, %d rpm" % [s.volts, roundi(r.rpm)], "pic": "engine"}] if r.get("on_ground", false) else [{"id": "glide", "details": "Gliding, engine out", "state": "%s, windmilling at %d rpm" % [height(r.alt, M), roundi(r.rpm)], "pic": "engine"}]; return o
 	var e: Dictionary = f.get("foe", {})

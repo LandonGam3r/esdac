@@ -70,6 +70,11 @@
 | FR-54 | Radiators, ducts and rear scoop follow drawings 102-00007 and 102-00008 | Should | tools/models/p51_lines.py, native/tests (radiator hit) |
 | FR-55 | With flight help the aircraft stays straight after touchdown: calm, 3 and 5 m/s side wind, crooked, firm | Must | native/tests (landings) |
 | FR-56 | Clips have three qualities; the old choice is carried over | Should | game/tools/test_settings.gd |
+| FR-57 | Players fly together; each sees the others within 0.6 m in 99% of cases at 30 ms and 1.5 m at 100 ms with 5% loss (equal delay both ways) | Must | native/tests/net_tests.cpp |
+| FR-58 | Every accepted hit counts once, and all players see the same damage and kills | Must | native/tests/net_tests.cpp |
+| FR-59 | Rubbish, damaged packets, impossible moves and impossible hits do not disturb a game | Must | native/tests/net_tests.cpp |
+| FR-60 | A different game version is refused with a clear reason | Must | native/tests/net_tests.cpp |
+| FR-61 | No IP address is written to a file or log, or shown | Must | only native/net/udp.hpp handles addresses |
 | NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground |
 | NFR-5 | All physics under 1 ms a frame with ten aircraft | Must | measured 0.34 ms on the build machine |
 | UP-4 | Old settings files are migrated, newer ones still load, the old file is backed up | Must | game/tools/test_settings.gd |
