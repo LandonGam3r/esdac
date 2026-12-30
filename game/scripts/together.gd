@@ -12,6 +12,10 @@ var box: VBoxContainer ## the list of flights in the menu
 var listed := ""
 var look_t := 0.0
 var show_t := 0.0
+var code := "" ## of the flight we host
+var seek := "" ## the invite we are looking for
+var seek_t := 0.0
+var hand_t := 0.0
 
 func side() -> int: return clampi(game.cfg.d.net_side, 0, 1)
 ## Sides start 9 km apart, facing each other
@@ -19,17 +23,25 @@ func home(slot: int) -> Array: var s := 1.0 if side() == 0 else -1.0; return [(s
 
 func _begin() -> void: known.clear(); game.start("online"); game.sim.record(false); game.sim.set_unlimited_ammo(false); line()
 func line() -> void: var q: Array = LINES[clampi(game.cfg.d.net_line, 0, 3)]; game.sim.net_line(q[0], q[1], q[2])
-func practice() -> void: _begin(); game.sim.net_practice(game.cfg.d.net_name, SKILLS[clampi(game.cfg.d.skill, 0, 3)]); on = true; stage = IN; game.hud.say("One opponent, 5 km ahead. He flies behind a simulated line.", 7); game.note("multiplayer: practice, line %s" % LINE_NAMES[game.cfg.d.net_line])
+func practice() -> void:
+	_begin(); game.sim.net_practice(game.cfg.d.net_name, SKILLS[clampi(game.cfg.d.skill, 0, 3)]); on = true; stage = IN; if not game.book.now.is_empty(): game.book.now.mode = "practice"
+	game.hud.say("One opponent, 5 km ahead. He flies behind a simulated line.", 7); game.note("multiplayer: practice, line %s" % LINE_NAMES[game.cfg.d.net_line])
 const SKILLS := [0.15, 0.45, 0.75, 1.0]
 func host() -> void:
 	_begin(); on = game.sim.net_host(game.cfg.d.net_name, side(), 8); stage = IN
 	if not on: _fail("This PC could not open the connection. Is another copy of the game hosting already?"); return
-	game.hud.say("Your flight is open. Others on your home network can find it under Multiplayer.", 9); game.note("multiplayer: hosting")
+	code = Invite.make(); game.sim.net_code(code); game.hud.say("Your flight is open. Invite code: %s" % code, 12); game.note("multiplayer: hosting")
 func join(to: Variant) -> void:
 	_begin(); on = game.sim.net_join(to, game.cfg.d.net_name, side()); stage = JOINING
 	if not on: _fail("That PC could not be found. Check the name or address."); return
 	game.hud.say("Connecting...", 5); game.note("multiplayer: joining")
-func leave() -> void: game.sim.net_leave(); on = false; stage = OFF; known.clear()
+## an invite came in, typed or from a link
+func invited(c: String) -> void:
+	c = Invite.clean(c); if c == "": game.menu.warning = "An invite code has 8 letters and figures."; game.menu.open("together"); game.menu.warning = ""; return
+	if on: leave()
+	if game.flying: game.flying = false; game.paused = false; game.setup_scene("demo")
+	seek = c; seek_t = 0.0; game.menu.open("together")
+func leave() -> void: game.sim.net_leave(); code = ""; on = false; stage = OFF; known.clear()
 func _fail(why: String) -> void:
 	leave(); game.note("multiplayer ended: " + why); game.flying = false; game.paused = false; game.setup_scene("demo"); game.menu.warning = why; game.menu.open("together"); game.menu.warning = ""
 
@@ -38,6 +50,12 @@ func respawn() -> void:
 func revive(a: Dictionary) -> void: a.dead = false; a.gone = false; a.wreck = false; a.t = {}; a.model.visible = true; a.model.restore(); a.model.damage(game.sim.sections(a.id), 0.0); a.model.parts["body"].set_instance_shader_parameter("hurt", 0.0)
 
 func tick(dt: float) -> void:
+	hand_t += dt
+	if hand_t > 1.0:
+		hand_t = 0; var h := Invite.take() if game.test.is_empty() else ""; if h: DisplayServer.window_request_attention(); invited(h); return
+	if seek and not on:
+		var was := seek_t; seek_t += dt; if was == 0.0 or floorf(was * 2) != floorf(seek_t * 2): var k: int = game.sim.net_seek(seek); if k >= 0: seek = ""; join(k); return
+		if seek_t > 5.0: seek = ""; game.menu.warning = "No flight with that code answers on your network. Joining over the internet comes in a later version."; if game.menu.page == "together": game.menu.open("together"); game.menu.warning = ""
 	if not on: _look(dt); return
 	st = game.sim.net_state()
 	if not st.on: on = false; return # another flight was started
@@ -70,13 +88,16 @@ func says() -> String: ## one line for the display
 ## ---- the menu page
 func page(m: Menu) -> void:
 	m.head("Multiplayer"); if m.warning: m.note(m.warning).modulate = Color(1, 0.85, 0.5)
-	if on: m.note(says()); m.btn("Continue", game.resume); m.btn("Leave this flight", func() -> void: leave(); game.flying = false; game.paused = false; game.setup_scene("demo"); m.open("main")); m.gap()
+	if on: m.note(says()); if code: m.note("Invite code: %s. Friends on your network can type it, or use the Join button on your Discord profile." % code)
+	if on: m.btn("Continue", game.resume); m.btn("Leave this flight", func() -> void: leave(); game.flying = false; game.paused = false; game.setup_scene("demo"); m.open("main")); m.gap()
 	m.note("First version, for the home network. Everyone flies on his own PC, so your own controls never wait for the line.")
 	var e := LineEdit.new(); e.max_length = 24; e.text = game.cfg.d.net_name; e.placeholder_text = "Pilot"; e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; e.text_changed.connect(func(s: String) -> void: game.cfg.d.net_name = s); m.row("Your name").add_child(e); m.pick("Side", "net_side", ["White", "Red"]); m.gap(4)
 	m.btn("Practice: one opponent over a simulated line", practice); m.pick("Make the line worse", "net_line", LINE_NAMES); m.note("Works for practice and for real flights. The opponent's skill is the one set under Dogfight."); m.gap(4)
 	m.btn("Host a flight", host); m.note("Up to 8 players. Windows may ask once if the game may use your private network."); m.gap(4)
 	m.head("Flights on your home network", 22); box = VBoxContainer.new(); m.box.add_child(box); listed = "?"; look_t = 1.0; _list([])
+	var ih := m.row("Or an invite code"); var ic := LineEdit.new(); ic.max_length = 8; ic.placeholder_text = "8 letters"; ic.text = seek; ic.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ih.add_child(ic); m.btn("Join", func() -> void: invited(ic.text), ih)
 	var h := m.row("Or type its name"); var a := LineEdit.new(); a.placeholder_text = "name or address of the PC"; a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a); m.btn("Join", func() -> void: if a.text.strip_edges(): join(a.text), h); m.gap()
+	m.check("Join button on my Discord profile", "net_invite"); m.check("Let Join links on web pages open this game", "join_links"); m.note("The second one adds one entry to your own Windows settings, and removes it when you turn it off. Neither shows an address; the button carries only the invite code."); m.gap(4)
 	m.note("Privacy: no account, and the game never saves or shows an IP address. On a direct connection like this one the PCs do need each other's address to talk. The traffic is not encrypted yet, so use it only on a network you trust."); m.btn("Back", m.open.bind("main"))
 func _list(f: Array) -> void:
 	var now := str(f); if now == listed or not is_instance_valid(box): return

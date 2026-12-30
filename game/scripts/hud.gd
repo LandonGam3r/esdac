@@ -67,9 +67,30 @@ func _draw() -> void:
 		L.append_array(NOTES); var half := ceili(L.size() / 2.0); var b := Rect2(size.x / 2 - 520, 60, 1040, 25 * half + 34); draw_rect(b, Color(0.05, 0.06, 0.05, 0.86))
 		for i in L.size(): var p := b.position + Vector2(26 + (i / half) * 512, 34 + (i % half) * 25); t(p, L[i][0], 16, Color(1, 0.85, 0.5)); t(p + Vector2(215, 0), L[i][1], 16)
 
+## the pilot himself: where he is hurt, how his heart beats, what arrives at his eyes and brain
+var pulse := PackedFloat32Array()
+func _pilot() -> void:
+	var b: Dictionary = game.body; if b.is_empty(): return
+	var y := 130.0; var o := Vector2(110, 176); t(Vector2(34, y), "Pilot", 24, Color(1, 0.85, 0.5))
+	var c := func(i: int) -> Color: return Color(0.80, 0.86, 0.84, 0.9).lerp(Color(0.95, 0.10, 0.05), clampf(b.wounds[i] * 1.3, 0, 1)) if b.alive else Color(0.35, 0.35, 0.35)
+	draw_rect(Rect2(28, 142, 164, 268), Color(0.03, 0.05, 0.06, 0.45)); draw_circle(o + Vector2(0, 2), 19, c.call(0)); draw_line(o + Vector2(0, 40), o + Vector2(0, 72), c.call(1), 46); draw_line(o + Vector2(0, 76), o + Vector2(0, 108), c.call(2), 40)
+	for q in [[-31, -48, 36, 112, 3], [31, 48, 36, 112, 4]]: draw_line(o + Vector2(q[0], 32), o + Vector2(q[1], 104), c.call(q[4]), 12)
+	draw_line(o + Vector2(-12, 114), o + Vector2(-17, 220), c.call(5), 17); draw_line(o + Vector2(12, 114), o + Vector2(17, 220), c.call(6), 17)
+	for i in 7: if b.bleeding[i] > 0.03: var at: Vector2 = o + [Vector2(0, 20), Vector2(8, 56), Vector2(-6, 92), Vector2(-42, 74), Vector2(42, 74), Vector2(-15, 170), Vector2(15, 170)][i]; for n in 3: var f := fposmod(Time.get_ticks_msec() / 900.0 + n / 3.0, 1.0); draw_circle(at + Vector2(0, f * 26), 1.5 + 3.0 * b.bleeding[i], Color(0.8, 0, 0, 1 - f))
+	var x := 214.0; y = 160; var line := func(yy: float, n: String, v: String, bad := false) -> void: t(Vector2(x, yy), n, 16, Color(1, 1, 1, 0.7)); t(Vector2(x + 170, yy), v, 17, Color(1, 0.5, 0.4) if bad else Color.WHITE)
+	for q in [["Heart", "%d beats a minute" % roundi(b.pulse), b.pulse > 140], ["Pressure at the heart", "%d mmHg" % roundi(b.heart), b.heart < 90], ["At the eyes", "%d mmHg" % roundi(b.eyes), b.eyes < 50], ["Oxygen in the blood", "%d%%" % roundi(b.sat * 100), b.sat < 0.88], ["Breath", "%d a minute%s" % [roundi(b.breath), ", held against the load" if b.strain > 0.4 else ""], false], ["Blood", "%.1f of 5.2 litres%s" % [b.blood, ", losing %d ml a minute" % roundi(b.bleeds * 1000) if b.bleeds > 0.01 else ""], b.lost > 0.15], ["Strength", "arms %d%%, legs %d%% and %d%%" % [roundi(b.grip[0] * 100), roundi(b.grip[1] * 100), roundi(b.grip[2] * 100)], b.grip[0] < 0.6], ["Mind", "unconscious" if not b.awake else "clear" if b.mind > 0.9 else "slow: %d%%" % roundi(b.mind * 100), b.mind < 0.7]]: line.call(y, q[0], q[1], q[2]); y += 24
+	# the heartbeat as a trace, and the pressure at the eyes against the lines where colour and sight go
+	var ph := fposmod(b.beat, 1.0); var e := exp(-pow((ph - 0.30) / 0.018, 2)) - 0.22 * exp(-pow((ph - 0.345) / 0.02, 2)) + 0.14 * exp(-pow((ph - 0.16) / 0.035, 2)) + 0.24 * exp(-pow((ph - 0.58) / 0.055, 2)) if b.alive else 0.0
+	pulse.append(e); if pulse.size() > 240: pulse = pulse.slice(pulse.size() - 240)
+	var P := PackedVector2Array(); for i in pulse.size(): P.append(Vector2(x + i * 1.5, y + 34 - pulse[i] * 34))
+	if P.size() > 2: draw_polyline(P, Color(0.45, 1.0, 0.6, 0.9), 1.8, true)
+	y += 58; var w := 360.0; draw_rect(Rect2(x, y, w, 12), Color(0, 0, 0, 0.5)); draw_rect(Rect2(x, y, w * clampf(b.eyes / 140.0, 0, 1), 12), Color(0.9, 0.25, 0.15) if b.eyes < 20 else Color(1, 0.75, 0.3) if b.eyes < 50 else Color(0.4, 0.8, 0.6))
+	for q in [[20.0, "sight goes"], [50.0, "colour goes"], [98.0, "at rest"]]: draw_line(Vector2(x + w * q[0] / 140.0, y - 3), Vector2(x + w * q[0] / 140.0, y + 15), Color.WHITE, 1.5); t(Vector2(x + w * q[0] / 140.0 + 4, y + 29), q[1], 13, Color(1, 1, 1, 0.75))
+
 ## the numbers behind the picture, as the real gauges would give them
 func _inside(met: bool) -> void:
 	var s: Dictionary = game.dmg.get("sys", {}); if s.is_empty(): return
+	if game.cutaway == 5: _pilot(); return
 	var r: Dictionary = game.r; var L := []; var bar := func(psi: float) -> String: return "%.1f bar" % (psi * 0.0689476) if met else "%.0f lb/sq in" % psi
 	var w: Inside = game.planes[0].model.works
 	match game.cutaway:

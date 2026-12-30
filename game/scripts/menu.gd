@@ -37,7 +37,7 @@ func _main() -> void:
 	head(game.TITLE, 40); note("AI Research Application  ·  combat, physics and engineering simulation  ·  version %s" % ProjectSettings.get_setting("application/config/version")); if warning: note(warning).modulate = Color(1, 0.85, 0.5)
 	gap()
 	if game.flying: btn("Continue", game.resume); (btn("Leave this flight", func() -> void: game.others.leave(); game.flying = false; game.paused = false; game.setup_scene("demo"); open("main")) if game.others.on else btn("Replay of this flight", func() -> void: game.resume(); game.open_replay())); gap(4)
-	btn("Take off from the airfield", game.start.bind("runway")); btn("Start with a cold engine", game.start.bind("cold")); btn("Free flight at 6,500 ft", game.start.bind("free")); btn("Dogfight", open.bind("fight")); btn("Hangar: inspect the aircraft", game.enter_hangar); btn("Multiplayer", open.bind("together")); gap()
+	btn("Take off from the airfield", game.start.bind("runway")); btn("Start with a cold engine", game.start.bind("cold")); btn("Free flight at 6,500 ft", game.start.bind("free")); btn("Dogfight", open.bind("fight")); btn("Hangar: inspect the aircraft", game.enter_hangar); btn("Multiplayer", open.bind("together")); btn("Your record and the leaderboard", open.bind("profile")); gap()
 	btn("Joystick and controls", open.bind("sticks")); btn("Settings", open.bind("options")); btn("Discord lab", open.bind("discord")); btn("Keys", open.bind("keys")); gap(); btn("Quit", game.quit); gap()
 	var ds: Array = game.controls.devs; note("Connected: " + ", ".join(ds.map(func(d: Dictionary) -> String: return d.name)) + ". Check them under Joystick and controls before your first flight." if ds else "No joystick found. Plug it in and it appears by itself.")
 
@@ -48,6 +48,24 @@ func _fight() -> void:
 	if cfg.d.pilots == 1 and game.has_squad: note("Each fight picks pilots at random from the squadron. They have a name, a record and a skill of their own, and choose for themselves how hard to fly."); btn("Look at the squadron", open.bind("squadron"))
 	else: pick("Skill", "skill", ["Rookie", "Regular", "Veteran", "Ace"]); note("These pilots decide by rules that don't change.")
 	pick("Enemies", "enemies", ["1", "2", "3", "4", "6"]); pick("Friends with you", "allies", ["None", "1", "2", "3"]); check("Unlimited ammunition", "unlimited"); gap(); btn("Start", game.start.bind("fight")); btn("Back", open.bind("main"))
+
+## the player's own page: what he flew and how he stands among the pilots of the squadron
+func _profile() -> void:
+	var b: Dictionary = game.book.d; var best: Dictionary = b.best; var M: bool = game.cfg.d.units == "metric"; head(game.cfg.d.net_name if game.cfg.d.net_name else "Pilot"); note("Last flown: %s. This record stays on your computer." % Logbook.when(b.last))
+	var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 18); box.add_child(g); var cell := func(t: String, dim := false) -> void: var l := Label.new(); l.text = t; l.add_theme_font_size_override("font_size", 17); l.modulate.a = 0.6 if dim else 1.0; g.add_child(l)
+	var v := func(x: float) -> String: return "%d km/h" % roundi(x * 3.6) if M else "%d mph" % roundi(x / 0.44704)
+	var h := func(x: float) -> String: return "%s m" % Presence.commas(roundi(x)) if M else "%s ft" % Presence.commas(roundi(x / 0.3048))
+	for q in [["Sorties", str(b.sorties)], ["In the air", Logbook.hours(b.seconds)], ["Shot down", str(b.kills)], ["Lost", str(b.lost)], ["Landings", str(b.landings)], ["Rounds on target", "%.1f%%" % (100.0 * b.hits / b.shots) if b.shots else "-"], ["Rating", str(roundi(b.rating)) if b.duels else "-"], ["Duels won", "%d of %d" % [b.won, b.duels]], ["Highest", h.call(best.height)], ["Fastest", v.call(best.speed)], ["Most load", "%.1f g" % best.g], ["Softest landing", "%.1f m/s" % best.softest if best.softest > 0 else "-"], ["Best sortie", "%d shot down" % best.kills], ["Passed out", str(b.faints)]]: cell.call(q[0], true); cell.call(q[1])
+	gap(6); head("Leaderboard", 26); var rows: Array = [{"name": "You", "elo": b.rating, "won": b.won, "fights": b.duels, "me": true}] if b.duels else []; if game.has_squad: rows.append_array(game.squad.pilots())
+	rows.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p.elo > q.elo); var t := GridContainer.new(); t.columns = 5; t.add_theme_constant_override("h_separation", 18); box.add_child(t); g = t
+	var put := func(s: String, me := false, dim := false) -> void: var l := Label.new(); l.text = s; l.add_theme_font_size_override("font_size", 17); l.modulate = Color(1, 0.8, 0.3) if me else Color(1, 1, 1, 0.6 if dim else 1.0); t.add_child(l)
+	for s in ["", "Pilot", "Rating", "Won", "Fights"]: put.call(s, false, true)
+	for i in rows.size():
+		if i < 10 or rows[i].get("me", false): for s in [str(i + 1), rows[i].name, str(roundi(rows[i].elo)), str(rows[i].won), str(rows[i].fights)]: put.call(s, rows[i].get("me", false))
+	note("You enter the list after your first decided fight against a pilot of the squadron. A list for all players comes with multiplayer over the internet." if not b.duels else "Ratings move with every decided dogfight, for you and for them. A list for all players comes with multiplayer over the internet.")
+	var last: Array = b.flights.slice(-8); last.reverse(); if last: gap(6); head("Last flights", 26)
+	for f in last: note("%s: %s, %s%s, %s" % [Logbook.when(int(f.at)), Logbook.MODES.get(f.mode, f.mode), Logbook.hours(f.secs), ", %d shot down" % f.kills if f.kills else "", Logbook.ENDS.get(f.end, f.end)])
+	gap(); btn("Back", open.bind("main"))
 
 var ticking: Label
 func _squadron() -> void:
@@ -61,7 +79,7 @@ func _squadron() -> void:
 func _options() -> void:
 	head("Settings"); pick("Graphics", "quality", ["Low", "Medium", "High", "Ultra"]); check("Keep 60 fps by itself", "auto_res"); note("Lowers the drawing resolution a little when the picture falls behind."); check("Full screen", "fullscreen"); check("Let recorders hook in", "recorders"); note("For OBS game capture or Bandicam with Vulkan. Kept out by default. OBS window or display capture always works. Takes effect at the next start."); pick("Graphics driver", "driver", ["Automatic", "Direct3D 12", "Vulkan"], ["auto", "d3d12", "vulkan"]); note("Now: %s. Automatic changes to the other one after a crash. Your choice takes effect at the next start." % {"d3d12": "Direct3D 12", "vulkan": "Vulkan"}.get(game.driver(), game.driver())); gap(4)
 	pick("Weather", "weather", ["Steady, as chosen below", "Calm morning", "Summer afternoon", "Fresh wind", "Rough front"], [], true); note("A scene decides wind, gusts, rising air and clouds. Every flight gets its own version of it."); if cfg.d.weather == 0: pick("Clouds", "clouds", ["Clear", "Few", "Scattered", "Heavy"]); pick("Rough air", "turbulence", ["None", "Light", "Moderate", "Strong"]); gap(4)
-	pick("Units", "units", ["Imperial", "Metric"], ["imperial", "metric"]); check("Flight help", "assist"); note("Holds your attitude and keeps you from stalling. Turn it off to feel the bare aircraft."); check("Aircraft markers", "markers"); check("Show where to aim", "lead"); check("Blackout in hard turns", "blackout"); slide("Volume", 0, 1, func() -> float: return cfg.d.volume, func(v: float) -> void: cfg.d.volume = v); gap(4); gap(); btn("Open the log folder", func() -> void: OS.shell_open(ProjectSettings.globalize_path("user://"))); btn("Back", open.bind("main"))
+	pick("Units", "units", ["Imperial", "Metric"], ["imperial", "metric"]); check("Flight help", "assist"); note("Holds your attitude and keeps you from stalling. Turn it off to feel the bare aircraft."); check("Aircraft markers", "markers"); check("Show where to aim", "lead"); check("The pilot feels load and thin air", "blackout"); check("Anti-g suit, as from autumn 1944", "suit"); slide("Volume", 0, 1, func() -> float: return cfg.d.volume, func(v: float) -> void: cfg.d.volume = v); gap(4); gap(); btn("Open the log folder", func() -> void: OS.shell_open(ProjectSettings.globalize_path("user://"))); btn("Back", open.bind("main"))
 
 var taken := "" ## the action that just lost its key
 func _keys() -> void:

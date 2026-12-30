@@ -108,7 +108,7 @@ func _look() -> Dictionary:
 	for a in g.planes:
 		var id: int = a.id; var q: PackedFloat64Array = g.sim.position(id); var dm: Dictionary = g.dmg if id == 0 else g.sim.damage(id)
 		o.p.append([Vector3(q[0], q[1], q[2]), g.sim.basis(id), g.sim.velocity(id), g.sim.surfaces(id), g.sim.sections(id) if dm.hits > 0 or a.dead else PackedFloat32Array(), g.sim.torn(id), dm.hits, dm.fire, a.gone, a.dead])
-	if g.cutaway: o["layer"] = [g.cutaway, Inside.take(g.sim, 0, g.cutaway), g.r, g.dmg.parts]
+	if g.cutaway in [1, 2, 3]: o["layer"] = [g.cutaway, Inside.take(g.sim, 0, g.cutaway), g.r, g.dmg.parts]
 	o.b = g.sim.bullets(true).slice(0, 900); o.w = []
 	for w in g.fx.wreck: o.w.append([w[0].get_instance_id(), w[1], w[0].basis])
 	for w in g.fx.wreck:

@@ -4,6 +4,7 @@ class_name Presence extends RefCounted
 const TITLE := "E.S.D.A.C." ## the short name, shown in Discord
 const FULL := "E.S.D.A.C. AI Research Application"
 const REPO := "https://github.com/LandonGam3r/esdac" ## opened by a click on either picture
+const TECH := REPO + "/blob/main/docs/TECHNICAL.md"
 const VERSION := "0.16.0"
 const APP_ID := "1586740208001482879" ## built-in Discord application ID; the one in the settings goes first
 const PICTURE := ["", "loop", "immelmann", "split_s", "aileron_roll", "barrel_roll", "break_turn", "sustained_turn", "zoom_climb", "steep_dive", "dive_pullout", "stall"]
@@ -70,7 +71,7 @@ static func attitude(r: Dictionary) -> String: return "live/b%02d_p%d" % [posmod
 static func facts(g: Node) -> Dictionary:
 	var f := {"flying": g.flying, "mode": g.mode, "metric": g.cfg.d.units == "metric", "kills": g.kills, "left": g.enemies_left, "dead": g.planes[0].dead, "tempo": g.tempo, "replay": g.sim.replay_on(), "at": 0.0, "of": 0.0, "enemies": 0, "hits": g.my_hits, "shots": g.my_shots, "others": g.others.st.get("planes", 1) - 1 if g.get("others") and g.others.on and not g.others.st.get("practice", false) else -1, "hangar": g.get("hangar") != null, "part": g.hangar.subject() if g.get("hangar") else ""}
 	f.r = g.r; f.s = g.sim.systems(0) if g.flying else {}; f.m = g.sim.moves() if g.flying else {}; f.enemies = g.planes.filter(func(p: Dictionary) -> bool: return p.team != 0).size() if g.mode == "fight" else 0
-	f.host = g.cfg.d.presence_url; f.foe = {}; f.duel = g.duel; f.squad = {}
+	f.code = g.others.code if g.get("others") and g.cfg.d.net_invite else ""; f.party = [g.others.st.get("players", 1), 8] if g.get("others") and g.others.on and g.others.st.get("hosting", false) and not g.others.st.get("practice", false) else []; f.book = g.book.d if g.get("book") else {}; f.host = g.cfg.d.presence_url; f.door = g.cfg.d.presence_url if g.cfg.d.presence_url else g.cfg.d.clip_host; f.foe = {}; f.duel = g.duel; f.squad = {}
 	if g.has_squad and not g.flying: f.squad = g.squad.stats(); var l: Array = g.squad.pilots(); f.squad.best = l[0] if l else {}
 	if f.enemies and g.crew.has(g.target_id) and g.crew[g.target_id].team == 1: var c: Dictionary = g.crew[g.target_id]; f.foe = {"name": c.who.name, "elo": c.who.elo, "won": c.who.won, "fights": c.who.fights, "beat": c.who.beat, "fell": c.who.fell, "temper": g.temper(c.bold), "range": g.planes[0].model.position.distance_to(g.planes[g.target_id].model.position), "hits": int(g.sim.score(g.target_id).z)}
 	if f.replay: f.at = g.sim.replay_time(); f.of = g.sim.replay_length()
@@ -85,13 +86,14 @@ static func pages(f: Variant) -> Array:
 		o = [{"id": "hangar", "details": "In the hangar", "state": "P-51D, version %s" % VERSION, "pic": "logo"}]; var q: Dictionary = f.get("squad", {})
 		if q and q.fights: o.append({"id": "squadron", "details": "%s training fights flown" % commas(q.fights), "state": "Squadron of 24, %d lessons kept" % q.kept, "pic": "fight"})
 		if q and q.get("best"): o.append({"id": "best", "details": "Top pilot: %s" % q.best.name, "state": "Rated %d, %d of %d fights won" % [roundi(q.best.elo), q.best.won, q.best.fights], "pic": "fight"})
+		var b: Dictionary = f.get("book", {}); if b and b.sorties: o.append({"id": "record", "details": "%d sortie%s, %s in the air" % [b.sorties, "" if b.sorties == 1 else "s", Logbook.hours(b.seconds)], "state": "%d shot down, %d landings%s" % [b.kills, b.landings, ", rated %d" % roundi(b.rating) if b.duels else ""], "pic": "logo"})
 		return o
 	if f.replay: return [{"id": "replay", "details": "Watching a replay", "state": "%s of %s%s" % [ReplayBar.clock(f.at), ReplayBar.clock(f.of), "" if f.tempo == 1.0 else ", %d times slower" % roundi(1.0 / f.tempo)], "pic": "replay"}]
 	if f.dead: return [{"id": "down", "details": "Shot down" if f.mode == "fight" else "Down", "state": "%d shot down first" % f.kills if f.mode == "fight" and f.kills else "P-51D Mustang", "pic": "logo"}]
 	var r: Dictionary = f.r; var s: Dictionary = f.s
 	if r.get("on_ground", false): o.append({"id": "ground", "details": "On the runway", "state": "%d rpm" % roundi(r.rpm), "pic": "logo"})
 	else: o.append({"id": "flight", "details": "%s, %s" % [height(r.alt, M), speed(r.ias, M)], "state": "Heading %s, %.1f g" % [compass(r.heading), r.g], "pic": attitude(r)})
-	if f.get("others", -1) >= 0: o.append({"id": "online", "details": "Flying with %d other%s" % [f.others, "" if f.others == 1 else "s"] if f.others else "Waiting for others", "state": "%d shot down" % f.kills, "pic": "fight"})
+	if f.get("others", -1) >= 0: o.append({"id": "online", "details": "Flying with %d other%s" % [f.others, "" if f.others == 1 else "s"] if f.others else "Waiting for others", "state": "%d shot down" % f.kills, "pic": "fight"}); o.append({"id": "read", "details": "Read tech doc first", "state": TECH.trim_prefix("https://"), "pic": "logo"})
 	if f.mode == "fight": o.append({"id": "fight", "details": "Dogfight won" if f.left == 0 else "Dogfight, %d of %d left" % [f.left, f.enemies], "state": "%d shot down%s" % [f.kills, ", %d%% of rounds hit" % roundi(100.0 * f.hits / f.shots) if f.shots > 20 else ""], "pic": "fight", "party": [f.enemies - f.left, f.enemies]})
 	if s and s.get("lit", 1.0) < 0.9: o = [{"id": "start", "details": "Starting the Merlin" if r.rpm > 15 else "Engine off", "state": "%.0f volts, %d rpm" % [s.volts, roundi(r.rpm)], "pic": "engine"}] if r.get("on_ground", false) else [{"id": "glide", "details": "Gliding, engine out", "state": "%s, windmilling at %d rpm" % [height(r.alt, M), roundi(r.rpm)], "pic": "engine"}]; return o
 	var e: Dictionary = f.get("foe", {})
@@ -151,12 +153,19 @@ func tick(dt: float, g: Node) -> void:
 	if js != last: last = js; pipe.show(js); count += 1; sent.append(now)
 	if fresh and film.url in js: film.shown = true; g.note("clip shown to Discord %.1f s after its upload" % ((now - film.at) / 1000.0))
 
+## while flying with others: the technical document, and a way in. Discord shows at most two, and not to the player himself
+static func buttons(f: Dictionary) -> Array:
+	var o := [{"label": "Read tech doc first", "url": TECH}]; var h := clean_host(f.get("door", "")); if f.get("code", "") and h: o.append({"label": "Join", "url": "%s/join/%s" % [h, f.code]})
+	return o
+
 func activity(p: Dictionary, f: Dictionary, pack: bool) -> Dictionary:
 	var pic: String = p.pic; if pic.begins_with("live/") and not online: pic = "logo"
 	var url := func(n: String) -> String: return MEDIA + (n if "/" in n else ("" if n in ["logo", "intro"] else "cards/") + n) + (".gif" if n == "intro" else ".webp" if n.begins_with("clips/") else ".png") + "?v=" + VERSION
 	var card := live(f) if pic != "intro" else ""; var a := {"name": TITLE, "details": p.details, "state": p.state, "timestamps": {"start": since}, "assets": {"large_image": card if card else url.call(pic) if online else pic if pack else "logo", "large_text": "%s, version %s" % [FULL, VERSION], "large_url": REPO}}
 	if not pic in ["logo", "intro"] and (online or pack): a.assets.small_image = url.call("logo") if online else "logo"; a.assets.small_text = "Version %s. Code: %s" % [VERSION, REPO.trim_prefix("https://")]; a.assets.small_url = REPO
 	if p.has("party") and p.party[0] > 0: a["party"] = {"id": "fight", "size": p.party}
+	if f.get("party", []): a["party"] = {"id": "flight-" + str(since), "size": f.party}
+	if f.get("others", -1) >= 0: a["buttons"] = buttons(f)
 	if film and Time.get_ticks_msec() < film.until and not pic in ["intro", "clips/sample"]: a.assets.large_image = film.url; a.details = film.text; a.state = p.details; if online: a.assets.small_image = url.call("logo"); a.assets.small_text = "Version %s. Code: %s" % [VERSION, REPO.trim_prefix("https://")]; a.assets.small_url = REPO
 	if f.replay and f.tempo == 1.0: var now := int(Time.get_unix_time_from_system()); a.timestamps = {"start": now - int(f.at), "end": now + int(f.of - f.at)}
 	return a

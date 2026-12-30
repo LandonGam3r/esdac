@@ -12,6 +12,8 @@ func _initialize() -> void:
 	g.sim.break_part(0, 0, -1, 1); await secs(1.0); ok(not g.sim.alive(0) and g.planes[0].dead, "a wing off: down"); g.sim.net_line(0, 0, 0); g.act("restart"); await secs(0.5); ok(g.sim.alive(0) and not g.planes[0].dead and g.sim.sections(0)[1] > 0, "a new aircraft after Backspace")
 	g.others.leave(); ok(not g.sim.net_state().on, "left"); g.cfg.d.net_line = 0
 	g.others.host(); await secs(0.5); ok(g.others.on and g.sim.net_state().hosting, "hosting"); var s := FlightSim.new(); s.reset(); s.add_plane(1); s.place(0, 300, 3000, -2000, 150, PI, 0, false); s.net_find(); await secs(0.7); var f := s.net_found(); ok(f.size() > 0 and "Landon" in f[0].text, "found by itself: %s" % (f[0].text if f else "nothing"))
+	var z := FlightSim.new(); z.reset(); z.add_plane(1); var hit := -1; for i in 8: hit = z.net_seek(g.others.code) if hit < 0 else hit; await secs(0.15)
+	ok(g.others.code.length() == 8 and hit > 0, "found by its invite code"); z.reset(); z.add_plane(1); z.net_seek("22222222"); await secs(0.5); ok(z.net_seek("22222222") < 0, "a wrong code gets no answer")
 	if f: ok(s.net_join(f[0].id, "Landon", 1), "joining")
 	var e := Time.get_ticks_msec() + 3000; while Time.get_ticks_msec() < e: s.advance(0.0); await process_frame
 	var o := s.net_state(); ok(o.stage == 2 and o.name == "Landon (2)", "in, as %s" % o.get("name")); ok(g.planes.size() == 2 and g.planes[1].model.visible and g.planes[1].team == 1, "the host sees him as an opponent")

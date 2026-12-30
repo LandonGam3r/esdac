@@ -41,7 +41,13 @@ var chase := Basis()
 var chase_d := 15.0
 var fly_at := Vector3.ZERO
 var head := Vector3.ZERO
-var g_load := 0.0
+var book := Logbook.new() ## the player's own record
+var body := {} ## the pilot, see FlightSim.body()
+var felt := {}
+var hears := 1.0
+var fainted := false
+var wounds := PackedFloat32Array()
+const LIMBS := ["head", "chest", "belly", "left arm", "right arm", "left leg", "right leg"]
 var fov := 74.0
 var over := 0.0
 var gun_t := 0.0
@@ -80,7 +86,8 @@ var dmg := {}
 const CRASH := ["", "You hit the ground.", "The nose hit the ground.", "A wing hit the ground.", "The landing was too hard.", "You went into the sea.", "The aircraft exploded.", "Mid-air collision.", "The simulation lost its footing. Please send me the flight log."]
 
 func _ready() -> void:
-	if OS.get_cmdline_user_args() and OS.get_cmdline_user_args()[0].begins_with("seq="): test = {"mode": ""}
+	var args := OS.get_cmdline_user_args(); var link := Invite.is_link(args)
+	if args and args[0].begins_with("seq="): test = {"mode": ""}
 	if test: cfg.path = "user://settings-test.json"
 	cfg.load_file(); add_child(world); world.setup(sim); add_child(scenery); scenery.setup(world); add_child(fx); fx.setup(world); controls.cfg = cfg; add_child(controls); controls.action.connect(act); add_child(snd); snd.setup(sim)
 	if switch_driver(): return
@@ -98,6 +105,8 @@ func _ready() -> void:
 	if safe: note("safe start: simple graphics for this session"); menu.warning = "The last start failed, so this session uses simple graphics. Your own settings are kept."; menu.open("main")
 	note("start %s | %s | Godot %s | %s | %s" % [VERSION, driver(), Engine.get_version_info().string, RenderingServer.get_video_adapter_name(), OS.get_name()])
 	find_sticks(); if test.is_empty(): presence.look(self)
+	if test.is_empty(): book.load_file(); links()
+	if link and Invite.from_args(args): others.invited(Invite.from_args(args))
 	if test.has("mode"): run_test()
 
 ## ---- the learning pilots
@@ -112,7 +121,8 @@ func settle(id: int) -> void:
 	elif crew.has(id) and crew[id].team == 1 and sim.score(0).x > crew.values().filter(func(c: Dictionary) -> bool: return c.told and c.get("res", 0) < 0).size(): result(id, -1)
 func result(id: int, res: int) -> void:
 	var c: Dictionary = crew[id]; if c.told: return
-	c.told = true; c["res"] = res; var s := sim.score(id); squad.met(c.who.id, res, int(s.z), int(sim.damage(id).hits)); var now := squad.pilot(c.who.id); if now.is_empty(): return
+	c.told = true; c["res"] = res; if test.is_empty(): book.duel((1.0 - res) / 2.0, c.who.elo); book.save_file()
+	var s := sim.score(id); squad.met(c.who.id, res, int(s.z), int(sim.damage(id).hits)); var now := squad.pilot(c.who.id); if now.is_empty(): return
 	duel = {"name": now.name, "res": res, "elo": now.elo, "beat": now.beat, "fell": now.fell, "at": Time.get_ticks_msec()}; hud.say("%s: %s. You %d, %s %d." % [now.name, ["beaten", "undecided", "shot you down"][res + 1], now.fell, now.name.split(" ")[0], now.beat], 8); save_squad()
 func settle_duels() -> void: ## leaving a fight that wasn't decided
 	if mode != "fight" or not flying or sim.replay_on(): return
@@ -149,7 +159,12 @@ func enter_hangar() -> void:
 	if hangar: return
 	hangar = Hangar.new(); add_child(hangar); hangar.closed.connect(func() -> void: hangar = null; menu.open("main")); hangar.open(self)
 
-func quit() -> void: settle_duels(); squad.train(0); save_squad(); cfg.save_file(); write_log(); mark(false); presence.stop(); clips.stop(); get_tree().quit()
+## the Windows entry for Join links follows the setting, and the place of the program when that moves
+func links() -> void:
+	var want: String = OS.get_executable_path() if cfg.d.join_links else ""; if want == cfg.d.join_exe: return
+	if OS.get_name() == "Windows" and test.is_empty(): note("join links %s: %s" % ["on" if want else "off", "ok" if Invite.register(want != "") else "failed"])
+	cfg.d.join_exe = want; cfg.save_file()
+func quit() -> void: settle_duels(); book.finish("left"); squad.train(0); save_squad(); cfg.save_file(); write_log(); mark(false); presence.stop(); clips.stop(); get_tree().quit()
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_CLOSE_REQUEST: quit()
 	elif w == NOTIFICATION_APPLICATION_FOCUS_OUT and test.is_empty():
@@ -163,14 +178,17 @@ func weather() -> void:
 	if cfg.d.weather > 0: sim.set_sky(cfg.d.weather - 1, sky_seed)
 	else: sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)])
 	see_sky()
+## how the pilot is dressed, and whether his body matters. With others in the air it does for everybody
+func dress() -> void: if not planes.is_empty(): sim.set_body(0, cfg.d.suit, not cfg.d.blackout and not others.on)
 func see_sky() -> void:
 	world.show_sky(sim.sky()); if cfg.d.weather == 0 and not sim.sky().on: world.set_weather([0.0, 0.33, 0.45, 0.60][clampi(cfg.d.clouds, 0, 3)])
 	if safe: world.set_weather(0.0)
 
 func apply() -> void: ## put the settings into effect
+	links()
 	var q: int = 0 if safe else clampi(cfg.d.quality, 0, 3); var vp := get_viewport(); vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q < 2 else Viewport.SCREEN_SPACE_AA_DISABLED; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; scale3d = [0.77, 1.0, 1.0, 1.0][q]; vp.scaling_3d_scale = scale3d; relief = 0
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true); world.sun.directional_shadow_max_distance = [140.0, 220.0, 380.0, 600.0][q]; world.sun.shadow_blur = 0.7; world.cloud_scale = [0.25, 0.34, 0.5, 0.6][q]; world.march.set_shader_parameter("steps", [30, 40, 56, 72][q]); scenery.tree_range = [2600.0, 3800.0, 5200.0, 7500.0][q]; scenery.layers[1].r = scenery.tree_range
-	weather(); sim.set_unlimited_ammo(cfg.d.unlimited and not others.on); others.line(); snd.master(cfg.d.volume)
+	weather(); dress(); sim.set_unlimited_ammo(cfg.d.unlimited and not others.on); others.line(); snd.master(cfg.d.volume)
 	if DisplayServer.get_name() != "headless": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if cfg.d.fullscreen else DisplayServer.WINDOW_MODE_MAXIMIZED if test.is_empty() else DisplayServer.WINDOW_MODE_WINDOWED)
 	cfg.save_file(); if test.is_empty(): presence.apply(cfg)
 
@@ -184,7 +202,8 @@ func add(team: int, player: bool, x: float, alt: float, z: float, tas: float, hd
 func setup_scene(m: String) -> void:
 	settle_duels(); crew.clear(); hunter = -1
 	for p in planes: p.model.queue_free()
-	planes.clear(); clips.forget(); sim.reset(); fx.clear(); mode = m; over = 0; kills = 0; parked = m == "cold"; panel.visible = false; my_hits = 0; my_shots = 0; enemies_left = -1; target_id = -1; autopilot = false; wep = false; flap = 0; gear = false; g_load = 0; cutaway = 0; seen.clear(); own_layer = false; told.clear(); tempo = 1.0; halted = false; bar.visible = false; bar.marks.clear(); head = Vector3.ZERO; hud.msgs.clear(); was_ground = false; sim.take_events(); sky_seed = int(test.get("seed", "77")) if test else randi_range(1, 2000000000); weather(); map.reset()
+	var going: bool = flying and not planes.is_empty(); if going: book.finish("left")
+	planes.clear(); clips.forget(); sim.reset(); fx.clear(); mode = m; over = 0; kills = 0; parked = m == "cold"; panel.visible = false; my_hits = 0; my_shots = 0; enemies_left = -1; target_id = -1; autopilot = false; wep = false; flap = 0; gear = false; fainted = false; wounds = PackedFloat32Array(); body = {}; cutaway = 0; seen.clear(); own_layer = false; told.clear(); tempo = 1.0; halted = false; bar.visible = false; bar.marks.clear(); head = Vector3.ZERO; hud.msgs.clear(); was_ground = false; sim.take_events(); sky_seed = int(test.get("seed", "77")) if test else randi_range(1, 2000000000); weather(); map.reset()
 	var g: float = world.places.field_h
 	match m:
 		"runway", "cold":
@@ -202,9 +221,11 @@ func setup_scene(m: String) -> void:
 			for c in crew.values(): if c.team == 1: hud.say(introduce(c), 9)
 		"demo":
 			add(0, true, 300, 760, 3300, 140, 0, 0.8); add(1, false, 260, 800, 2700, 135, 0.2, 0.5); controls.reset(0.75)
-	sim.set_detail(0, m != "demo"); view = 2 if m == "demo" else 0; fly_at = Vector3.ZERO; chase = sim.basis(0); set_view(view)
+	dress(); sim.set_detail(0, m != "demo"); view = 2 if m == "demo" else 0; fly_at = Vector3.ZERO; chase = sim.basis(0); set_view(view)
 
-func start(m: String) -> void: setup_scene(m); sim.record(true); flying = true; paused = false; menu.visible = false; if not hud.show_help and not m in ["runway", "cold"]: hud.say("F1 shows the keys", 5)
+func start(m: String) -> void:
+	setup_scene(m); sim.record(true); flying = true; paused = false; menu.visible = false; if test.is_empty(): book.begin(m)
+	if not hud.show_help and not m in ["runway", "cold"]: hud.say("F1 shows the keys", 5)
 func resume() -> void: paused = false; menu.visible = false
 func set_view(v: int) -> void: view = v; planes[0].model.set_inside(v == 0); fly_at = Vector3.ZERO; cam.near = 0.06 if v == 0 else 0.3
 func next_target() -> void:
@@ -275,11 +296,11 @@ func act(n: String) -> void:
 		"markers": cfg.d.markers = not cfg.d.markers; cfg.save_file()
 		"lead": cfg.d.lead = not cfg.d.lead; cfg.save_file()
 		"cutaway":
-			set_layer((cutaway + 1) % 5)
+			set_layer((cutaway + 1) % 6)
 			if sim.replay_on(): own_layer = true
 			else:
 				seen.append([r.get("time", 0.0), cutaway]); if cutaway: clips.event("layer", 0, -1, "Inside: " + Inside.NAMES[cutaway]); bar.marks.append([sim.replay_time(), 5])
-			if cutaway: hud.msgs.clear(); hud.say(["", "Systems: what flows and how fast", "Stress: how hard the metal works", "Engine: every cylinder, at its real speed", "Airflow: how the air moves, and where it carries you"][cutaway], 3)
+			if cutaway: hud.msgs.clear(); hud.say(["", "Systems: what flows and how fast", "Stress: how hard the metal works", "Engine: every cylinder, at its real speed", "Airflow: how the air moves, and where it carries you", "Pilot: heart, blood, oxygen and wounds"][cutaway], 3)
 		"mute": snd.silent = not snd.silent
 		"map": map.toggle()
 
@@ -360,15 +381,22 @@ func rules(dt: float) -> void:
 		if left < enemies_left and left == 0 and not me.dead: hud.say("All enemies are down. Fly home, or press Backspace for another round.", 14)
 		enemies_left = left; if target_id > 0 and planes[target_id].dead: next_target(); if target_id < 0 and view == 3: set_view(1)
 	if r.on_ground and not was_ground and r.tas > 25 and r.crashed == 0:
-		var tv := sim.velocity(0); note("touchdown: %.0f mph, sinking %.1f m/s, nose %.0f degrees off its path, bank %.0f, pitch %.0f, wind help %s, rudder %.2f" % [r.ias / 0.44704, sink, rad_to_deg(angle_difference(atan2(tv.x, -tv.z), r.heading)), rad_to_deg(r.roll), rad_to_deg(r.pitch), cfg.d.assist, sim.surfaces(0)[2]])
+		book.touched(sink); var tv := sim.velocity(0); note("touchdown: %.0f mph, sinking %.1f m/s, nose %.0f degrees off its path, bank %.0f, pitch %.0f, wind help %s, rudder %.2f" % [r.ias / 0.44704, sink, rad_to_deg(angle_difference(atan2(tv.x, -tv.z), r.heading)), rad_to_deg(r.roll), rad_to_deg(r.pitch), cfg.d.assist, sim.surfaces(0)[2]])
 		var p := sim.position(0); for i in 6: fx.puff(Vector3(p[0], p[1] - 1.25, p[2]) + fx.rv(0.8), sim.velocity(0) * 0.15 + Vector3.UP, 0.5, 2.6, 1.4, Color(0.6, 0.6, 0.6, 0.35))
+	if flying and not sim.replay_on(): book.tick(dt, r, kills, my_hits, my_shots, body.get("faints", 0), me.dead)
 	was_ground = r.on_ground; sink = -r.climb
 
 ## what the pilot's body does: g dims the sight, wounds redden it
 func senses(dt: float) -> void:
-	var over_g: float = r.g - 4.3; g_load = clampf(g_load + (over_g * 0.085 if over_g > 0 else -0.45) * dt, 0, 1.25); var red := clampf((-r.g - 1.8) * 0.5, 0, 1); var on: bool = cfg.d.blackout and flying and not planes[0].dead; var hurt: float = 1.0 - sim.damage(0).pilot
-	var thin: float = clampf((r.alt - 4300.0) / 2500.0, 0, 0.9) if dmg.get("parts") and dmg.parts[AircraftModel.part_index("oxygen")] <= 0 else 0.0 # no oxygen left
-	vision.set_shader_parameter("grey", maxf(thin, smoothstep(0.15, 0.7, g_load)) if on else 0.0); vision.set_shader_parameter("dark", smoothstep(0.35, 1.15, g_load) if on else 0.0); vision.set_shader_parameter("red", red if on else 0.0); vision.set_shader_parameter("hurt", hurt * 0.7 if on else 0.0)
+	body = sim.body(0); var on: bool = flying and not planes[0].dead; var out: bool = on and not body.awake
+	var k := minf(1.0, dt * 6.0); var now := {"grey": maxf(body.grey, body.daze * 0.6), "dark": 1.0 if out else maxf(body.dark, body.daze * 0.45), "red": body.red, "hurt": clampf(body.pain * 0.8 + body.lost, 0, 1) * 0.7}
+	for q in now: felt[q] = lerpf(felt.get(q, 0.0), now[q] if on else 0.0, k); vision.set_shader_parameter(q, felt[q])
+	hears = lerpf(hears, body.hears if on else 1.0, k); snd.master(cfg.d.volume * (0.25 + 0.75 * hears))
+	if not on: wounds = PackedFloat32Array(); return
+	if out != fainted: fainted = out; hud.say("You passed out." if out else "You come round. Everything is still slow.", 4.0)
+	if wounds.size() == body.wounds.size():
+		for i in wounds.size(): if body.wounds[i] > wounds[i] + 0.02: hud.say("You are hit in the %s%s." % [LIMBS[i], ", and it bleeds badly" if body.bleeding[i] > 0.35 else ""], 4.0)
+	wounds = body.wounds
 
 func camera(dt: float) -> void:
 	var who: int = planes[0].get("watch", 0); var p := sim.position(who); var b := sim.basis(who); var v := sim.velocity(who); var cx := p[0]; var cy := p[1]; var cz := p[2]; var want := fov * (0.45 if controls.zoom else 1.0); var up := Vector3.UP; var dead: bool = planes[0].dead
@@ -557,6 +585,7 @@ func one_test() -> void:
 	if test.has("hurt"): sim.test_hits(0, int(test.hurt))
 	if test.has("sys"): for q in test.sys.split(","): sim.hurt_system(0, q.split(":")[0], float(q.split(":")[1]))
 	if test.has("tear"): for q in test.tear.split(","): sim.hurt_element(0, int(q), 1.0)
+	if test.has("wound"): for q in test.wound.split(","): sim.hurt_body(0, int(q.split(":")[0]), float(q.split(":")[1]))
 	if test.has("cut"): for i in int(test.cut): act("cutaway")
 	if test.has("do"): for q in test.do.split(","): act(q)
 	if test.has("seek"): replay_to(float(test.seek))
