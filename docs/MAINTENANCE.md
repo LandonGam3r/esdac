@@ -76,3 +76,14 @@
 - New state that others must see goes into `State` (moves all the time) or `Cond` (changes now and then).
 - `tools/test_native.sh` also runs `native/tests/net_tests.cpp`. Try a build with `-fsanitize=address,undefined` after every change that reads packets.
 - Addresses may only be handled in `native/net/udp.hpp`, and never written.
+- `native/experiments/server_load.cpp` measures what the dedicated server needs.
+- The join page is part of server/live-card.mjs. After a change, paste the file into the Worker again. Its links point to docs/TECHNICAL.md: do not move that file.
+
+## Weather and body
+- `Sky::Params` travels over the network: a change there means a new `PROTOCOL`.
+- The figures of the body are compared with published ranges in native/tests (people). Change a figure and the test together, with the source in the comment.
+
+## Security, before every release
+- `tools/release.sh` writes SHA256SUMS.txt in the project folder: commit it with the release.
+- Look for new releases of Godot, godot-cpp and llvm-mingw. Go through the table of open points in docs/SECURITY.md.
+- Never write an address, a key or how players are recognised into a log or a document.

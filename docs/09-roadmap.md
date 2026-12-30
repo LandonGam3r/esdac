@@ -1,0 +1,41 @@
+# Plans and ideas
+
+*30 December 2026. An idea here is no promise. It starts as an experiment and enters a release only through requirements, design and tests.*
+
+## Next
+| What | Waiting for |
+|---|---|
+| Internet multiplayer: relay, encryption, invites that work everywhere, bans | LandonGam3r trying out Practice |
+| Cockpit and seat of the P-51D from the parts catalogue | Test flights of this version |
+| Pilot out of the aircraft: canopy, bailing out, parachute, on foot | The body model proving itself |
+| Objectives on the map | Something to do on the ground |
+| Leaderboard for all players | Internet multiplayer. Only names and figures that a player chooses to send |
+
+## Idea: 1946 and beyond
+A second branch of the project with aircraft that never flew, or never existed: jets that stayed on paper, rockets, and vehicles of our own invention, in scenarios of our own.
+
+- **Rule:** fictional shape, real physics. Each design gets a mass, a structure, an engine and a wing that the simulation accepts. If it cannot fly, it does not fly.
+- **How:** an aircraft is already a set of data (`data/`) plus a shape. What must become general first: the engine (now a Merlin with 12 cylinders), the parts list, and the generators of the models.
+- **First experiment:** one jet engine model, put into the present airframe as a test bed. Then one fictional aircraft.
+- **Care:** our own designs, names and stories. The project does not use names, vehicles or missions from other games.
+
+## Idea: comparing flight models
+A tool that puts our P-51D, and later others, next to other data in the same graphs.
+
+| Source to compare with | How | Remarks |
+|---|---|---|
+| Wartime tests | Typed figures with report and page | Exists in `tools/bench.js`; make it visual |
+| Other open flight models | Run them outside our program, compare the results | Check each licence first; their code stays out of ours |
+| Commercial simulators | Only by flying them and noting the instruments, or from recordings that they offer themselves | No opening of their files. Publish differences, not judgements |
+
+- **Same test for everybody:** weight, height, power, weather and method are part of each figure. Without them a comparison says nothing.
+- **Tests:** top speed at five heights, climb, roll against speed, stall, sustained and instant turn, dive, take-off run.
+- **Output:** a graph for each test with the spread of the wartime reports as a band, and a list of what differs and by how much.
+- **First experiment:** our own measurements against wartime reports, in one page made by `tools/bench.js`.
+
+## Later
+- People on the ground who shoot, take hits and learn, with the same body as the pilot.
+- More aircraft of the period. Trees and buildings that can be hit.
+- Rain, ice and passing fronts.
+- Sound: paused; the engine is good enough to fly with, not good enough to be proud of.
+- Another engine such as Unreal stays possible: the core does not depend on Godot.

@@ -75,6 +75,14 @@
 | FR-59 | Rubbish, damaged packets, impossible moves and impossible hits do not disturb a game | Must | native/tests/net_tests.cpp |
 | FR-60 | A different game version is refused with a clear reason | Must | native/tests/net_tests.cpp |
 | FR-61 | No IP address is written to a file or log, or shown | Must | only native/net/udp.hpp handles addresses |
+| FR-62 | The same place, time and seed give every player the same air; a replay repeats it exactly | Must | native/tests (weather), game/tools/test_air.gd |
+| FR-63 | Gusts are as strong as the scene asks (12%), and rising and sinking air nearly cancel | Should | native/tests (weather) |
+| FR-64 | The pilot greys out, blacks out and faints within the published ranges for load and height | Must | native/tests (people) |
+| FR-65 | Wounds weaken the limb that is hit; a fainted pilot lets go and gets the stick back when he wakes | Must | native/tests (people), game/tools/test_air.gd |
+| FR-66 | The logbook survives updates and damaged files, and stays on the PC | Must | game/tools/test_book.gd |
+| FR-67 | An invite code finds only its own flight; a link carries nothing but a code | Must | game/tools/test_book.gd, test_together.gd, tests/join-page.test.mjs |
+| FR-68 | The technical document comes before the way into the game on Discord and on the join page | Must | game/tools/test_book.gd, tests/join-page.test.mjs |
+| FR-69 | A host never sends a stranger more than the stranger sent | Must | native/tests/net_tests.cpp (forged) |
 | NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground |
 | NFR-5 | All physics under 1 ms a frame with ten aircraft | Must | measured 0.34 ms on the build machine |
 | UP-4 | Old settings files are migrated, newer ones still load, the old file is backed up | Must | game/tools/test_settings.gd |

@@ -5,7 +5,7 @@ const TITLE := "E.S.D.A.C." ## the short name, shown in Discord
 const FULL := "E.S.D.A.C. AI Research Application"
 const REPO := "https://github.com/LandonGam3r/esdac" ## opened by a click on either picture
 const TECH := REPO + "/blob/main/docs/TECHNICAL.md"
-const VERSION := "0.16.0"
+const VERSION := "0.17.0"
 const APP_ID := "1586740208001482879" ## built-in Discord application ID; the one in the settings goes first
 const PICTURE := ["", "loop", "immelmann", "split_s", "aileron_roll", "barrel_roll", "break_turn", "sustained_turn", "zoom_climb", "steep_dive", "dive_pullout", "stall"]
 const MEDIA := "https://raw.githubusercontent.com/LandonGam3r/esdac/main/media/" ## pictures on the project's GitHub page, used once they can be reached
@@ -71,6 +71,7 @@ static func attitude(r: Dictionary) -> String: return "live/b%02d_p%d" % [posmod
 static func facts(g: Node) -> Dictionary:
 	var f := {"flying": g.flying, "mode": g.mode, "metric": g.cfg.d.units == "metric", "kills": g.kills, "left": g.enemies_left, "dead": g.planes[0].dead, "tempo": g.tempo, "replay": g.sim.replay_on(), "at": 0.0, "of": 0.0, "enemies": 0, "hits": g.my_hits, "shots": g.my_shots, "others": g.others.st.get("planes", 1) - 1 if g.get("others") and g.others.on and not g.others.st.get("practice", false) else -1, "hangar": g.get("hangar") != null, "part": g.hangar.subject() if g.get("hangar") else ""}
 	f.r = g.r; f.s = g.sim.systems(0) if g.flying else {}; f.m = g.sim.moves() if g.flying else {}; f.enemies = g.planes.filter(func(p: Dictionary) -> bool: return p.team != 0).size() if g.mode == "fight" else 0
+	f.body = g.body if g.flying and g.get("body") else {}; f.sky = g.sim.sky() if g.flying else {}; if f.sky.get("on", false): var pw: PackedFloat64Array = g.sim.position(0); f.sky.here = g.sim.wind_at(pw[0], pw[1], pw[2])
 	f.code = g.others.code if g.get("others") and g.cfg.d.net_invite else ""; f.party = [g.others.st.get("players", 1), 8] if g.get("others") and g.others.on and g.others.st.get("hosting", false) and not g.others.st.get("practice", false) else []; f.book = g.book.d if g.get("book") else {}; f.host = g.cfg.d.presence_url; f.door = g.cfg.d.presence_url if g.cfg.d.presence_url else g.cfg.d.clip_host; f.foe = {}; f.duel = g.duel; f.squad = {}
 	if g.has_squad and not g.flying: f.squad = g.squad.stats(); var l: Array = g.squad.pilots(); f.squad.best = l[0] if l else {}
 	if f.enemies and g.crew.has(g.target_id) and g.crew[g.target_id].team == 1: var c: Dictionary = g.crew[g.target_id]; f.foe = {"name": c.who.name, "elo": c.who.elo, "won": c.who.won, "fights": c.who.fights, "beat": c.who.beat, "fell": c.who.fell, "temper": g.temper(c.bold), "range": g.planes[0].model.position.distance_to(g.planes[g.target_id].model.position), "hits": int(g.sim.score(g.target_id).z)}
@@ -103,6 +104,8 @@ static func pages(f: Variant) -> Array:
 	if s:
 		var hp: float = s.brake_hp; o.append({"id": "power", "details": "Merlin at %d hp" % maxi(0, roundi(hp)), "state": "%s %d inHg, %d rpm" % [meter(hp / 1720.0, 8), roundi(r.map), roundi(r.rpm)], "pic": "power_%d" % clampi(roundi(hp / 1720.0 * 5), 0, 5)})
 		o.append({"id": "heat", "details": "Coolant %d °C, oil %d °C" % [roundi(s.cool_c), roundi(s.oil_c)], "state": "Oil %d psi, bearings %d °C" % [roundi(s.oil_psi), roundi(s.bearing_c)], "pic": "engine"})
+		if f.get("body", {}): var bd: Dictionary = f.body; o.append({"id": "pilot", "details": "Pilot: heart at %d" % roundi(bd.pulse), "state": "Unconscious" if not bd.awake else "Wounded, lost %.1f litres of blood" % (5.2 - bd.blood) if bd.lost > 0.04 else "Pressure at the eyes %d mmHg, oxygen %d%%" % [roundi(bd.eyes), roundi(bd.sat * 100)], "pic": attitude(r)})
+		if f.get("sky", {}).has("here"): var v: Vector3 = f.sky.here; o.append({"id": "weather", "details": MapView.KINDS[f.sky.kind + 1], "state": "Wind %s from %s" % [speed(Vector2(v.x, v.z).length(), M), compass(atan2(-v.x, v.z))], "pic": attitude(r)})
 		o.append({"id": "stress", "details": "Airframe at %d%% of its limit" % roundi(s.g_worst * 100), "state": "%s %.1f g" % [meter(s.g_worst, 8), r.g], "pic": "stress"})
 		o.append({"id": "cylinder", "details": "Peak pressure %d psi" % roundi(s.peak_psi), "state": "%d power strokes a second" % roundi(r.rpm / 10.0), "pic": "engine"})
 	if s.has("blade") and not r.get("on_ground", false): o.append({"id": "prop", "details": "Propeller blades at %d°" % roundi(s.blade), "state": "Generator %d amps, %.0f volts" % [roundi(s.amps), s.volts], "pic": "engine"})

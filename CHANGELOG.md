@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.17.0 (2026-12-30)
+- Weather: four scenes (calm morning, summer afternoon, fresh wind, rough front) with wind that changes with height, gusts, thermals, wind over hills, and clouds that drift with it. Everyone in a multiplayer flight has the same air.
+- Map (F6): land, wind at a chosen height, rising air, clouds, and all aircraft.
+- F4 has two new layers. *Airflow* shows how the air moves round the aircraft and where each part lifts or stalls. *Pilot* shows his heart, blood, oxygen and wounds.
+- The pilot has a body: load drains his sight and then his consciousness, thin air dulls him, wounds bleed and weaken arms and legs. Computer pilots have the same body. Anti-g suit as from autumn 1944. This replaces the simple blackout.
+- Your record and the leaderboard: sorties, hours, kills, landings, last flown, and a rating among the pilots of the squadron. Saved on your PC only.
+- Multiplayer: invite codes, and a Join button on your Discord profile that leads to the technical document first. Join links can open the game, if you allow it.
+- Security check of the whole program: docs/SECURITY.md. A host can no longer be used to send traffic to a third person, strangers cannot push players out, and connection keys come from the random source of the system.
+- Fixed: a player who flew into the ground could be removed for "impossible movement".
+- Fixed: aircraft that start in the air now start with the wind.
+- Technical document (docs/TECHNICAL.md) and plans (docs/09-roadmap.md).
+- Players need this version to fly together: the messages changed.
+
 ## 0.16.0 (2026-12-30)
 - Multiplayer, first version, for the home network (menu > Multiplayer). Host a flight or join one; flights on the network appear by themselves. Up to 8 players when a player hosts.
 - Practice alone: one computer opponent who really comes in over the network code, behind a line you can make as bad as you like.

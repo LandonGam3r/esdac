@@ -8,6 +8,8 @@ A test of how far three things can go: game code written by Claude with physics 
 
 - **Engine:** gas pressure and temperature in 12 cylinders by crank angle, shown at its real speed or up to 1000 times slower.
 - **Circuits:** coolant, oil, fuel, hydraulics and oxygen with pumps, valves and leaks.
+- **Weather:** wind, gusts, thermals and hills as one formula that all players share; a map with layers.
+- **The pilot:** heart, blood, oxygen, wounds and consciousness, compared with published figures.
 - **Multiplayer (first version, home network):** hosted by a player or by a small server without graphics. No accounts, and no IP address is logged or stored.
 - **Hangar:** cut the aircraft open, take it apart, run its engine in slow motion and click any of 993 parts for its name and source.
 - **Structure:** stress in 1,159 elements, the tail included; parts fail one by one.
@@ -26,6 +28,8 @@ Everything here is our own work, based on wartime documents and factory drawings
 | `data`, `tools` | Aircraft data, model generators, tests, release script |
 | `media` | Intro, logo of every version and the Discord pictures |
 | `docs` | Plan, requirements, design, sources, maintenance |
+
+**Start here: [technical document](docs/TECHNICAL.md).** [Security check](docs/SECURITY.md). [Plans](docs/09-roadmap.md).
 
 Building and testing: [docs/MAINTENANCE.md](docs/MAINTENANCE.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 

@@ -1,4 +1,4 @@
-E.S.D.A.C. AI RESEARCH APPLICATION 0.16.0
+E.S.D.A.C. AI RESEARCH APPLICATION 0.17.0
 
 START
 Unzip the whole folder and run ESDAC.exe.
@@ -11,11 +11,21 @@ Plug it in and open "Joystick and controls". Stick, pedals and throttle are gues
 If a bar does not follow your hand, press Set and move the right axis all the way. The trigger fires by itself; all other buttons are set under Keys.
 
 KEYS
-F1 in flight shows them all. Change them in the menu under Keys. F4 looks inside the aircraft: systems, stress, engine. The mouse wheel moves closer.
+F1 in flight shows them all. Change them in the menu under Keys. F4 looks inside: systems, stress, engine, airflow, pilot. F6 opens the map. The mouse wheel moves closer.
+
+WEATHER
+Settings > Weather. Each flight gets its own version of the scene that you choose. In rough air the flight help works harder; near hills and under clouds you feel rising and sinking air.
+
+THE PILOT
+Pull hard and your sight fades from the edges; keep pulling and you faint for about ten seconds. Ease the stick when colours go. Wounds bleed, and weaken the arm or leg that is hit.
+Settings has a switch for load and thin air, and one for the anti-g suit.
+
+YOUR RECORD
+Menu > Your record and the leaderboard. It is kept on this PC only.
 
 MULTIPLAYER (first version, home network)
-Menu > Multiplayer. Choose a name and a side. "Practice" gives you one opponent over a simulated line, alone on one PC. "Host a flight" opens your flight; on another PC with the same version it appears under Multiplayer by itself. Backspace gives you a new aircraft. The flight goes on behind the menu.
-esdac-server.exe hosts without graphics: esdac-server "name" players. Close it with Ctrl+C.
+Menu > Multiplayer. Choose a name and a side. "Practice" gives you one opponent over a simulated line, alone on one PC. "Host a flight" opens your flight; on another PC with the same version it appears under Multiplayer by itself, or type the invite code of the host. With Discord on, your profile then has a Join button; you don't see your own button, others do. Backspace gives you a new aircraft. The flight goes on behind the menu.
+esdac-server.exe hosts without graphics: esdac-server "name" players port weather (0 to 3). Close it with Ctrl+C.
 The game never saves or shows an IP address. PCs that connect directly do need each other's address to talk. The traffic is not encrypted yet: use it only on a network you trust.
 
 HANGAR

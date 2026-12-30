@@ -55,4 +55,14 @@ game/scripts: main ─ world, scenery, aircraft, effects, sound, hud, menu, cont
 
 **Damage (0.3.0).** data/p51d_parts.js -> tools/gen_parts.js -> p51d_parts.hpp (hits) and p51_parts.json (cutaway). `World::strike` follows the bullet through skin and parts; `injure` turns a hit part into an effect on the flight, engine, guns or pilot. Only one thing is chance: whether an incendiary starts a fire. The part list belongs to the P-51D; a second type needs `Damage::part` to take its size from the aircraft data.
 
-**Known simplifications.** The browser version keeps its old drawn shape.  Trees, buildings and parked aircraft cannot be hit. Spins are not validated. AI is tuned by judgement. Every aircraft is a P-51D. The AI has no blackout.
+**Known simplifications.** The browser version keeps its old drawn shape.  Trees, buildings and parked aircraft cannot be hit. Spins are not validated. AI is tuned by judgement. Every aircraft is a P-51D.
+
+**Weather (0.17.0).** `native/core/weather.hpp`: `Sky` is a pure function of place, height, time and `Params`. `World::setSky` keeps older skies alive, because snapshots and bullets still point at them. Time is `World::time + skyAhead`; in multiplayer `skyAhead` makes it the host's time. The host sends `Params` once, in Welcome. Clouds, map and aircraft ask the same `Sky`.
+
+**Airflow (0.17.0).** `native/core/flow.hpp`: one horseshoe vortex for each section with the lift of this moment, plus the propeller stream. Only for looking at. `FlightSim.airflow` returns finished ribbons, turned to the camera.
+
+**Pilot's body (0.17.0).** `native/core/human.hpp` knows no aircraft: `step(dt, Env)` takes load, pressure, oxygen, effort and smoke. `Aircraft::seat` feeds it 60 times a second and takes back `grip` (hands, left leg, right leg) and `awake`. `Damage::pilot` is his health, for older code. In multiplayer the body runs only on its owner's PC (`bodily`); others receive grip, awake and health in `Cond`.
+
+**Logbook (0.17.0).** `game/scripts/logbook.gd`, user://logbook.json with its own schema. A flight counts after 10 seconds in the air.
+
+**Invites (0.17.0).** `game/scripts/invite.gd`. Code: 8 of 31 letters from the system's random source. On the home network the host answers only to its own code. A second copy of the game hands the code to the first through user://join.txt.

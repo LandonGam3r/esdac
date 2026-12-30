@@ -1,6 +1,6 @@
 # Multiplayer: research, design and state
 
-*2026-12-30. Steps 1 to 3 of the build order are in 0.16.0, for the home network. Internet, encryption, CID and host takeover are not built.*
+*2026-12-30. Steps 1 to 3 of the build order are in 0.17.0, for the home network, with weather, the pilot's body and invite codes. Internet, encryption, CID and host takeover are not built.*
 
 ## Proposal in short
 1. **Your own aircraft is always simulated on your own PC.** No input lag, whatever the connection.
@@ -61,6 +61,9 @@ These figures are larger than in the first experiment, because that one assumed 
 - The ageing problem of the first experiment is solved: each remote aircraft has a copy that stands at the last certain moment and is only ever moved forward once.
 - Code: `native/core/net.hpp` (no sockets, no engine), `native/net/udp.hpp` (the only file that touches addresses), `native/tools/server.cpp` (dedicated host), `game/scripts/together.gd`.
 
+### The dedicated host, 0.17.0
+Real clients with computer pilots over the loopback line, 15 s each (`native/experiments/server_load.cpp`, 2.3 GHz Xeon): 2 players 1.0% of a core and 4.5 MB; 4: 1.2%; 8: 2.1%; 12: 2.9%; 16: 3.8% and 5.7 MB. The server sent 0.03, 0.13, 0.53, 1.20 and 2.13 Mbit/s: about 9 kbit/s for each aircraft that each player sees. Not measured: Windows, more than 16 players, a real internet line.
+
 ## Shooting
 Only "the trigger is pressed" is sent; every PC draws its own bullets from that. The shooter's PC reports each hit: which bullet path met the aircraft where. The host checks range, aim and rate of fire against its own picture and passes it on, and the target's PC applies the damage and tells everyone how the aircraft is doing. The host also refuses impossible speed and jumps, and ends the visit after too many. This makes cheating harder, not impossible: a player who hosts can cheat.
 
@@ -85,7 +88,7 @@ Only "the trigger is pressed" is sent; every PC draws its own bullets from that.
 4. Internet: invite codes, relay, encryption.
 5. CID and bans. 6. Host takeover, more players.
 
-Weather comes next. The packet format reserves room for it: one seed and the time give everyone the same wind. The same holds for the pilot's body.
+Weather travels as one set of figures at the start; the time gives everyone the same wind. The pilot's body is calculated on his own PC; the others hear how strong and how awake he is.
 
 ## Sources
 - Network models: https://mas-bandwidth.com/choosing-the-right-network-model-for-your-multiplayer-game/

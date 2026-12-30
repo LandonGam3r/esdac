@@ -32,6 +32,7 @@ func _draw() -> void:
 	if sy.torn: st.append("NO ENGINE")
 	elif sy.loose > 0.3: st.append("ENGINE LOOSE: fly gently")
 	if game.controls.brake > 0.1 or game.parked: st.append("Brakes")
+	if game.body and game.body.get("bleeds", 0.0) > 0.02 and not game.planes[0].dead: st.append("You are bleeding")
 	if game.autopilot: st.append("Autopilot")
 	if not game.cfg.d.assist: st.append("Flight help off")
 	t(Vector2(0, y), "   ".join(st), 18, Color(1, 0.93, 0.75, 0.95), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 34)
@@ -71,9 +72,9 @@ func _draw() -> void:
 var pulse := PackedFloat32Array()
 func _pilot() -> void:
 	var b: Dictionary = game.body; if b.is_empty(): return
-	var y := 130.0; var o := Vector2(110, 176); t(Vector2(34, y), "Pilot", 24, Color(1, 0.85, 0.5))
+	draw_rect(Rect2(20, 100, 640, 330), Color(0.03, 0.05, 0.06, 0.45)); var y := 130.0; var o := Vector2(110, 176); t(Vector2(34, y), "Pilot", 24, Color(1, 0.85, 0.5))
 	var c := func(i: int) -> Color: return Color(0.80, 0.86, 0.84, 0.9).lerp(Color(0.95, 0.10, 0.05), clampf(b.wounds[i] * 1.3, 0, 1)) if b.alive else Color(0.35, 0.35, 0.35)
-	draw_rect(Rect2(28, 142, 164, 268), Color(0.03, 0.05, 0.06, 0.45)); draw_circle(o + Vector2(0, 2), 19, c.call(0)); draw_line(o + Vector2(0, 40), o + Vector2(0, 72), c.call(1), 46); draw_line(o + Vector2(0, 76), o + Vector2(0, 108), c.call(2), 40)
+	draw_circle(o + Vector2(0, 2), 19, c.call(0)); draw_line(o + Vector2(0, 40), o + Vector2(0, 72), c.call(1), 46); draw_line(o + Vector2(0, 76), o + Vector2(0, 108), c.call(2), 40)
 	for q in [[-31, -48, 36, 112, 3], [31, 48, 36, 112, 4]]: draw_line(o + Vector2(q[0], 32), o + Vector2(q[1], 104), c.call(q[4]), 12)
 	draw_line(o + Vector2(-12, 114), o + Vector2(-17, 220), c.call(5), 17); draw_line(o + Vector2(12, 114), o + Vector2(17, 220), c.call(6), 17)
 	for i in 7: if b.bleeding[i] > 0.03: var at: Vector2 = o + [Vector2(0, 20), Vector2(8, 56), Vector2(-6, 92), Vector2(-42, 74), Vector2(42, 74), Vector2(-15, 170), Vector2(15, 170)][i]; for n in 3: var f := fposmod(Time.get_ticks_msec() / 900.0 + n / 3.0, 1.0); draw_circle(at + Vector2(0, f * 26), 1.5 + 3.0 * b.bleeding[i], Color(0.8, 0, 0, 1 - f))
@@ -102,6 +103,7 @@ func _inside(met: bool) -> void:
 			var d := f.last; var spd := func(v: float) -> String: return "%d km/h" % roundi(v * 3.6) if met else "%d mph" % roundi(v / 0.44704)
 			var kg := func(n: float) -> String: return "%d kg" % (roundi(n / 98.07) * 10) if met else "%d lb" % (roundi(n / 44.48) * 10)
 			var wd: Vector3 = d.wind; L = [["Lift of the wing", "%s, %.1f times the weight" % [kg.call(d.lift), d.lift / maxf(d.weight, 1)]], ["Weight", kg.call(d.weight)], ["Pull less drag", kg.call(d.along)], ["Angle to the air", "%.1f° up, %.1f° sideways" % [rad_to_deg(d.alpha), rad_to_deg(d.beta)]], ["Flow", "attached everywhere" if d.attached > 0.85 else "breaking away: %d%% held at the worst place" % roundi(d.attached * 100)], ["Air", "%.3f kg/m³, Mach %.2f" % [d.rho, d.mach]], ["Wind", "%s from %03d°, %s %.1f m/s" % [spd.call(Vector2(wd.x, wd.z).length()), roundi(fposmod(rad_to_deg(atan2(-wd.x, wd.z)), 360)) % 360, "rising" if wd.y >= 0 else "sinking", absf(wd.y)]]]
+	draw_rect(Rect2(20, 100, 700 if game.cutaway == 4 else 560, 44 + 27 * L.size() + (84 if game.cutaway == 3 else 50 if game.cutaway in [2, 4] else 0)), Color(0.03, 0.05, 0.06, 0.40))
 	var y := 130.0; t(Vector2(34, y), Inside.NAMES[game.cutaway], 24, Color(1, 0.85, 0.5)); y += 34
 	for l in L: t(Vector2(34, y), l[0], 17, Color(1, 1, 1, 0.7)); t(Vector2(178, y), l[1], 18); y += 27
 	if game.cutaway == 3:
