@@ -2,6 +2,7 @@
 // battle damage. World axes: north, east, down. Body axes: forward, right, down. SI units.
 #pragma once
 #include <array>
+#include "weather.hpp"
 #include "p51d_parts.hpp"
 #include "start.hpp"
 #include "airframe.hpp"
@@ -35,7 +36,7 @@ struct Damage {
   Damage() { part.fill(1); }
 };
 struct Readings { double V = 0, mach = 0, ias = 0, alt = 0, agl = 0, alpha = 0, beta = 0, climb = 0, pitch = 0, roll = 0, heading = 0, gLoad = 1, gSide = 0, gLong = 0, buffet = 0, rho = 1.225, map = 10, hp = 0, thrust = 0, vi = 0, CL = 0, propEff = 0; bool valid = false; };
-struct Weather { V3 wind; double turbulence = 0; }; // turbulence: rms gust in m/s near the ground
+struct Weather { V3 wind; double turbulence = 0; const Sky *sky = nullptr; double t = 0; /* with a sky the first two are not used */ }; // turbulence: rms gust in m/s near the ground
 enum class Crash { None, Ground, Nose, Wing, Hard, Sea, Exploded, Collision, Numerical };
 
 class Aircraft {
@@ -55,15 +56,17 @@ public:
     pos = {north, east, -alt}; vel = {tas * std::cos(heading), tas * std::sin(heading), 0}; w = {};
     double c0 = std::cos(roll / 2), c1 = std::cos(pitch / 2), c2 = std::cos(heading / 2), n0 = std::sin(roll / 2), n1 = std::sin(pitch / 2), n2 = std::sin(heading / 2);
     q[0] = c0 * c1 * c2 + n0 * n1 * n2; q[1] = n0 * c1 * c2 - c0 * n1 * n2; q[2] = c0 * n1 * c2 + n0 * c1 * n2; q[3] = c0 * c1 * n2 - n0 * n1 * c2;
-    crashed = Crash::None; alphaI = 0; for (int i = 0; i < 3; i++) strut[i] = strutV[i] = 0; defl[0] = defl[1] = defl[2] = 0; for (auto &s : sec) { s.att = 1; s.cl = s.ind = 0; } gust = {}; out.valid = false; rot();
+    crashed = Crash::None; alphaI = 0; for (int i = 0; i < 3; i++) strut[i] = strutV[i] = 0; defl[0] = defl[1] = defl[2] = 0; for (auto &s : sec) { s.att = 1; s.cl = s.ind = 0; } gust = {}; felt = false; out.valid = false; rot();
   }
   void repair() { dmg = Damage(); torn = false; duct = 1; for (bool &f : flat) f = false; for (auto &s : sec) { s.skin = s.spar = 1; s.gone = false; } fuel[0] = fuel[1] = data.fuel / 2; mass = data.gross; coolantT = 100; oilT = 75; sys.reset(); mot = Motor(); el = Electric(); frame.reset(); lost.clear(); peeled.clear(); crashed = Crash::None; }
   double fuelTotal() const { return fuel[0] + fuel[1]; }
 
   void step(double dt) {
     lost.clear(); peeled.clear(); tick++; if (crashed != Crash::None) return;
-    rot(); const double h = -pos.z; air = atmosphere(h);
-    V3 va = vel - wx.wind; if (wx.turbulence > 0) va = va - gustStep(dt, std::max(5.0, out.agl), va.len());
+    rot(); const double h = -pos.z; air = wx.sky ? wx.sky->air(h) : atmosphere(h);
+    if (wx.sky) { wx.t += dt; if (!felt || (tick & 3) == 0) { // the air in the middle and at both wing tips: a gust under one wing rolls the aircraft
+        const V3 y = R.out({0, 4, 0}); breeze = wx.sky->at(pos.x, pos.y, h, wx.t, ground); const V3 a1 = wx.sky->at(pos.x + y.x, pos.y + y.y, h - y.z, wx.t, ground), a2 = wx.sky->at(pos.x - y.x, pos.y - y.y, h + y.z, wx.t, ground); rollGust = R.in(a1 - a2).z / 8; felt = true; } } else { breeze = wx.wind; rollGust = 0; }
+    V3 va = vel - breeze; if (wx.turbulence > 0 && !wx.sky) va = va - gustStep(dt, std::max(5.0, out.agl), va.len());
     const V3 vb = R.in(va); const double p = w.x, qq = w.y, r = w.z, V = vb.len(), Mach = V / air.a, qbar = 0.5 * air.rho * V * V;
     F = {}; M = {};
     { const double dg0 = (ctl.gearDown ? 1 : 0) - gear, df0 = ctl.flap - flap; double dg, df; sys.hydraulics(dt, rpm, dg0 > 1e-6 ? 1 : dg0 < -1e-6 ? -1 : 0, df0 > 1e-6 ? 1 : df0 < -1e-6 ? -1 : 0, qbar / 7000 * 250 * flap, dg, df); dmg.gearStuck = sys.hydP < 160 * PSI && sys.hyd < 0.5; if (dmg.gearStuck && ctl.gearDown) dg = 0.055; // without pressure the wheels only fall down
@@ -86,10 +89,10 @@ public:
 
     const auto &W = data.wing; const double fl = flap * W.flapMax, sf = std::sin(fl), gh = ground(pos.x, pos.y), agl = std::max(0.5, h - gh), hb = agl / W.span, ge = 1 / (1 + 0.065 / (hb * hb)), aI = alphaI;
     // ailerons lose strength as the wing twists and when the flow over them breaks down near the speed of sound
-    const double ailEff = W.ailEff * std::max(0.1, 1 - qbar / W.ailRev) * (1 - 0.5 * clampd((Mach - W.ailM0) / (W.ailM1 - W.ailM0), 0, 1.4)); double lift = 0, wingArea = 0, minAtt = 1;
+    const double ailEff = W.ailEff * std::max(0.1, 1 - qbar / W.ailRev) * (1 - 0.5 * clampd((Mach - W.ailM0) / (W.ailM1 - W.ailM0), 0, 1.4)); double lift = 0, wingArea = 0, minAtt = 1; const double pa = p - rollGust;
     for (auto &s : sec) {
       if (s.kind == Section::Wing) wingArea += s.area; if (s.gone) { s.cl = s.lift = 0; continue; }
-      const double wash = s.wash * vi * (s.kind == Section::Wing ? 1.3 : 1.7), u = vb.x + qq * s.r.z - r * s.r.y + wash, v = vb.y + r * s.r.x - p * s.r.z, ww = vb.z + p * s.r.y - qq * s.r.x;
+      const double wash = s.wash * vi * (s.kind == Section::Wing ? 1.3 : 1.7), u = vb.x + qq * s.r.z - r * s.r.y + wash, v = vb.y + r * s.r.x - pa * s.r.z, ww = vb.z + pa * s.r.y - qq * s.r.x;
       if (s.kind == Section::Wing) {
         const double dl = dmg.cut[s.side > 0 ? 7 : 6] ? 0 : s.ail * -s.side * dA, d = dl * ailEff + s.flap * W.flapEff * std::sin(std::min(fl, 0.55)) * 0.95;
         lift += surface(s, u, v * s.down.y + ww * s.down.z, d, s.flap * W.flapClmax * std::min(1.0, sf / 0.72), s.flap * W.flapCd * sf * sf + s.ail * 0.012 * std::fabs(dl), aI, Mach, dt); minAtt = std::min(minAtt, s.att);
@@ -121,7 +124,7 @@ public:
   void breakOff(int kind, int side, int from) { bool any = false; for (auto &s : sec) if (s.kind == kind && (kind == Section::VTail || s.side == side) && s.index >= from && !s.gone) { s.gone = true; any = true; mass -= kind == Section::Wing ? s.area * 28 : s.area * 14; } if (any) lost.push_back({kind, side, from}); if (kind == Section::Wing && from <= 2) { int t = side > 0; mass -= fuel[t]; fuel[t] = 0; } }
 
 private:
-  static constexpr double GONE = 1200; Air air; double turning = 0, gyro = 0; V3 F, M, gust; double shake[4] = {};
+  static constexpr double GONE = 1200; Air air; double turning = 0, gyro = 0; V3 F, M, gust; double shake[4] = {}; public: V3 breeze; double rollGust = 0; bool felt = false; private:
   void push(const V3 &f, const V3 &r) { F += f; M += r.cross(f); }
   static double own(Section &s, double ar) { return s.ind += (s.cl / (PI * ar * 0.85) - s.ind) * 0.25; }
   double waveDrag(double m) const { const auto &W = data.wave; return (m > W.m0 ? W.k1 * (m - W.m0) * (m - W.m0) : 0) + (m > W.m1 ? W.k2 * (m - W.m1) * (m - W.m1) : 0); }

@@ -4,7 +4,7 @@ const OFF := 0
 const SYSTEMS := 1
 const STRESS := 2
 const ENGINE := 3
-const NAMES := ["", "Systems", "Stress", "Engine"]
+const NAMES := ["", "Systems", "Stress", "Engine", "Airflow"]
 const FIRE := [0, 240, 480, 120, 600, 360, 420, 660, 180, 540, 300, 60] ## crank angle at which each cylinder fires; 0-5 right bank, 6-11 left bank
 const CIRCUITS := ["coolant hot", "coolant cooled", "aftercooler hot", "aftercooler cooled", "oil to engine", "oil from engine", "fuel", "hydraulic pressure", "hydraulic return", "oxygen", "electricity", "carburettor air", "cooling air", "warm air"]
 const GPM := 6.309e-5 ## US gallons a minute to cubic metres a second
@@ -94,6 +94,7 @@ func _no_engine() -> void:
 	for a in [pistons, rods, gas, valves]: for q in a: q.visible = false
 
 func show_view(v: int) -> void:
+	if v > ENGINE: v = OFF
 	view = v; visible = v != OFF; var eng := ["crank", "cam", "cam2", "pinion", "gear", "hub", "wheel1", "wheel2", "bankA", "bankB", "case", "blower", "intake"]
 	for n in m: m[n].visible = v == ENGINE and n in eng or v == SYSTEMS and not n in ["frame", "skinload", "tail", "tailskin"] or v == STRESS and n in ["frame", "skinload", "tail", "tailskin", "mount"] or v == STRESS and n.begins_with("ug_") or v == SYSTEMS and n.begins_with("ug_")
 	if m.is_empty(): return

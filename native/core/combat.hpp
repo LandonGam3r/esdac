@@ -22,7 +22,8 @@ public:
     bool remote = false; Crash down = Crash::None; V3 shift, twist; }; // shift and twist: what is left of the last correction, for the eye only
   // a hit by one of our own guns on an aircraft that lives elsewhere: its own computer works out the damage
   struct Report { int by, target; V3 p0, u; double speed; }; std::vector<Report> reports;
-  std::vector<Entry> planes; std::vector<Bullet> bullets; std::vector<Event> events; GunSpec gun; GroundFn ground = [](double, double) { return 0.0; }; Rng rng; double time = 0; Weather wx; bool unlimitedAmmo = false, online = false;
+  void setSky(const Sky::Params &p) { skies.push_back(std::make_shared<const Sky>(p)); wx.sky = skies.back().get(); wx.wind = wx.sky->mean(500, 500); wx.turbulence = 0; } // old skies stay: replays and predictions may still point at them
+  std::vector<Entry> planes; std::vector<Bullet> bullets; std::vector<Event> events; GunSpec gun; GroundFn ground = [](double, double) { return 0.0; }; Rng rng; double time = 0; Weather wx; std::vector<std::shared_ptr<const Sky>> skies; double skyAhead = 0; /* added to our own time to get the time of the weather */ bool unlimitedAmmo = false, online = false;
 
   // everything that decides what happens next, so that a flight can be replayed exactly
   struct Snap { std::vector<Entry> planes; std::vector<Bullet> bullets; Rng rng; double time = 0; Weather wx; };
@@ -40,7 +41,7 @@ public:
 
   void step(double dt) {
     time += dt;
-    for (int id = 0; id < int(planes.size()); id++) { auto &e = planes[id]; Aircraft &a = *e.a; const bool was = a.crashed != Crash::None; a.wx = wx; if (e.remote) a.wx.turbulence = 0; a.step(dt); if (e.remote) a.crashed = e.down; /* only its owner knows how it ends */ if (!was) shoot(id, dt);
+    for (int id = 0; id < int(planes.size()); id++) { auto &e = planes[id]; Aircraft &a = *e.a; const bool was = a.crashed != Crash::None; a.wx = wx; a.wx.t = time + skyAhead; if (e.remote) a.wx.turbulence = 0; a.step(dt); if (e.remote) a.crashed = e.down; /* only its owner knows how it ends */ if (!was) shoot(id, dt);
       for (auto &l : a.lost) events.push_back({Ev::PartLost, id, l.kind, l.side * 100 + l.from * (l.side < 0 ? -1 : 1), a.pos, int(e.lastBy)});
       for (auto &p : a.peeled) { const double y = (Airframe::rib(p.bay) + Airframe::rib(p.bay + 1)) / 2 * (p.side ? 1 : -1); events.push_back({Ev::PanelOff, id, p.side * 100 + p.bay, p.strip, a.pos + a.R.out({-0.2, y, 0.3}), int(e.lastBy)}); }
       if (a.dmg.engineDead && !e.wasDead) { e.wasDead = true; events.push_back({Ev::EngineDead, id, 0, 0, a.pos, int(e.lastBy)}); }
@@ -67,7 +68,7 @@ private:
   }
   void fly(double dt) {
     const double k = 0.5 * PI * gun.calibre * gun.calibre / 4 / gun.mass;
-    for (size_t i = 0; i < bullets.size();) { Bullet &b = bullets[i]; const Air air = atmosphere(std::max(0.0, -b.pos.z)); const V3 rel = b.vel - wx.wind; const double v = rel.len(); b.vel += rel * (-k * air.rho * v * cd50(v / air.a) * dt); b.vel.z += G0 * dt; b.prev = b.pos; b.pos += b.vel * dt; b.age += float(dt); bool dead = b.age > 6;
+    for (size_t i = 0; i < bullets.size();) { Bullet &b = bullets[i]; const double bh = std::max(0.0, -b.pos.z); const Air air = wx.sky ? wx.sky->air(bh) : atmosphere(bh); const V3 rel = b.vel - (wx.sky ? wx.sky->mean(bh, 300) : wx.wind); const double v = rel.len(); b.vel += rel * (-k * air.rho * v * cd50(v / air.a) * dt); b.vel.z += G0 * dt; b.prev = b.pos; b.pos += b.vel * dt; b.age += float(dt); bool dead = b.age > 6;
       const double gh = ground(b.pos.x, b.pos.y); if (!dead && -b.pos.z < gh) { events.push_back({Ev::GroundHit, -1, gh <= 0.01 ? 1 : 0, 0, {b.pos.x, b.pos.y, -gh}, b.owner}); dead = true; }
       for (int id = 0; !dead && id < int(planes.size()); id++) { if (id == b.owner && b.age < 0.5) continue; Aircraft &a = *planes[id].a; if (a.crashed != Crash::None) continue; const V3 d = b.pos - a.pos; const double L = (b.pos - b.prev).len(); if (d.dot(d) > (9 + L) * (9 + L)) continue; dead = strike(id, b, dt); }
       if (dead) { bullets[i] = bullets.back(); bullets.pop_back(); } else i++; }

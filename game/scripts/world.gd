@@ -24,6 +24,8 @@ var cloud_cover := 0.47
 var cloud_scale := 0.5
 var ease := 1.0 ## less than 1 while the graphics card cannot keep up
 var time := 0.0
+var drift := Vector2.ZERO ## how far the clouds have moved
+var sky := {} ## the weather, see FlightSim.sky()
 var _frame := 0
 var _sky_h := -1e9
 var statics := Node3D.new() ## houses and other things fixed to the land; shifted with origin
@@ -62,6 +64,9 @@ func setup(s: FlightSim) -> void:
 	var q := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(2, 2); q.mesh = qm; q.material_override = air; q.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6); q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.extra_cull_margin = 16384; add_child(q); air_quad = q
 	add_child(statics); set_weather(cloud_cover)
 
+## clouds, their height and their movement follow the weather, so that everybody sees the same sky
+func show_sky(s: Dictionary) -> void:
+	sky = s if s.get("on", false) else {}; var b: float = sky.get("base", 1300.0); march.set_shader_parameter("base_h", b); march.set_shader_parameter("top_h", sky.get("top", 2900.0)); land.set_shader_parameter("cloud_base", b); if sky: set_weather(sky.cover)
 func cloud_ms() -> float: return RenderingServer.viewport_get_measured_render_time_gpu(cloud_vp.get_viewport_rid())
 
 func set_weather(c: float) -> void:
@@ -91,7 +96,9 @@ func follow(cam: Camera3D, cx: float, cy: float, cz: float, dt: float) -> bool:
 		var m := rings[l]; m.visible = l >= l0 and l < LEVELS + 1; if not m.visible: continue
 		var s := 5.0 * pow(2.0, l); var sn := s * 2.0; var ox := roundf(cx / sn) * sn - GRID / 2.0 * s; var oz := roundf(cz / sn) * sn - GRID / 2.0 * s
 		m.set_instance_shader_parameter("org", Vector2(ox, oz)); m.set_instance_shader_parameter("cell", s); m.set_instance_shader_parameter("hole", hole); hole = Vector4(ox + s, oz + s, ox + (GRID - 1) * s, oz + (GRID - 1) * s)
-	var drift := Vector2(time * 4.0, time * 2.2); land.set_shader_parameter("world_origin", origin); land.set_shader_parameter("t_sea", time); land.set_shader_parameter("cloud_drift", drift)
+	drift = Vector2(time * 4.0, time * 2.2)
+	if sky: var c: Vector2 = sky.cloud; drift = Vector2(fmod(sky.seed * 137.0, 26000.0), fmod(sky.seed * 71.0, 26000.0)) - c * fmod(sim.sky_time(), 40000.0) # the pattern comes back after a long day
+	land.set_shader_parameter("world_origin", origin); land.set_shader_parameter("t_sea", time); land.set_shader_parameter("cloud_drift", drift)
 	if absf(cy - _sky_h) > maxf(40.0, _sky_h * 0.05): _sky_h = cy; sky_mat.set_shader_parameter("cam_h", maxf(2.0, cy))
 	air.set_shader_parameter("cam_h", maxf(2.0, cy)); var vs := cam.get_viewport().get_visible_rect().size; var px := Vector2(cam.get_viewport().size) if cam.get_viewport() is SubViewport else Vector2(DisplayServer.window_get_size()); var cs := Vector2i((px * cloud_scale * ease * minf(1.0, cam.get_viewport().scaling_3d_scale * 1.15)).max(Vector2(64, 36))) # no finer than the picture they are laid over; if cloud_vp.size != cs: cloud_vp.size = cs
 	air.set_shader_parameter("cloud_px", Vector2(1.0 / cs.x, 1.0 / cs.y)); var th := tan(deg_to_rad(cam.fov) / 2.0); march.set_shader_parameter("tan_fov", Vector2(th * vs.x / vs.y, th)); march.set_shader_parameter("cam", Vector3(cx, cy, cz)); march.set_shader_parameter("view", cam.global_basis.orthonormalized()); march.set_shader_parameter("drift", drift); march.set_shader_parameter("frame", _frame)

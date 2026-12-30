@@ -188,7 +188,11 @@ static var _ghost: ShaderMaterial
 const ALSO := ["armour", "glass", "panel", "sight"] ## simple shapes shown among the detailed systems
 var works: Inside ## engine, pipes and frame in detail
 ## look inside: 0 off, 1 systems, 2 stress in the frame, 3 the engine by itself
+var flow: Airflow
 func cutaway(v: int) -> void:
+	if v == 4 and flow == null: flow = Airflow.new(); frame.add_child(flow)
+	if flow: flow.visible = v == 4
+	if v == 4: v = 0 # the aircraft keeps its skin; the air round it is drawn
 	if v and inner == null: _build_inner()
 	if v and works == null: works = Inside.new(); frame.add_child(works); works.setup()
 	if works: works.show_view(v)

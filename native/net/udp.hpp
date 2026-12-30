@@ -32,9 +32,9 @@ class Udp : public net::Link {
   using Sock = int; static constexpr Sock NONE = -1; static void shut(Sock s) { ::close(s); } static bool ready() { return true; }
 #endif
   using Key = std::pair<uint32_t, uint16_t>;
-  Sock s = NONE; std::thread ear; std::atomic<bool> stop{false}; std::mutex mx; std::deque<net::Datagram> in; std::map<Key, int> number; std::map<int, Key> where; int next = 1; std::string sign; std::map<int, std::string> seen; bool hosting = false;
+  Sock s = NONE; std::thread ear; std::atomic<bool> stop{false}; std::mutex mx; std::deque<net::Datagram> in; std::map<Key, int> number; std::map<int, Key> where; std::map<int, bool> held; int next = 1; std::string sign; std::map<int, std::string> seen; bool hosting = false;
   static sockaddr_in to(const Key &k) { sockaddr_in a{}; a.sin_family = AF_INET; a.sin_addr.s_addr = k.first; a.sin_port = k.second; return a; }
-  int numberOf(const Key &k) { auto i = number.find(k); if (i != number.end()) return i->second; if (number.size() > 400) { number.clear(); where.clear(); } number[k] = next; where[next] = k; return next++; }
+  int numberOf(const Key &k) { auto i = number.find(k); if (i != number.end()) return i->second; if (number.size() > 4000) for (auto q = where.begin(); q != where.end(); ++q) if (!held.count(q->first)) { number.erase(q->second); where.erase(q); break; } /* the oldest stranger makes room, never a player */ number[k] = next; where[next] = k; return next++; }
   void raw(const Key &k, const void *p, size_t n) { sockaddr_in a = to(k); ::sendto(s, static_cast<const char *>(p), int(n), 0, reinterpret_cast<sockaddr *>(&a), sizeof a); }
   void listen() { uint8_t b[1500]; while (!stop) { sockaddr_in a{}; socklen_t l = sizeof a; const auto n = ::recvfrom(s, reinterpret_cast<char *>(b), sizeof b, 0, reinterpret_cast<sockaddr *>(&a), &l); if (n <= 0) continue; const double at = wallClock(); const Key k{a.sin_addr.s_addr, a.sin_port}; std::lock_guard<std::mutex> g(mx);
       if (n >= 2 && b[0] == 0xE6) { // looking for games on the home network
@@ -50,7 +50,7 @@ public:
     timeval tv{0, 200000}; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
 #endif
     sockaddr_in a{}; a.sin_family = AF_INET; a.sin_addr.s_addr = htonl(INADDR_ANY); a.sin_port = htons(host ? port : 0); if (::bind(s, reinterpret_cast<sockaddr *>(&a), sizeof a) != 0) { shut(s); s = NONE; return false; } stop = false; ear = std::thread([this] { listen(); }); return true; }
-  void close() { stop = true; if (ear.joinable()) ear.join(); if (s != NONE) shut(s); s = NONE; in.clear(); number.clear(); where.clear(); seen.clear(); sign.clear(); }
+  void close() { stop = true; if (ear.joinable()) ear.join(); if (s != NONE) shut(s); s = NONE; in.clear(); number.clear(); where.clear(); held.clear(); seen.clear(); sign.clear(); }
   bool isOpen() const { return s != NONE; }
   void setSign(const std::string &t) { std::lock_guard<std::mutex> g(mx); sign = t.substr(0, 100); } // what others on the home network read when they look for games
   void look(uint16_t port = PORT) { if (s == NONE) return; const uint8_t q[2] = {0xE6, 1}; for (uint32_t a : {uint32_t(INADDR_BROADCAST), uint32_t(INADDR_LOOPBACK)}) raw({htonl(a), htons(port)}, q, 2); }
@@ -59,6 +59,7 @@ public:
   int reach(const std::string &host, uint16_t port = PORT) { addrinfo h{}, *r = nullptr; h.ai_family = AF_INET; h.ai_socktype = SOCK_DGRAM; if (!ready() || getaddrinfo(host.c_str(), nullptr, &h, &r) != 0 || !r) return -1; const Key k{reinterpret_cast<sockaddr_in *>(r->ai_addr)->sin_addr.s_addr, htons(port)}; freeaddrinfo(r); std::lock_guard<std::mutex> g(mx); return numberOf(k); }
   void send(int c, const net::Bytes &b) override { Key k; { std::lock_guard<std::mutex> g(mx); auto i = where.find(c); if (i == where.end()) return; k = i->second; } if (s != NONE) raw(k, b.data(), b.size()); }
   bool recv(net::Datagram &d) override { std::lock_guard<std::mutex> g(mx); if (in.empty()) return false; d = std::move(in.front()); in.pop_front(); return true; }
-  void drop(int) override {} // numbers are forgotten when the game closes
+  void hold(int c) override { std::lock_guard<std::mutex> g(mx); held[c] = true; }
+  void drop(int c) override { std::lock_guard<std::mutex> g(mx); held.erase(c); }
 };
 }

@@ -89,7 +89,7 @@ func _ready() -> void:
 	var l := CanvasLayer.new(); l.layer = 2; add_child(l); hud.game = self; l.add_child(hud); l.add_child(panel); panel.setup(self); controls.on_panel = panel.over; menu.game = self; menu.cfg = cfg; l.add_child(menu); Input.joy_connection_changed.connect(func(_d: int, _c: bool) -> void: find_sticks(); if menu.visible and menu.page in ["main", "sticks"]: menu.open(menu.page))
 	var fell := FileAccess.get_file_as_string("user://running.txt") if FileAccess.file_exists("user://running.txt") else ""
 	safe = "starting" in fell and test.is_empty(); mark(true, "starting"); RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
-	bar.game = self; l.add_child(bar); others.game = self; add_child(others)
+	bar.game = self; l.add_child(bar); others.game = self; add_child(others); l.add_child(map); l.move_child(map, 0); map.setup(self)
 	for p in (["user://squadron.txt"] if test.is_empty() else []) + ["res://pilots/squadron.txt"]: # your own squadron first; it keeps learning between versions
 		if has_squad or not FileAccess.file_exists(p): continue
 		has_squad = squad.load(FileAccess.get_file_as_string(p)); note("squadron from %s: %s" % [p, "ok" if has_squad else "not readable, left alone"])
@@ -142,6 +142,8 @@ func switch_driver() -> bool:
 func leave() -> bool: set_process(false); get_tree().quit(); return true
 
 var others := Together.new() ## multiplayer
+var map := MapView.new()
+var sky_seed := 1
 var hangar: Hangar
 func enter_hangar() -> void:
 	if hangar: return
@@ -155,10 +157,20 @@ func _notification(w: int) -> void:
 		if cfg.d.fullscreen: away = true; RenderingServer.render_loop_enabled = false # draw nothing while another window is in front: that switch is where the graphics driver crashed
 	elif w == NOTIFICATION_APPLICATION_FOCUS_IN and away: away = false; await get_tree().create_timer(0.4).timeout; if not away: RenderingServer.render_loop_enabled = true
 
+## the air of this flight: one of the scenes, or steady wind with the clouds and roughness chosen in the settings
+func weather() -> void:
+	if others.on and others.stage != Together.OFF and not sim.net_state().get("hosting", true): return
+	if cfg.d.weather > 0: sim.set_sky(cfg.d.weather - 1, sky_seed)
+	else: sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)])
+	see_sky()
+func see_sky() -> void:
+	world.show_sky(sim.sky()); if cfg.d.weather == 0 and not sim.sky().on: world.set_weather([0.0, 0.33, 0.45, 0.60][clampi(cfg.d.clouds, 0, 3)])
+	if safe: world.set_weather(0.0)
+
 func apply() -> void: ## put the settings into effect
 	var q: int = 0 if safe else clampi(cfg.d.quality, 0, 3); var vp := get_viewport(); vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q < 2 else Viewport.SCREEN_SPACE_AA_DISABLED; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; scale3d = [0.77, 1.0, 1.0, 1.0][q]; vp.scaling_3d_scale = scale3d; relief = 0
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true); world.sun.directional_shadow_max_distance = [140.0, 220.0, 380.0, 600.0][q]; world.sun.shadow_blur = 0.7; world.cloud_scale = [0.25, 0.34, 0.5, 0.6][q]; world.march.set_shader_parameter("steps", [30, 40, 56, 72][q]); scenery.tree_range = [2600.0, 3800.0, 5200.0, 7500.0][q]; scenery.layers[1].r = scenery.tree_range
-	world.set_weather([0.0, 0.33, 0.45, 0.60][0 if safe else clampi(cfg.d.clouds, 0, 3)]); sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)]); sim.set_unlimited_ammo(cfg.d.unlimited and not others.on); others.line(); snd.master(cfg.d.volume)
+	weather(); sim.set_unlimited_ammo(cfg.d.unlimited and not others.on); others.line(); snd.master(cfg.d.volume)
 	if DisplayServer.get_name() != "headless": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if cfg.d.fullscreen else DisplayServer.WINDOW_MODE_MAXIMIZED if test.is_empty() else DisplayServer.WINDOW_MODE_WINDOWED)
 	cfg.save_file(); if test.is_empty(): presence.apply(cfg)
 
@@ -172,7 +184,7 @@ func add(team: int, player: bool, x: float, alt: float, z: float, tas: float, hd
 func setup_scene(m: String) -> void:
 	settle_duels(); crew.clear(); hunter = -1
 	for p in planes: p.model.queue_free()
-	planes.clear(); clips.forget(); sim.reset(); fx.clear(); mode = m; over = 0; kills = 0; parked = m == "cold"; panel.visible = false; my_hits = 0; my_shots = 0; enemies_left = -1; target_id = -1; autopilot = false; wep = false; flap = 0; gear = false; g_load = 0; cutaway = 0; seen.clear(); own_layer = false; told.clear(); tempo = 1.0; halted = false; bar.visible = false; bar.marks.clear(); head = Vector3.ZERO; hud.msgs.clear(); was_ground = false; sim.take_events(); sim.set_weather(1.5, 1.0, [0.0, 0.5, 1.2, 2.6][clampi(cfg.d.turbulence, 0, 3)])
+	planes.clear(); clips.forget(); sim.reset(); fx.clear(); mode = m; over = 0; kills = 0; parked = m == "cold"; panel.visible = false; my_hits = 0; my_shots = 0; enemies_left = -1; target_id = -1; autopilot = false; wep = false; flap = 0; gear = false; g_load = 0; cutaway = 0; seen.clear(); own_layer = false; told.clear(); tempo = 1.0; halted = false; bar.visible = false; bar.marks.clear(); head = Vector3.ZERO; hud.msgs.clear(); was_ground = false; sim.take_events(); sky_seed = int(test.get("seed", "77")) if test else randi_range(1, 2000000000); weather(); map.reset()
 	var g: float = world.places.field_h
 	match m:
 		"runway", "cold":
@@ -209,6 +221,7 @@ func act(n: String) -> void:
 	if hangar:
 		if n == "menu": hangar.close()
 		return
+	if n == "menu" and map.visible and not menu.visible: map.toggle(); return
 	if n == "menu":
 		if menu.visible and controls.listening: menu.open("sticks")
 		elif sim.replay_on(): close_replay(); paused = true; menu.open("main")
@@ -262,12 +275,13 @@ func act(n: String) -> void:
 		"markers": cfg.d.markers = not cfg.d.markers; cfg.save_file()
 		"lead": cfg.d.lead = not cfg.d.lead; cfg.save_file()
 		"cutaway":
-			set_layer((cutaway + 1) % 4)
+			set_layer((cutaway + 1) % 5)
 			if sim.replay_on(): own_layer = true
 			else:
 				seen.append([r.get("time", 0.0), cutaway]); if cutaway: clips.event("layer", 0, -1, "Inside: " + Inside.NAMES[cutaway]); bar.marks.append([sim.replay_time(), 5])
-			if cutaway: hud.msgs.clear(); hud.say(["", "Systems: what flows and how fast", "Stress: how hard the metal works", "Engine: every cylinder, at its real speed"][cutaway], 3)
+			if cutaway: hud.msgs.clear(); hud.say(["", "Systems: what flows and how fast", "Stress: how hard the metal works", "Engine: every cylinder, at its real speed", "Airflow: how the air moves, and where it carries you"][cutaway], 3)
 		"mute": snd.silent = not snd.silent
+		"map": map.toggle()
 
 func set_layer(v: int) -> void:
 	cutaway = v; planes[0].model.cutaway(v); Clips.mark(planes[0].model, Clips.NOW); if v and view != 1: set_view(1)
@@ -318,7 +332,7 @@ func _process(dt: float) -> void:
 		for o in order: if not o[2]: snd.ear(o[0], planes.filter(func(p: Dictionary) -> bool: return p.id == o[0])[0].model, cam, cam_ground())
 		snd.update(order, run, tempo, world_dt)
 	if flying and not paused: clips.tick(world_dt if run else 0.0, dt)
-	cough(); panel.tick(); performance(real); hud.tick(dt)
+	cough(); panel.tick(); map.tick(dt); performance(real); hud.tick(dt)
 
 func cam_ground() -> float: var c := cam.global_position; return sim.ground(c.x + world.origin.x, c.z + world.origin.y)
 
@@ -387,7 +401,7 @@ func draw_planes(dt: float) -> void:
 		if id == 0:
 			dmg = dm
 			dm["sys"] = sim.systems(0); warn(dm.sys)
-			if cutaway: m.show_parts(dm.parts); m.works.update(sim, 0, rd, dt, false, tempo)
+			if cutaway: m.show_parts(dm.parts); m.works.update(sim, 0, rd, dt, false, tempo); if cutaway == 4: m.flow.update(sim, 0, cam)
 		m.tear(sim.torn(id)) # skin can also tear from pulling too hard
 		if m.bones and m.bones.layers != Clips.NOW: m.bones.layers = Clips.NOW
 		if dm.hits > 0:
@@ -520,7 +534,7 @@ func run_test() -> void:
 	get_tree().quit()
 
 func one_test() -> void:
-	for k in ["enemies", "allies", "skill", "quality", "clouds", "clips"]: if test.has(k): cfg.d[k] = int(test[k])
+	for k in ["enemies", "allies", "skill", "quality", "clouds", "clips", "weather"]: if test.has(k): cfg.d[k] = int(test[k])
 	cfg.d.clip_keep = test.has("clips"); clips.level = int(test.get("clevel", "0"))
 	apply(); fov = float(test.get("fov", "74")); if test.has("scale"): get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; get_viewport().scaling_3d_scale = float(test.scale) # the software renderer cannot run FSR
 	if test.has("fake"): controls.fake = [{"id": "P", "name": "Rudder pedals", "axes": PackedStringArray(["X", "Y", "Rz"]), "values": PackedFloat32Array([-1, -1, 0.3]), "buttons": PackedByteArray(), "hat": Vector2.ZERO}, {"id": "S", "name": "Flight stick", "axes": PackedStringArray(["X", "Y", "Rz", "Slider"]), "values": PackedFloat32Array([0.4, -0.2, 0, -0.6]), "buttons": PackedByteArray([0, 0, 0, 0]), "hat": Vector2.ZERO}]; controls.scan()
@@ -546,6 +560,7 @@ func one_test() -> void:
 	if test.has("cut"): for i in int(test.cut): act("cutaway")
 	if test.has("do"): for q in test.do.split(","): act(q)
 	if test.has("seek"): replay_to(float(test.seek))
+	if test.has("map"): map.toggle(); map.layer = int(test.map); map.span = float(test.get("span", "16000"))
 	if test.has("open"): paused = true; menu.open(test.open)
 	if test.has("near"): chase_d = float(test.near)
 	if test.has("break"): var q: PackedStringArray = test["break"].split(","); sim.break_part(int(q[0]), int(q[1]), int(q[2]), int(q[3]))

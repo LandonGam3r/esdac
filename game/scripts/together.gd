@@ -45,7 +45,7 @@ func tick(dt: float) -> void:
 		if n.kind == 0: game.hud.say("%s has joined." % n.text, 5); game.note("multiplayer: someone joined, %d here" % st.players)
 		elif n.kind == 1: game.hud.say(n.text, 5); game.note("multiplayer: someone left, %d here" % st.players)
 	if st.stage == OUT: _fail(st.why); return
-	if st.stage == IN and stage == JOINING: stage = IN; respawn(); game.hud.say("You are in. %d here." % st.planes, 6); game.note("multiplayer: joined, delay %d ms" % roundi(st.rtt * 1000))
+	if st.stage == IN and stage == JOINING: stage = IN; respawn(); game.see_sky(); game.hud.say("You are in. %d here." % st.planes, 6); game.note("multiplayer: joined, delay %d ms" % roundi(st.rtt * 1000))
 	stage = st.stage; var here := {}
 	for q in game.sim.net_planes():
 		if q.mine: known[0] = [q.net, q.life, q.name]; game.planes[0]["name"] = q.name; continue

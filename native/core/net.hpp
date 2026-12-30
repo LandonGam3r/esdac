@@ -11,13 +11,18 @@
 #include <string>
 #include <vector>
 #include <functional>
+#include <random>
 #include "combat.hpp"
 #include "p51d_data.hpp"
 namespace ww2 {
 namespace net {
-constexpr int PROTOCOL = 1; // raise it with every change to a message: other versions are refused with a clear reason
+constexpr int PROTOCOL = 2; // raise it with every change to a message: other versions are refused with a clear reason
 constexpr double TICK = 1.0 / 240; constexpr int MAXPLANES = 48, NOONE = 63; constexpr size_t MTU = 1150;
 using Bytes = std::vector<uint8_t>;
+// SipHash-2-4 (Aumasson and Bernstein): a short keyed hash. Without the key nobody can work out the answer for another address
+inline uint64_t sip(const uint64_t key[2], uint64_t a, uint64_t b) { uint64_t v0 = key[0] ^ 0x736f6d6570736575ull, v1 = key[1] ^ 0x646f72616e646f6dull, v2 = key[0] ^ 0x6c7967656e657261ull, v3 = key[1] ^ 0x7465646279746573ull; auto rot = [](uint64_t x, int n) { return x << n | x >> (64 - n); };
+  auto round = [&](int n) { for (; n > 0; n--) { v0 += v1; v1 = rot(v1, 13); v1 ^= v0; v0 = rot(v0, 32); v2 += v3; v3 = rot(v3, 16); v3 ^= v2; v0 += v3; v3 = rot(v3, 21); v3 ^= v0; v2 += v1; v1 = rot(v1, 17); v1 ^= v2; v2 = rot(v2, 32); } }; for (uint64_t m : {a, b, uint64_t(16) << 56}) { v3 ^= m; round(2); v0 ^= m; } v2 ^= 0xff; round(4); return v0 ^ v1 ^ v2 ^ v3; }
+inline uint32_t dice() { static thread_local std::random_device d; return uint32_t(d()); } // the system's own random numbers
 
 // ---------------------------------------------------------------- numbers in as few bits as they need
 struct Writer { Bytes b; int free = 0;
@@ -63,7 +68,7 @@ struct Hit { int by = 0, target = 0, life = 0; V3 p0, u; double speed = 0; // wh
 
 // ---------------------------------------------------------------- the line
 struct Datagram { int from = 0; Bytes b; double at = 0; }; // at: when it came in, on this computer's clock
-struct Link { virtual ~Link() = default; virtual void send(int to, const Bytes &b) = 0; virtual bool recv(Datagram &d) = 0; virtual void drop(int) {} };
+struct Link { virtual ~Link() = default; virtual void send(int to, const Bytes &b) = 0; virtual bool recv(Datagram &d) = 0; virtual void drop(int) {} virtual void hold(int) {} }; // hold: a real player, keep his place; drop: forget him
 struct Line { double delay = 0, back = -1, jitter = 0, loss = 0, twice = 0; }; // seconds one way (back: the other way, when it differs), then parts of one
 // several computers inside one program, with a line between them as bad as asked
 class MemNet { struct Item { double due; int to; Datagram d; }; std::vector<Item> air; Rng r; public: double now = 0; Line line; long sent = 0, bytes = 0, lost = 0;
@@ -89,7 +94,7 @@ public:
   std::function<void(int local)> freed;
 
   Peer(World &w, Link &l) : w(w), link(l) {}
-  void host(const std::string &n, int seed = 1) { reset(); hosting = true; stage = In; name = tidy(n); me = 0; key.s ^= uint64_t(seed) * 0x9E3779B97F4A7C15ull; w.online = true; }
+  void host(const std::string &n) { reset(); hosting = true; stage = In; name = tidy(n); me = 0; w.online = true; }
   void join(int to, const std::string &n, int team, uint32_t nonce) { reset(); hosting = false; stage = Joining; name = tidy(n); side = team; server = to; hello = nonce; w.online = true; }
   // the host says which aircraft in his world he flies, himself or with a computer pilot
   int own(int local, const std::string &n, int team) { for (int i = 0; i < MAXPLANES; i++) if (!planes[i].used) { Plane &p = planes[i]; p = Plane(); p.used = p.mine = p.seen = true; p.local = local; p.team = team; p.name = tidy(n); tell(i, true); return i; } return -1; }
@@ -102,7 +107,8 @@ public:
   // Before the world takes its step. sim: the moment this step begins, wall: now; both on this computer's own clock, in seconds
   void before(double sim, double wall) {
     if (stage == Off || stage == Out) return; const double T = hostTime(sim); now = wall; Datagram d; for (int n = 0; n < 400 && link.recv(d); n++) { got += long(d.b.size()) + 28; receive(d, T); }
-    if (stage == Joining && wall >= nextHello) { nextHello = wall + 0.5; if (firstHello < 0) firstHello = wall; if (wall - firstHello > 12) { end("No answer from that game."); return; } Writer o = head(Hello, hello); o.text(build, 24); o.text(name, 24); o.bits(side & 3, 2); out(server, o); }
+    w.skyAhead = hostTime(sim) - w.time;
+    if (stage == Joining && wall >= nextHello) { nextHello = wall + 0.5; if (firstHello < 0) firstHello = wall; if (wall - firstHello > 12) { end("No answer from that game."); return; } Writer o = head(Hello, hello); o.text(build, 24); o.text(name, 24); o.bits(side & 3, 2); o.bits(proof, 32); out(server, o); }
     for (auto &c : conns) c.second.faults = std::max(0.0, c.second.faults - 0.5 * TICK);
     for (auto &p : planes) if (p.used) p.budget = std::min(120.0, p.budget + 95 * TICK); // six guns fire about 80 rounds a second
     for (auto it = conns.begin(); it != conns.end();) if (wall - it->second.heard > silence) { const int c = it->first; ++it; if (hosting) kick(c, "The connection was lost."); else { end("The connection to the host was lost."); return; } } else ++it;
@@ -120,11 +126,11 @@ public:
   }
 
 private:
-  enum Kind { Hello = 1, Welcome, Refuse, Data, Bye }; enum Msg { MJoin = 1, MLeave, MCond, MHit };
+  enum Kind { Hello = 1, Welcome, Refuse, Data, Bye, Prove }; enum Msg { MJoin = 1, MLeave, MCond, MHit };
   struct Conn { uint32_t key = 0; double heard = 0, peerSent = 0, peerAt = -1, rtt = 0; uint16_t seqOut = 0, seqIn = 0; std::deque<std::pair<uint16_t, Bytes>> wait; std::map<int, double> sentAt; uint16_t pk = 0, lastPk = 0; bool any = false; long want = 0, have = 0; std::string name; int plane = -1; double faults = 0; };
-  World &w; Link &link; std::map<int, Conn> conns; int me = 0, side = 1, server = 0; uint32_t hello = 0; double now = 0, nextHello = 0, firstHello = -1, nextSend = 0, offset = 0, tally = 0; long got = 0, gone = 0, round = 0; Rng key; struct Sample { double rtt, off; }; std::deque<Sample> clock; bool synced = false;
+  World &w; Link &link; std::map<int, Conn> conns; int me = 0, side = 1, server = 0; uint32_t hello = 0, proof = 0; uint64_t secret[2] = {}; double now = 0, nextHello = 0, firstHello = -1, nextSend = 0, offset = 0, tally = 0; long got = 0, gone = 0, round = 0; struct Sample { double rtt, off; }; std::deque<Sample> clock; bool synced = false;
 
-  void reset() { conns.clear(); for (auto &p : planes) p = Plane(); notes.clear(); why.clear(); clock.clear(); synced = false; offset = 0; nextHello = nextSend = tally = 0; firstHello = -1; got = gone = 0; badPackets = refusedHits = refusedMoves = 0; quality = {}; w.reports.clear(); }
+  void reset() { conns.clear(); keys.clear(); proof = 0; for (auto &q : secret) q = uint64_t(dice()) << 32 | dice(); for (auto &p : planes) p = Plane(); notes.clear(); why.clear(); clock.clear(); synced = false; offset = 0; nextHello = nextSend = tally = 0; firstHello = -1; got = gone = 0; badPackets = refusedHits = refusedMoves = 0; quality = {}; w.reports.clear(); }
   void end(const std::string &s) { why = s; stage = Out; conns.clear(); w.online = false; for (auto &e : w.planes) if (e.remote) hide(e); notes.push_back({Note::Closed, -1, s}); }
   static void hide(World::Entry &e) { e.down = Crash::Exploded; e.a->crashed = Crash::Exploded; e.credited = true; }
   static Writer head(int kind, uint32_t k) { Writer o; o.bits(0xE5, 8); o.bits(PROTOCOL, 8); o.bits(kind, 4); o.bits(k, 32); return o; }
@@ -148,17 +154,20 @@ private:
 
   void receive(const Datagram &d, double T) {
     Reader i(d.b.data(), d.b.size()); if (d.b.size() > 1400 || i.bits(8) != 0xE5) { badPackets++; return; } const int proto = int(i.bits(8)), kind = int(i.bits(4)); const uint32_t k = uint32_t(i.bits(32)); auto it = conns.find(d.from);
+    if (!hosting && kind == Prove && d.from == server && stage == Joining && k == hello) { const uint32_t p = uint32_t(i.bits(32)); if (!i.bad) { proof = p; nextHello = 0; } return; }
     if (kind == Hello && hosting) { if (it != conns.end()) { if (it->second.key != keyFor(k, d.from)) return; welcome(d.from, it->second, k); return; }
       auto no = [&](const std::string &s) { Writer o = head(Refuse, k); o.text(s, 80); out(d.from, o); link.drop(d.from); }; if (proto != PROTOCOL) { no("Different version. The host has " + build + "."); return; }
-      const std::string theirs = i.text(24), who = i.text(24); const int team = int(i.bits(2)); if (i.bad) { badPackets++; return; } if (theirs != build) { no("Different version: the host has " + build + ", you have " + theirs + "."); return; } int slot = -1; for (int j = 0; j < MAXPLANES; j++) if (!planes[j].used) { slot = j; break; } if (players() >= maxPlayers || slot < 0) { no("The game is full."); return; }
+      const std::string theirs = i.text(24), who = i.text(24); const int team = int(i.bits(2)); const uint32_t shown = uint32_t(i.bits(32)); if (i.bad) { badPackets++; return; }
+      // Whoever says hello first has to show that he really gets our answers: otherwise a forged address could make us send a flight to somebody who never asked
+      const uint32_t want = uint32_t(sip(secret, k, uint64_t(uint32_t(d.from)))) | 1; if (shown != want) { Writer o = head(Prove, k); o.bits(want, 32); out(d.from, o); return; } if (theirs != build) { no("Different version: the host has " + build + ", you have " + theirs + "."); return; } int slot = -1; for (int j = 0; j < MAXPLANES; j++) if (!planes[j].used) { slot = j; break; } if (players() >= maxPlayers || slot < 0) { no("The game is full."); return; }
       Conn c; c.key = keyFor(k, d.from); c.heard = now; c.plane = slot; std::string nm = tidy(who); for (int n = 2; ; n++) { bool twin = nm == name; for (auto &p : planes) twin = twin || (p.used && p.name == nm); if (!twin) break; nm = tidy(who).substr(0, 20) + " (" + std::to_string(n) + ")"; } c.name = nm; Plane &p = planes[slot]; p = Plane(); p.used = true; p.owner = d.from; p.team = team; p.name = nm;
       for (int j = 0; j < MAXPLANES; j++) if (planes[j].used && j != slot) { Writer o; o.bits(MJoin, 4); o.bits(j, 6); o.bits(planes[j].team & 3, 2); o.text(planes[j].name, 40); reliable(c, o); if (planes[j].seen) { Writer q; q.bits(MCond, 4); q.bits(j, 6); planes[j].cond.put(q); reliable(c, q); } }
-      conns[d.from] = std::move(c); tell(slot, true, d.from); notes.push_back({Note::Join, slot, nm}); welcome(d.from, conns[d.from], k); return; }
+      conns[d.from] = std::move(c); link.hold(d.from); tell(slot, true, d.from); notes.push_back({Note::Join, slot, nm}); welcome(d.from, conns[d.from], k); return; }
     if (proto != PROTOCOL && kind != Refuse) { badPackets++; return; }
     if (!hosting && d.from == server && stage == Joining && k == hello) {
       if (kind == Refuse) { const std::string s = i.text(80); end(i.bad || s.empty() ? "The host refused." : tidyLong(s)); return; }
-      if (kind == Welcome) { const uint32_t key2 = uint32_t(i.bits(32)); const int slot = int(i.bits(6)); const std::string nm = i.text(40); V3 wind; wind.x = i.num(-60, 60, 14); wind.y = i.num(-60, 60, 14); const double tu = i.num(0, 10, 8), clk = double(i.bits(36)) / 10000; if (i.bad || slot >= MAXPLANES) { badPackets++; return; }
-        Conn c; c.key = key2; c.heard = now; c.name = "host"; conns[server] = std::move(c); stage = In; w.wx.wind = wind; w.wx.turbulence = tu; offset = clk - d.at; Plane &p = planes[slot]; p = Plane(); p.used = p.mine = p.seen = true; p.local = 0; p.team = side; p.name = nm; name = nm; mySlot = slot; return; } return; }
+      if (kind == Welcome) { const uint32_t key2 = uint32_t(i.bits(32)); const int slot = int(i.bits(6)); const std::string nm = i.text(40); V3 wind; wind.x = i.num(-60, 60, 14); wind.y = i.num(-60, 60, 14); const double tu = i.num(0, 10, 8); const bool sky = i.bits(1); const Sky::Params air = sky ? getSky(i) : Sky::Params(); const double clk = double(i.bits(36)) / 10000; if (i.bad || slot >= MAXPLANES) { badPackets++; return; }
+        Conn c; c.key = key2; c.heard = now; c.name = "host"; conns[server] = std::move(c); stage = In; w.wx = {}; w.wx.wind = wind; w.wx.turbulence = tu; if (sky) w.setSky(air); offset = clk - d.at; Plane &p = planes[slot]; p = Plane(); p.used = p.mine = p.seen = true; p.local = 0; p.team = side; p.name = nm; name = nm; mySlot = slot; return; } return; }
     if (it == conns.end() || it->second.key != k) { if (it != conns.end()) badPackets++; return; } Conn &c = it->second;
     if (kind == Bye) { const std::string s = tidyLong(i.text(60)); if (hosting) { const int pl = c.plane; conns.erase(it); link.drop(d.from); if (pl >= 0) { tell(pl, false); remove(pl, "left"); } } else end(s.empty() || s == "left the game" ? "The host closed the game." : s); return; }
     if (kind != Data) return; const uint16_t pk = uint16_t(i.bits(16)); const double sent = double(i.bits(36)) / 10000; const bool echo = i.bits(1); double back = 0, hold = 0; if (echo) { back = double(i.bits(36)) / 10000; hold = double(i.bits(16)) / 10000; } if (i.bad) { fault(d.from, c); return; }
@@ -169,10 +178,13 @@ private:
     while (i.bits(1)) { const State s = State::get(i); if (i.bad) { fault(d.from, c); return; } heard(s, d.from, c, T); }
     if (kickLater >= 0) { const int k = kickLater; kickLater = -1; kick(k, "Impossible movement."); }
   }
+  // the weather goes over exactly, not rounded: a formula with slightly other numbers would be other weather
+  static void putSky(Writer &o, const Sky::Params &p) { o.bits(p.seed, 32); o.bits(p.kind & 7, 3); for (double v : {p.wind, p.from, p.high, p.veer, p.rough, p.thermal, p.base, p.top, p.cover, p.warm}) { const float f = float(v); uint32_t b; std::memcpy(&b, &f, 4); o.bits(b, 32); } }
+  static Sky::Params getSky(Reader &i) { Sky::Params p; p.seed = uint32_t(i.bits(32)); p.kind = int(i.bits(3)); double *v[] = {&p.wind, &p.from, &p.high, &p.veer, &p.rough, &p.thermal, &p.base, &p.top, &p.cover, &p.warm}; const double lo[] = {0, -10, 0, -3, 0, 0, 200, 300, 0, -40}, hi[] = {40, 10, 90, 3, 8, 12, 6000, 12000, 1, 40}; for (int k = 0; k < 10; k++) { const uint32_t b = uint32_t(i.bits(32)); float f; std::memcpy(&f, &b, 4); if (!std::isfinite(f)) { i.bad = true; f = 0; } *v[k] = clampd(f, lo[k], hi[k]); } return p; }
   void fault(int from, Conn &c) { badPackets++; if (hosting && (c.faults += 1) > 40) kick(from, "Too many damaged messages."); }
   static std::string tidyLong(const std::string &s) { std::string o; for (unsigned char c : s) if (c >= 32 && c != 127 && c != '[' && c != ']') o += char(c); return o; }
-  uint32_t keyFor(uint32_t nonce, int from) { auto it = keys.find({nonce, from}); if (it != keys.end()) return it->second; if (keys.size() > 500) keys.clear(); key.u(); return keys[{nonce, from}] = uint32_t(key.s >> 16) | 1; } std::map<std::pair<uint32_t, int>, uint32_t> keys; int mySlot = -1;
-  void welcome(int to, Conn &c, uint32_t nonce) { Writer o = head(Welcome, nonce); o.bits(c.key, 32); o.bits(c.plane, 6); o.text(c.name, 40); o.num(w.wx.wind.x, -60, 60, 14); o.num(w.wx.wind.y, -60, 60, 14); o.num(w.wx.turbulence, 0, 10, 8); o.bits(uint64_t(std::llround(std::max(0.0, now) * 10000)), 36); out(to, o); }
+  uint32_t keyFor(uint32_t nonce, int from) { auto it = keys.find({nonce, from}); if (it != keys.end()) return it->second; if (keys.size() > 500) keys.clear(); return keys[{nonce, from}] = dice() | 1; } std::map<std::pair<uint32_t, int>, uint32_t> keys; int mySlot = -1;
+  void welcome(int to, Conn &c, uint32_t nonce) { Writer o = head(Welcome, nonce); o.bits(c.key, 32); o.bits(c.plane, 6); o.text(c.name, 40); o.num(w.wx.wind.x, -60, 60, 14); o.num(w.wx.wind.y, -60, 60, 14); o.num(w.wx.turbulence, 0, 10, 8); o.bits(w.wx.sky != nullptr, 1); if (w.wx.sky) putSky(o, w.wx.sky->p); o.bits(uint64_t(std::llround(std::max(0.0, now) * 10000)), 36); out(to, o); }
   // the host's clock: the answer that travelled fastest tells most. Small errors are taken out slowly, so that nobody jumps
   void tune(double rtt, double off) { clock.push_back({rtt, off}); if (clock.size() > 40) clock.pop_front(); const Sample *b = &clock[0]; for (auto &s : clock) if (s.rtt <= b->rtt) b = &s; const double e = b->off - offset; if (!synced || std::fabs(e) > 0.05) { offset = b->off; synced = true; } else offset += clampd(e * 0.1, -0.0005, 0.0005); }
 
@@ -200,7 +212,7 @@ private:
     if (s.at > T + 0.5 || s.at < T - 3) { refusedMoves += hosting; return; } // from the future, or too old to be of use
     if (hosting && !fresh) { const double dt = s.at - p.last.at, gap = (s.pos - p.last.pos - (s.vel + p.last.vel) * (dt / 2)).len(), push = (s.vel - p.last.vel).len(); if (s.vel.len() > 320 || gap > 8 + 60 * dt * dt || push > 12 + 160 * dt) { refusedMoves++; if ((c.faults += 1) > 40) { kickLater = from; return; } if (++p.odd < 8) return; p.odd = 0; } /* a computer that really stood still may go on after a moment */ else p.odd = std::max(0, p.odd - 1); }
     if (p.local < 0) { p.local = newPlane ? newPlane(p.team) : w.add(p51d(), p.team); w.planes[p.local].remote = true; w.planes[p.local].team = p.team; } auto &e = w.planes[p.local]; if (fresh) { p.base = std::make_unique<Aircraft>(e.a->data); p.base->ground = w.ground; p.base->breakable = p.base->heat = p.base->burnFuel = false; p.base->gear = s.gear; p.base->flap = s.flap; p.base->rpm = s.rpm; e.a->repair(); w.rearm(p.local); e.down = Crash::None; e.lastBy = -1; e.wasDead = e.wasFire = e.wasPilot = e.credited = false; }
-    Aircraft &b = *p.base; b.wx.wind = w.wx.wind; if (!fresh) { const double dt = s.at - p.baseAt; if (dt < 1) for (int n = int(std::lround(dt / TICK)); n > 0; n--) { b.step(TICK); b.crashed = Crash::None; } } s.set(b); p.baseAt = s.at; p.last = s; p.heard = now; p.seen = true; p.life = s.life; if (fresh) { for (int n = 0; n < 24; n++) { b.step(TICK); b.crashed = Crash::None; } s.set(b); }
+    Aircraft &b = *p.base; b.wx = w.wx; b.wx.t = p.baseAt; if (!fresh) { const double dt = s.at - p.baseAt; if (dt < 1) for (int n = int(std::lround(dt / TICK)); n > 0; n--) { b.step(TICK); b.crashed = Crash::None; } } s.set(b); p.baseAt = s.at; b.wx.t = s.at; p.last = s; p.heard = now; p.seen = true; p.life = s.life; if (fresh) { for (int n = 0; n < 24; n++) { b.step(TICK); b.crashed = Crash::None; } s.set(b); b.wx.t = s.at; }
     auto g = b.copy(); const double age = clampd(T - s.at, -0.05, 0.6); int n = int(std::floor(age / TICK)); const double rest = age - n * TICK; for (; n > 0; n--) { g->step(TICK); g->crashed = Crash::None; } { const double r = age < 0 ? age : rest; g->pos += g->vel * r; }
     // the damage is kept on the picture, not on the prediction it is made from
     Aircraft &old = *e.a; if (!fresh) { const V3 d = old.pos + e.shift - g->pos; quality.wrong += ((old.pos - g->pos).len() - quality.wrong) * 0.05; if (d.len() < 25) { e.shift = d; V3 tw; for (const V3 &x : {V3{1, 0, 0}, V3{0, 1, 0}, V3{0, 0, 1}}) tw += g->R.out(x).cross(old.R.out(x)); e.twist = e.twist + tw * 0.5; if (e.twist.len() > 0.5) e.twist = {}; } else e.shift = e.twist = {}; } else e.shift = e.twist = {};
