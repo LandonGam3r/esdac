@@ -59,7 +59,7 @@ public:
 
 private:
   void shoot(int id, double dt) {
-    auto &e = planes[id]; Aircraft &a = *e.a; if (!a.ctl.fire || a.dmg.pilot <= 0.05 || a.el.bus < 14) { for (auto &g : e.guns) g.next = std::max(0.0, g.next - dt); return; }
+    auto &e = planes[id]; Aircraft &a = *e.a; if (!a.ctl.fire || !a.awake || a.dmg.pilot <= 0.05 || a.el.bus < 14) { for (auto &g : e.guns) g.next = std::max(0.0, g.next - dt); return; }
     int gi = 0; for (auto &g : e.guns) { const int side = g.r.y > 0; if (a.sec[side * a.data.wing.sections + 2].gone) { gi++; continue; } g.next -= dt; if (g.jammed) { gi++; continue; } if (g.next <= 0 && g.ammo > 0) { g.next += (1 / gun.rate) * (0.96 + 0.08 * rng.u()); if (g.next < 0) g.next = 0; if (!unlimitedAmmo) g.ammo--; e.shots++; g.count++;
         // barrels toe in and tilt up slightly to meet the sight line at the chosen distance
         const double t = flightTime(gun.converge), drop = 0.5 * G0 * t * t; V3 aim{gun.converge, 0, -SIGHT - drop}; V3 d = (aim - g.r).norm(); d = (d + V3{0, gun.spread * rng.n(), gun.spread * rng.n()}).norm();
@@ -126,7 +126,7 @@ private:
       case Sys::fuel: if (fuelThere > 5) { D.fuelLeak[side] += bite; D.seal[side] += out || left <= 0 ? 2.5 : 0.02; spark(D, left <= 0 ? 0.10 : 0.030); } break; // sealed until the rubber is shot to pieces
       case Sys::fuel_empty: spark(D, 0.010); break;
       case Sys::fuel_line: if (out) S.fuelHole += HOLE50; spark(D, 0.07); break;
-      case Sys::pilot: { const double hurt = std::min(1.0, power / 8); D.pilot -= hurt * (std::string(p.id) == "pilot_head" ? 0.95 : std::string(p.id) == "pilot_body" ? 0.50 : 0.22); break; }
+      case Sys::pilot: { const double hurt = std::min(1.0, power / 8); const double u = a.rng.u(), luck = a.rng.u(); const std::string q = p.id; a.man.hit(q == "pilot_head" ? Human::Head : q == "pilot_body" ? (u < 0.42 ? Human::Chest : u < 0.72 ? Human::Belly : u < 0.86 ? Human::ArmL : Human::ArmR) : u < 0.5 ? Human::LegL : Human::LegR, hurt, luck); D.pilot = std::min(D.pilot, a.man.health()); break; }
       case Sys::elevator: if (out) D.snap(p.n, a.ctl.trimPitch); break;
       case Sys::rudder: if (out) D.snap(p.n, a.ctl.trimYaw); break;
       case Sys::aileron: if (out) D.snap(p.n, a.ctl.trimRoll); break;

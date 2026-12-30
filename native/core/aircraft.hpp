@@ -2,6 +2,7 @@
 // battle damage. World axes: north, east, down. Body axes: forward, right, down. SI units.
 #pragma once
 #include <array>
+#include "human.hpp"
 #include "weather.hpp"
 #include "p51d_parts.hpp"
 #include "start.hpp"
@@ -58,7 +59,10 @@ public:
     q[0] = c0 * c1 * c2 + n0 * n1 * n2; q[1] = n0 * c1 * c2 - c0 * n1 * n2; q[2] = c0 * n1 * c2 + n0 * c1 * n2; q[3] = c0 * c1 * n2 - n0 * n1 * c2;
     crashed = Crash::None; alphaI = 0; for (int i = 0; i < 3; i++) strut[i] = strutV[i] = 0; defl[0] = defl[1] = defl[2] = 0; for (auto &s : sec) { s.att = 1; s.cl = s.ind = 0; } gust = {}; felt = false; out.valid = false; rot();
   }
-  void repair() { dmg = Damage(); torn = false; duct = 1; for (bool &f : flat) f = false; for (auto &s : sec) { s.skin = s.spar = 1; s.gone = false; } fuel[0] = fuel[1] = data.fuel / 2; mass = data.gross; coolantT = 100; oilT = 75; sys.reset(); mot = Motor(); el = Electric(); frame.reset(); lost.clear(); peeled.clear(); crashed = Crash::None; }
+  // the man in the seat. bodily false: he sits in another computer, which tells us his strength (grip) and whether he is awake
+  Human man; bool bodily = true, suit = true, awake = true; double grip[3] = {1, 1, 1}; // hands, left leg, right leg
+  void seat(double dt) { auto part = [&](double v, double qr) { return std::fabs(clampd(v, -1, 1)) * std::min(1.0, 0.5 * out.rho * out.V * out.V / qr); }; Human::Env e; e.gz = out.valid ? clampd(out.gLoad, -12, 20) : 1; e.p = air.p; const double h = -pos.z; e.oxygen = sys.o2 > 20 * PSI ? 0.21 + 0.79 * clampd((h - 1500) / 7500, 0, 1) : 0.21; /* the regulator mixes in more oxygen with height */ e.effort = std::max(part(ctl.roll, data.ctl.qAileron), part(ctl.pitch, data.ctl.qElevator)); e.fire = dmg.fire; e.smoke = dmg.fire * 0.5; e.suit = suit; e.strains = true; man.step(dt, e); dmg.pilot = std::min(dmg.pilot, man.health()); awake = man.awake() && dmg.pilot > 0.05; grip[0] = man.hands(); grip[1] = man.leg(false); grip[2] = man.leg(true); }
+  void repair() { const bool easy = man.tough; man = Human(); man.tough = easy; awake = true; grip[0] = grip[1] = grip[2] = 1; dmg = Damage(); torn = false; duct = 1; for (bool &f : flat) f = false; for (auto &s : sec) { s.skin = s.spar = 1; s.gone = false; } fuel[0] = fuel[1] = data.fuel / 2; mass = data.gross; coolantT = 100; oilT = 75; sys.reset(); mot = Motor(); el = Electric(); frame.reset(); lost.clear(); peeled.clear(); crashed = Crash::None; }
   double fuelTotal() const { return fuel[0] + fuel[1]; }
 
   void step(double dt) {
@@ -72,10 +76,10 @@ public:
     { const double dg0 = (ctl.gearDown ? 1 : 0) - gear, df0 = ctl.flap - flap; double dg, df; sys.hydraulics(dt, rpm, dg0 > 1e-6 ? 1 : dg0 < -1e-6 ? -1 : 0, df0 > 1e-6 ? 1 : df0 < -1e-6 ? -1 : 0, qbar / 7000 * 250 * flap, dg, df); dmg.gearStuck = sys.hydP < 160 * PSI && sys.hyd < 0.5; if (dmg.gearStuck && ctl.gearDown) dg = 0.055; // without pressure the wheels only fall down
       gear = clampd(gear + clampd(dg * dt, -std::fabs(dg0), std::fabs(dg0)), 0, 1); flap = clampd(flap + clampd(df * dt, -std::fabs(df0), std::fabs(df0)), 0, 1); }
     const auto &C = data.ctl; auto lim = [&](double v, double qr) { return std::min(1.0, qr / std::max(qbar, 1.0)) * clampd(v, -1, 1); };
-    const double pilotOk = dmg.pilot > 0.05 ? 1 : 0;
+    if (bodily && tick % 4 == 0) seat(dt * 4); const double fit = dmg.pilot > 0.05 && awake ? 1 : 0, hands = grip[0] * fit, foot = grip[ctl.yaw > 0 ? 2 : 1] * fit; // a weak arm still moves the stick at low speed, but not against 400 mph
     // a cable can only pull: with one gone the surface still goes the other way, and streams back to where its tab holds it
     const double el = dmg.elevator_(ctl.pitch > 0), tabE = dmg.cut[8] ? dmg.held[0] : ctl.trimPitch, tabR = dmg.cut[9] ? dmg.held[1] : ctl.trimYaw, tabA = dmg.cut[10] ? dmg.held[2] : ctl.trimRoll;
-    const double want[3] = {lim(ctl.roll, C.qAileron) * pilotOk + tabA * 0.2, (el > 0 ? lim(ctl.pitch, C.qElevator * el) * pilotOk : 0) + tabE * 0.35, (dmg.cut[ctl.yaw > 0 ? 5 : 4] ? 0 : lim(ctl.yaw, C.qRudder) * pilotOk) + tabR * 0.35};
+    const double want[3] = {lim(ctl.roll, C.qAileron * hands) + tabA * 0.2, (el > 0 ? lim(ctl.pitch, C.qElevator * el * hands) : 0) + tabE * 0.35, (dmg.cut[ctl.yaw > 0 ? 5 : 4] ? 0 : lim(ctl.yaw, C.qRudder * foot)) + tabR * 0.35};
     for (int i = 0; i < 3; i++) defl[i] += clampd(clampd(want[i], -1, 1) - defl[i], -C.rate * dt, C.rate * dt);
     const double dA = defl[0] * C.aileron, dE = defl[1] * (defl[1] > 0 ? C.elevUp : C.elevDown), dR = defl[2] * C.rudder;
 
@@ -196,7 +200,7 @@ private:
     if (tick % 4 == 0) { el.step(dt * 4, ctl.sw, rpm, (sys.flapMoves ? 5 : 0) + (ctl.fire ? 12 : 0)); Plant::In q{rpm, out.hp, out.map * 3386.39, out.rho, out.V, air.T, air.p, out.gLoad, fuelTotal(), blower == 1, onGround, !dmg.engineDead && fuelTotal() > 0 && mot.lit > 0.3, ctl.sw, el.bus}; sys.step(dt * 4, q); gauges(); }
     for (int i = 0; i < 2; i++) dmg.fuelLeak[i] += (dmg.seal[i] - dmg.fuelLeak[i]) * std::min(1.0, dt / 5); // self-sealing rubber swells shut in a few seconds; both are counted in clean bullet holes
     for (int i = 0; i < 2; i++) if (dmg.fuelLeak[i] > 0 && fuel[i] > 0) { const double lv = fuel[i] / (data.fuel / 2), l = std::min(fuel[i], 0.72 * jet(dmg.fuelLeak[i] * HOLE50, 720 * G0 * 0.30 * lv * std::max(0.1, out.gLoad) + 700, 720) * dt); fuel[i] -= l; mass -= l; }
-    if (dmg.fire > 0) { dmg.fire = std::min(1.0, dmg.fire + dt * 0.05); dmg.pilot -= dt * 0.012 * dmg.fire; for (int w = 0; w < 2; w++) for (int b = 0; b < 4; b++) for (int k = 0; k < 2; k++) frame.hurt(Airframe::wing(w, b, k), dt * 0.010 * dmg.fire); /* fire eats the spar */ if (out.V > 185 && rng.u() < dt * 0.10) dmg.fire = 0; else if (fuelTotal() > 5 && rng.u() < dt * 0.014 * dmg.fire) crashed = Crash::Exploded; }
+    if (dmg.fire > 0) { dmg.fire = std::min(1.0, dmg.fire + dt * 0.05); for (int w = 0; w < 2; w++) for (int b = 0; b < 4; b++) for (int k = 0; k < 2; k++) frame.hurt(Airframe::wing(w, b, k), dt * 0.010 * dmg.fire); /* fire eats the spar */ if (out.V > 185 && rng.u() < dt * 0.10) dmg.fire = 0; else if (fuelTotal() > 5 && rng.u() < dt * 0.014 * dmg.fire) crashed = Crash::Exploded; }
     if (dmg.pilot < 0) dmg.pilot = 0;
   }
   V3 gustStep(double dt, double agl, double V) { const double L = std::min(530.0, 60 + agl), sg = wx.turbulence * std::exp(-agl / 2500), k = std::min(1.0, dt * std::max(V, 20.0) / L), n = std::sqrt(2 * k) * sg; gust.x += -gust.x * k + n * rng.n(); gust.y += -gust.y * k + n * rng.n(); gust.z += -gust.z * k + n * 0.7 * rng.n(); return gust; }

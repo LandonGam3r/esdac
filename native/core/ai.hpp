@@ -17,7 +17,7 @@ public:
   double qk() const { return quick < 0 ? skill : quick; } double st() const { return steady < 0 ? skill : steady; } double tg() const { return tough < 0 ? skill : tough; }
   enum Mode { Patrol, Attack, Defend, Extend, Climb, Recover, Land } mode = Patrol; int target = -1; double skill = 0.7; double homeAlt = 1800; V3 station; Rng rng;
   void fly(World &w, int id, double dt) {
-    auto &e = w.planes[id]; Aircraft &a = *e.a; auto &o = a.out; auto &c = a.ctl; if (a.crashed != Crash::None || !o.valid) return; c.fire = false; if (a.dmg.pilot <= 0.05) { c.throttle = std::min(c.throttle, 0.4); return; }
+    auto &e = w.planes[id]; Aircraft &a = *e.a; auto &o = a.out; auto &c = a.ctl; if (a.crashed != Crash::None || !o.valid) return; c.fire = false; if (!a.awake && a.dmg.pilot > 0.05) return; /* he has fainted */ if (a.dmg.pilot <= 0.05) { c.throttle = std::min(c.throttle, 0.4); return; }
     if (a.onGround) { c.throttle = 1; c.flap = 0.4; e.assist.apply(a, dt, {}); return; } c.gearDown = false; c.flap = 0; c.trimPitch = c.trimRoll = c.trimYaw = 0; c.rpm = 3000;
     think -= dt; hold -= dt; if (think <= 0) { think = 0.15 + 0.9 * (1 - qk()); pick(w, id); }
     V3 want = a.R.out({1, 0, 0}), los; double throttle = 0.8, gMax = Assist::topG(a) * G(17, 0.52 + 0.47 * tg()) * (1 + 0.08 * bold); gMax = std::min(gMax, Assist::topG(a)); bool wep = false; double tip[Brain::NOUT] = {}; const V3 fwd = a.R.out({1, 0, 0});
@@ -39,6 +39,7 @@ public:
     if (brain && target >= 0 && mode != Patrol) { want = (want + a.R.out({0, tip[0] * 0.45, 0}) + V3{0, 0, -tip[1] * 0.45}).norm(); throttle = clampd(throttle + tip[2] * 0.6, 0, 1); gMax = std::min(gMax * (1 + 0.35 * tip[3]), Assist::topG(a)); if (std::fabs(tip[0]) + std::fabs(tip[1]) > 0.5) c.fire = false; }
     if (o.agl < 700 && want.z > 0 && mode != Patrol) { want.z *= clampd((o.agl - 150) / 550, 0, 1); want = want.norm(); } // keep height in hand
     if (a.coolantT > 118) wep = false; if (a.coolantT > 121 || a.dmg.engine < 0.5) throttle = std::min(throttle, 0.8);
+    gMax *= 1 - 0.55 * a.man.grey(); if (a.man.dark() > 0.7) c.fire = false; // he lets go a little when his sight fades
     // stay clear of every aircraft that is about to come within a few wingspans
     for (int i = 0; i < int(w.planes.size()); i++) { if (i == id || w.planes[i].a->crashed != Crash::None) continue; const V3 d = w.planes[i].a->pos - a.pos, v = w.planes[i].a->vel - a.vel; const double vv = v.dot(v); if (d.len() > 700 || vv < 4) continue; const double tc = -d.dot(v) / vv; if (tc < 0 || tc > 1.9) continue; V3 m = d + v * tc; if (m.len() > 32) continue; V3 side = m.len() > 3 ? m.norm() * -1 : a.R.out({0, 0.7, -0.7}); side = side - fwd * side.dot(fwd); want = (fwd + side.norm() * 0.6).norm(); los = {}; gMax = Assist::topG(a); if (tc < 0.8) c.fire = false; }
     // never fly into the ground: compare the height left with the height a pull-out needs
