@@ -12,15 +12,15 @@ const GROUPS := [
 	["Skin and paint", ["body", "nose", "wingL", "wingR", "tailL", "tailR", "fin", "ailL", "ailR", "flapL", "flapR", "elevL", "elevR", "rudder", "radflap", "bays", "baydoorL", "baydoorR", "gearTdoors"], [], true],
 	["Canopy", ["hood", "glass"], [], true], ["Propeller", ["spin", "blades"], ["hub"], true],
 	["Landing gear", ["gearL", "gearR", "gearT"], [], true], ["Gear, by load", [], ["ug_"], false],
-	["Pilot", ["pilot", "head"], [], true], ["Cockpit", [], [], true],
+	["Pilot", ["pilot", "head"], [], true], ["Seat and rear armour", ["seat"], [], true], ["Cockpit", [], [], true],
 	["Frame", [], ["frame", "tail"], true], ["Skin, by load", [], ["skinload", "tailskin"], false], ["Rivets", [], [], false],
 	["Engine", [], ENGINE, true], ["Engine mount", [], ["mount"], true], ["Carburettor duct", [], ["airduct"], true], ["Radiator duct", [], ["coolduct"], true],
 	["Pipes and wires", [], ["pipes"], true], ["Tanks", [], ["tanks", "tankL", "tankR"], true], ["Guns and equipment", [], ["gear_"], true], ["Control cables", [], ["cables", "ecrank", "ehorn", "rcrank", "erod", "rrod"], true], ["Armour", [], [], true]]
 ## how far each part moves when the aircraft is taken apart, in metres
-const APART := {"nose": [0, 1.7, -0.6], "spin": [0, 0, -2.6], "blades": [0, 0, -2.6], "disc": [0, 0, -2.6], "hood": [0, 1.5, 0.3], "glass": [0, 1.5, 0.3], "body": [0, 2.6, 0], "radflap": [0, -0.35, 0.8], "fin": [0, 2.9, 0.5], "rudder": [0, 2.9, 1.1], "elevL": [-1.0, 0, 1.0], "elevR": [1.0, 0, 1.0], "tailL": [-1.0, 0, 0.3], "tailR": [1.0, 0, 0.3],
+const APART := {"nose": [0, 1.7, -0.6], "spin": [0, 0, -2.6], "blades": [0, 0, -2.6], "disc": [0, 0, -2.6], "seat": [0, 1.0, 1.1], "hood": [0, 1.5, 0.3], "glass": [0, 1.5, 0.3], "body": [0, 2.6, 0], "radflap": [0, -0.35, 0.8], "fin": [0, 2.9, 0.5], "rudder": [0, 2.9, 1.1], "elevL": [-1.0, 0, 1.0], "elevR": [1.0, 0, 1.0], "tailL": [-1.0, 0, 0.3], "tailR": [1.0, 0, 0.3],
 	"hub": [0, 0, -1.9], "pinion": [0, -0.5, -1.2], "gear": [0, 0, -1.5], "case": [0, -0.9, -0.5], "crank": [0, 0, -0.5], "bankA": [0.75, 0.6, -0.5], "bankB": [-0.75, 0.6, -0.5], "cam": [0.95, 1.05, -0.5], "cam2": [-0.95, 1.05, -0.5], "intake": [0, 1.2, -0.5], "blower": [0, -0.2, 0.1], "wheel1": [0, 0.55, -0.1], "wheel2": [0, 0.55, 0.15], "mount": [0, -1.3, -0.1], "airduct": [0, -1.0, -1.3],
 	"pipes": [0, -0.55, 0], "coolduct": [0, -0.75, 0.35], "tanks": [0, 0.8, 0], "tankL": [-0.2, -0.6, -0.5], "tankR": [0.2, -0.6, -0.5], "gear_": [0, -0.2, 0], "skinload": [0, 1.2, 0], "tailskin": [0, 1.2, 0]}
-const OUTER := {"body": "Fuselage skin with scoop", "nose": "Engine cowling", "spin": "Spinner", "blades": "Propeller blades, Hamilton Standard 6547A-6", "hood": "Sliding canopy frame", "glass": "Windscreen and canopy glass", "radflap": "Radiator exit door", "bays": "Wheel wells", "gearTdoors": "Tail wheel doors", "pilot": "Pilot", "head": "Pilot's head"}
+const OUTER := {"body": "Fuselage skin with scoop", "nose": "Engine cowling", "spin": "Spinner", "blades": "Propeller blades, Hamilton Standard 6547A-6", "hood": "Sliding canopy frame", "glass": "Windscreen and canopy glass", "radflap": "Radiator exit door", "bays": "Wheel wells", "gearTdoors": "Tail wheel doors", "seat": "Pilot's seat with armour plate, head rest and harness", "pilot": "Pilot", "head": "Pilot's head"}
 static var _index := [] ## every named part: title, source, part, surface, number
 static var _uv := {} ## mesh and surface -> texture places and corners
 var game: Node

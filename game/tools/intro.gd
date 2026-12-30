@@ -45,7 +45,7 @@ func _ready() -> void:
 	var pipes: Array[ShaderMaterial] = edged.duplicate(); edged.clear(); var P: Array = AircraftModel.inner_data().parts; var C: Array = AircraftModel.inner_data().cells
 	ghost.inner.visible = true
 	for k in ghost.inner.get_child_count(): var c: Node3D = ghost.inner.get_child(k); if P[C[k].p].sys in ["armour", "glass", "panel", "sight", "radio", "battery"]: drop(c, Vector3(0, 2.6, 0), S0 + 5 + k % 4)
-	for q in [["pilot", Vector3(0, 2.6, 0), 8], ["head", Vector3(0, 2.6, 0), 8]]: drop(ghost.parts[q[0]], q[1], S0 + q[2], 5)
+	for q in [["seat", Vector3(0, 2.6, 0), 4], ["pilot", Vector3(0, 2.6, 0), 8], ["head", Vector3(0, 2.6, 0), 8]]: drop(ghost.parts[q[0]], q[1], S0 + q[2], 5)
 	ghost.parts["disc"].visible = false; ghost.parts["blades"].visible = false
 	# ---- the finished aircraft, which closes over it from the nose
 	whole = AircraftModel.new(); add_child(whole); whole.setup(false); whole.pose(sim.surfaces(0), 0.0004); whole.visible = false

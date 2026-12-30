@@ -66,3 +66,5 @@ game/scripts: main ─ world, scenery, aircraft, effects, sound, hud, menu, cont
 **Logbook (0.17.0).** `game/scripts/logbook.gd`, user://logbook.json with its own schema. A flight counts after 10 seconds in the air.
 
 **Invites (0.17.0).** `game/scripts/invite.gd`. Code: 8 of 31 letters from the system's random source. On the home network the host answers only to its own code. A second copy of the game hands the code to the first through user://join.txt.
+
+**Pilot and seat (0.18.0).** `tools/models/pilot.py` describes the body as signed distances, joined smoothly, and turns them into triangles with marching cubes (scikit-image). `cockpit.py` makes the seat as its own part, so that every aircraft shows it, inside and outside. `AircraftModel.watch` turns the head.

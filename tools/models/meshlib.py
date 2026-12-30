@@ -29,7 +29,7 @@ class Mesh:
         pts = np.asarray(pts, float); rad = np.broadcast_to(rad, len(pts)); rows = []; uv = []; L = 0; ref = np.array([.0, 0, 1.])
         for i, p in enumerate(pts):
             t = pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]; t /= np.linalg.norm(t) + 1e-12
-            if abs(t @ ref) > .95: ref = np.array([1., 0, 0])
+            if abs(t @ ref) > .95: ref = next(q for q in (np.array([1., 0, 0]), np.array([0, 1., 0])) if abs(t @ q) < .95)
             a = np.cross(ref, t); a /= np.linalg.norm(a); b = np.cross(t, a); L += np.linalg.norm(p - pts[max(i - 1, 0)]); an = np.linspace(0, 2 * np.pi, seg + 1); rows.append(p + rad[i] * (np.cos(an)[:, None] * a + np.sin(an)[:, None] * b)); uv.append(np.c_[an / 6.283 * 2, np.full(seg + 1, L * uvs)])
         s.grid(part, mat, rows, uv, flip=True, col=None if col is None else np.broadcast_to(col, (len(pts) * (seg + 1), 4)))
         if cap:

@@ -1,6 +1,6 @@
 # E.S.D.A.C. technical document
 
-*Version 0.17.0, 30 December 2026. Read this before you install the program or join a flight.*
+*Version 0.18.0, 30 December 2026. Read this before you install the program or join a flight.*
 
 **In one minute**
 
@@ -147,7 +147,7 @@ The full check, with what was found and repaired, is in [SECURITY.md](SECURITY.m
 - **No administrator rights,** no driver, no service, no start with Windows.
 - **Registry:** untouched, unless you turn on *Join links*. That adds one entry for your own user, and turning it off removes it.
 
-**To check your copy:** [SHA256SUMS.txt](../SHA256SUMS.txt) in this repository lists the released files. In PowerShell: `Get-FileHash .\ESDAC-0.17.0.zip`, and compare. You can also build the program yourself from the source.
+**To check your copy:** [SHA256SUMS.txt](../SHA256SUMS.txt) in this repository lists the released files. In PowerShell: `Get-FileHash .\ESDAC-0.18.0.zip`, and compare. You can also build the program yourself from the source.
 
 ## 9. What your PC needs
 

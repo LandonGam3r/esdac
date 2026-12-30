@@ -20,6 +20,11 @@ func _ready() -> void:
 		if kv.has("fold"): m.parts.gearL.visible = true; m.parts.gearR.visible = true; m.works.update(sim, 0, sim.readings(0), 0.00001)
 		if int(a[1]): m.show_parts(sim.damage(0).parts)
 		cam.fov = float(kv.get("fov", "40")); var off := Basis(Vector3.UP, deg_to_rad(float(a[2]))) * Basis(Vector3.RIGHT, deg_to_rad(float(a[3]))); cam.transform = Transform3D(off, AircraftModel.CG + Vector3(float(a[5]), float(a[6]), float(a[7])) + off * Vector3(0, 0, float(a[4])))
+		if kv.has("office"): # the cockpit by itself, seen from its own zero point
+			for c in m.frame.get_children(): if c is Node3D: c.visible = c == m.cockpit and kv.office == "1" or c == m.parts.seat or kv.office == "pilot" and c in [m.parts.pilot, m.parts.head]
+			if kv.office == "pilot": for i in m.parts.pilot.mesh.get_surface_count(): if m.parts.pilot.mesh.surface_get_name(i) in ["bay", "dark"]: m.parts.pilot.set_surface_override_material(i, AircraftModel.mats()["dialglass"])
+			if kv.office != "1": for c in m.cockpit.get_children(): c.visible = c is MeshInstance3D and c.mesh.resource_path.ends_with("cockpit_%s.res" % kv.office)
+			cam.position += AircraftModel.COCKPIT - AircraftModel.CG + m.frame.position
 		for i in 3: await get_tree().process_frame
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("/tmp/st_%s.jpg" % a[0], 0.92); print("STUDIO ", a[0], " g=%.1f worst=%.2f" % [sim.readings(0).g, sim.systems(0).g_worst]); m.queue_free()
 	get_tree().quit()

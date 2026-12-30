@@ -265,10 +265,9 @@ def build():
         M.grid('blades', 'blade', np.array(P), np.array(U), closed=True, flip=False)
     rig['blades'] = rig['spin'] = rig['disc'] = dict(p=[0, TY, PZ], a=[0, 0, 1]); an = np.linspace(0, 2 * np.pi, 49); P = np.array([[(r * np.cos(a), TY + r * np.sin(a), PZ) for a in an] for r in (.2, .9, 1.706)]); M.grid('disc', 'disc', P, np.stack([P[..., 0], P[..., 1] - TY], -1) / 1.706, flip=True)
     # ---- pilot for the outside view
-    def ball(part, mat, c, r, sy=1., n=12): a = np.linspace(0, np.pi, n); b = np.linspace(0, 2 * np.pi, n * 2); P = np.array([[np.array(c) + np.array([r * np.sin(p) * np.cos(t), r * sy * np.cos(p), r * np.sin(p) * np.sin(t)]) for t in b] for p in a]); M.grid(part, mat, P, np.zeros((n, n * 2, 2)), flip=True)
     n0 = {k: len(v) for k, v in M.parts.items()}
-    ball('head', 'leather', (0, .90, .52), .118, 1.15); ball('head', 'skin', (0, .875, .478), .092, 1.15); ball('head', 'dark', (0, .905, .435), .052, .62); ball('head', 'mask', (0, .84, .43), .052, 1.1); rig['head'] = dict(p=[0, .80, .55], a=[0, 1, 0]); ball('pilot', 'jacket', (0, .56, .57), .225, .95); [ball('pilot', 'jacket', (s * .19, .58, .50), .105, 1.3) for s in (1, -1)]; M.tube('pilot', 'mask', [(0, .80, .40), (.10, .62, .36), (.14, .45, .42)], .018, 7)
-    M.box('pilot', 'bay', (-.17, .30, .80), (.17, .80, .815)); M.box('pilot', 'leather', (-.10, .82, .745), (.10, .965, .80)); M.box('pilot', 'bay', (-.085, .78, .80), (.085, .97, .812))
+    import pilot; pilot.build(M); rig['head'] = dict(p=[0, .80, .55], a=[0, 1, 0])
+    # seat, armour plate and head rest: see cockpit.py
     for k, v in M.parts.items(): # drawn around the cockpit origin, then moved with it
         if k[0] in ('head', 'pilot'): v[n0.get(k, 0):] = [(q[0] + np.array(CKP, np.float32), *q[1:]) for q in v[n0.get(k, 0):]]
     rig['head']['p'] = (np.array(rig['head']['p']) + CKP).tolist()

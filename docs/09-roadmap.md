@@ -6,7 +6,7 @@
 | What | Waiting for |
 |---|---|
 | Internet multiplayer: relay, encryption, invites that work everywhere, bans | LandonGam3r trying out Practice |
-| Cockpit and seat of the P-51D from the parts catalogue | Test flights of this version |
+| Rest of the cockpit: floor, side consoles, canopy crank, K-14 sight after the catalogue. The seat is done | Test flights of this version |
 | Pilot out of the aircraft: canopy, bailing out, parachute, on foot | The body model proving itself |
 | Objectives on the map | Something to do on the ground |
 | Leaderboard for all players | Internet multiplayer. Only names and figures that a player chooses to send |

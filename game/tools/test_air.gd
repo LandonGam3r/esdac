@@ -20,4 +20,7 @@ func _init() -> void:
 	var end := q.position(0); var body := q.body(0); var n := q.replay_length(); q.replay_begin(); q.replay_seek(2.0); q.replay_seek(n)
 	ok(q.position(0) == end and is_equal_approx(q.body(0).blood, body.blood), "a replay repeats weather, wound and bleeding exactly")
 	ok(body.wounds[4] > 0.3 and body.blood < 5.19 and body.grip[0] < 0.95 and body.grip[2] > body.grip[0], "a shot arm bleeds and is weaker")
+	var m := AircraftModel.new(); get_root().add_child(m); m.setup(false); for i in 60: m.watch(Vector3(-5, 1, 0), true, 0.05)
+	ok((m.parts.head.basis * Vector3.FORWARD).x < -0.9, "his head follows what he sees"); for i in 90: m.watch(Vector3.ZERO, false, 0.05)
+	ok((m.parts.head.basis * Vector3.FORWARD).y < -0.6 and m.parts.has("seat"), "and falls forward when he faints"); m.free()
 	print("air: %d failed" % bad); quit(1 if bad else 0)

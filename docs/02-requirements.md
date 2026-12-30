@@ -83,6 +83,8 @@
 | FR-67 | An invite code finds only its own flight; a link carries nothing but a code | Must | game/tools/test_book.gd, test_together.gd, tests/join-page.test.mjs |
 | FR-68 | The technical document comes before the way into the game on Discord and on the join page | Must | game/tools/test_book.gd, tests/join-page.test.mjs |
 | FR-69 | A host never sends a stranger more than the stranger sent | Must | native/tests/net_tests.cpp (forged) |
+| FR-70 | The seat has every main part of catalogue figure 102, and the pilot's figure fits it | Should | pictures, tools/models/cockpit.py and pilot.py |
+| FR-71 | Others can see that a pilot has fainted | Should | game/tools/test_air.gd |
 | NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground |
 | NFR-5 | All physics under 1 ms a frame with ten aircraft | Must | measured 0.34 ms on the build machine |
 | UP-4 | Old settings files are migrated, newer ones still load, the old file is backed up | Must | game/tools/test_settings.gd |

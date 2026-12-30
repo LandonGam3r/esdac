@@ -12,6 +12,7 @@ Microfilm of North American Aviation drawings for the P-51B, 733 frames, supplie
 | 102-10001, -10007, -10023 Wing installation, rear fillet, centre bulkhead | HG 514 to 517 | Not used yet |
 | 102-14000 Wing assembly, 102-14001 covered wing | HG 518, 519 | Rib stations, rivets that hold the skin |
 | 102-14003 Centre rib, 102-14004 front spar, 102-14005 rear spar | HG 520 to 522 | Web thickness, flanges, depth at the centreline |
+| Pilot's seat complete: figures 102 and 103 | Parts catalogue AN 01-60JE-4, p.165 and 166 | Shapes and order used for the seat; sizes by eye |
 | About 470 small parts, and 100 of engine mount, coolant, fuel cells and cockpit floor | HG 1 to 469 | Not used yet |
 
 **Still missing:** the skin drawings (102-14030, -14034, -14035, -14038, -14701) for sheet thickness, the fuselage assemblies (102-31...) for frames and longerons, tail surfaces (102-2...), and anything drawn for the D alone (canopy, rear deck, 106- and 109- numbers). The set stops at 102-14005, so a later reel should hold them.

@@ -30,7 +30,7 @@ static func mats() -> Dictionary:
 	for k in [["wing", 356.0, Vector2(4096, 4096)], ["fus", 413.0, Vector2(4096, 3072)]]:
 		var m := ShaderMaterial.new(); m.shader = sk; m.set_shader_parameter("alb", load("res://textures/p51_%s_a.png" % k[0])); m.set_shader_parameter("nrm", load("res://textures/p51_%s_n.png" % k[0])); m.set_shader_parameter("orm", load("res://textures/p51_%s_o.png" % k[0])); m.set_shader_parameter("px_per_m", k[1]); m.set_shader_parameter("sheet", k[2]); _mats[k[0]] = m
 	var s := func(n: String, c: Color, r: float, me: float, two := false) -> void: var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = r; m.metallic = me; m.cull_mode = BaseMaterial3D.CULL_DISABLED if two else BaseMaterial3D.CULL_BACK; _mats[n] = m
-	s.call("spinner", Color(0.80, 0.58, 0.07), 0.34, 0.0); s.call("dark", Color(0.03, 0.03, 0.032), 0.8, 0.0, true); s.call("mesh", Color(0.09, 0.085, 0.08), 0.6, 0.7, true); s.call("rib", Color(0.30, 0.33, 0.16), 0.7, 0.2, true); s.call("exhaust", Color(0.33, 0.25, 0.20), 0.55, 0.85, true); s.call("gun", Color(0.16, 0.16, 0.17), 0.35, 0.9); s.call("steel", Color(0.72, 0.72, 0.74), 0.22, 1.0); s.call("frame", Color(0.62, 0.62, 0.62), 0.42, 0.9); s.call("gearpaint", Color(0.55, 0.56, 0.55), 0.45, 0.6, true); var ty := ShaderMaterial.new(); ty.shader = load("res://shaders/tyre.gdshader"); _mats["tyre"] = ty; s.call("hub", Color(0.60, 0.60, 0.58), 0.45, 0.8, true); s.call("bay", Color(0.22, 0.25, 0.12), 0.75, 0.1, true); s.call("leather", Color(0.20, 0.115, 0.06), 0.65, 0.0); s.call("skin", Color(0.70, 0.48, 0.38), 0.6, 0.0); s.call("mask", Color(0.10, 0.11, 0.09), 0.6, 0.0); s.call("jacket", Color(0.24, 0.17, 0.10), 0.7, 0.0); s.call("blade", Color(0.05, 0.05, 0.052), 0.38, 0.1, true)
+	s.call("spinner", Color(0.80, 0.58, 0.07), 0.34, 0.0); s.call("dark", Color(0.03, 0.03, 0.032), 0.8, 0.0, true); s.call("mesh", Color(0.09, 0.085, 0.08), 0.6, 0.7, true); s.call("rib", Color(0.30, 0.33, 0.16), 0.7, 0.2, true); s.call("exhaust", Color(0.33, 0.25, 0.20), 0.55, 0.85, true); s.call("gun", Color(0.16, 0.16, 0.17), 0.35, 0.9); s.call("steel", Color(0.72, 0.72, 0.74), 0.22, 1.0); s.call("frame", Color(0.62, 0.62, 0.62), 0.42, 0.9); s.call("gearpaint", Color(0.55, 0.56, 0.55), 0.45, 0.6, true); var ty := ShaderMaterial.new(); ty.shader = load("res://shaders/tyre.gdshader"); _mats["tyre"] = ty; s.call("hub", Color(0.60, 0.60, 0.58), 0.45, 0.8, true); s.call("bay", Color(0.22, 0.25, 0.12), 0.75, 0.1, true); s.call("leather", Color(0.20, 0.115, 0.06), 0.65, 0.0); s.call("skin", Color(0.70, 0.48, 0.38), 0.6, 0.0); s.call("mask", Color(0.10, 0.11, 0.09), 0.6, 0.0); s.call("jacket", Color(0.24, 0.17, 0.10), 0.7, 0.0); s.call("cloth", Color(0.20, 0.19, 0.11), 0.9, 0.0); s.call("vest", Color(0.72, 0.46, 0.04), 0.75, 0.0); s.call("scarf", Color(0.72, 0.69, 0.60), 0.8, 0.0); s.call("web", Color(0.50, 0.47, 0.34), 0.85, 0.0, true); s.call("lens", Color(0.03, 0.05, 0.04), 0.06, 0.0); s.call("blade", Color(0.05, 0.05, 0.052), 0.38, 0.1, true)
 	var bl := ShaderMaterial.new(); bl.shader = Shader.new(); bl.shader.code = "shader_type spatial; render_mode cull_disabled; void fragment() { ALBEDO = UV.y > 0.925 ? vec3(0.55, 0.33, 0.02) : vec3(0.014); ROUGHNESS = 0.42; }"; _mats["blade"] = bl
 	var ck := StandardMaterial3D.new(); ck.albedo_texture = load("res://textures/cockpit_a.png"); ck.normal_enabled = true; ck.normal_texture = load("res://textures/cockpit_n.png"); ck.normal_scale = 0.8; ck.roughness = 0.62; ck.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; ck.cull_mode = BaseMaterial3D.CULL_DISABLED; _mats["ck"] = ck
 	var pn: StandardMaterial3D = ck.duplicate(); pn.roughness = 0.55; pn.emission_enabled = true; pn.emission_texture = ck.albedo_texture; pn.emission_energy_multiplier = 0.06; _mats["panel"] = pn; var gl: StandardMaterial3D = pn.duplicate(); gl.emission_energy_multiplier = 0.22; _mats["glow"] = gl
@@ -59,12 +59,14 @@ func setup(player: bool, nose := Color(1, 1, 1)) -> void:
 	for q in [["legL", "gearL"], ["legR", "gearR"], ["legT", "gearT"], ["lkUL", "gearL"], ["lkUR", "gearR"], ["lkDL", "legL"], ["lkDR", "legR"], ["wheelL", "legL"], ["wheelR", "legR"]]: # each hangs on the one before it
 		var c: Node3D = parts[q[0]]; c.get_parent().remove_child(c); c.position = c.get_meta("rest") - parts[q[1]].get_meta("rest"); c.set_meta("home", c.position); parts[q[1]].add_child(c)
 	parts["disc"].get_child(0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var st := _add(frame, "cockpit", "seat", {}); st.position = COCKPIT; st.visibility_range_end = 150.0 # seen from outside and from inside
+	for i in st.mesh.get_surface_count(): st.set_surface_override_material(i, mats()["ck"])
 	if player: _cockpit()
 
 func _cockpit() -> void:
 	cockpit = Node3D.new(); cockpit.position = COCKPIT; frame.add_child(cockpit)
 	for f in ResourceLoader.list_directory("res://models"):
-		if f.begins_with("cockpit_") and f.ends_with(".res"):
+		if f.begins_with("cockpit_") and f.ends_with(".res") and f != "cockpit_seat.res":
 			var p := f.trim_prefix("cockpit_").trim_suffix(".res"); var m := _add(cockpit, "cockpit", p, _ck)
 			if p == "dials":
 				for i in m.mesh.get_surface_count(): var g := ShaderMaterial.new(); g.shader = load("res://shaders/gyro.gdshader"); g.set_shader_parameter("mode", 0 if m.mesh.surface_get_name(i) == "gyro_h" else 1); m.set_surface_override_material(i, g); gyro_mats.append(g)
@@ -85,6 +87,13 @@ func turn(p: String, a: float) -> void:
 
 var last_sweep := 0.0
 var roll := 0.0
+## the pilot looks at something (in the axes of the aircraft; zero: straight ahead), or his head falls forward when he is out
+var gaze := Vector2.ZERO
+func watch(at: Vector3, awake: bool, dt: float) -> void:
+	var w := Vector2.ZERO; if at.length() > 0.1: var d := at.normalized(); w = Vector2(clampf(atan2(-d.x, -d.z), -1.35, 1.35), clampf(asin(clampf(d.y, -1, 1)), -0.45, 0.95))
+	if not awake: w = Vector2(0.25, -0.85)
+	gaze = gaze.lerp(w, 1.0 - exp(-dt * (5.0 if awake else 2.5))); parts.head.basis = Basis(Vector3.UP, gaze.x) * Basis(Vector3.RIGHT, gaze.y) * Basis(Vector3.BACK, 0.0 if awake else 0.25 * absf(gaze.y))
+
 func pose(sf: PackedFloat32Array, dt: float, speed := 0.0, tempo := 1.0) -> void: ## aileron, elevator, rudder, flap, gear, rpm
 	turn("ailL", sf[0] * 0.26); turn("ailR", -sf[0] * 0.26); for f in ["flapL", "flapR"]: turn(f, sf[3] * 0.82)
 	var e := -sf[1] * (0.52 if sf[1] > 0 else 0.35); turn("elevL", e); turn("elevR", e); turn("rudder", sf[2] * 0.5)
@@ -201,9 +210,10 @@ func cutaway(v: int) -> void:
 		for k in inner.get_child_count(): inner.get_child(k).visible = P[C[k].p].sys in ALSO
 	if _ghost == null: _ghost = ShaderMaterial.new(); _ghost.shader = Shader.new(); _ghost.render_priority = 5; _ghost.shader.code = "shader_type spatial; render_mode unshaded, cull_back, depth_draw_never, blend_mix, shadows_disabled; void fragment(){ float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5); ALBEDO = vec3(0.75, 0.88, 1.0); ALPHA = 0.03 + 0.30 * f; }"
 	for p in parts:
+		if p == "seat": parts[p].visible = not v or v == Inside.SYSTEMS
 		if p in ["pilot", "head", "disc", "blades"]: parts[p].visible = (not v or v == Inside.SYSTEMS) and not (inside and p in HIDE_INSIDE) and p in ["pilot", "head"] or not v and p == "disc"
 		for m in ([parts[p]] if parts[p] is MeshInstance3D else parts[p].find_children("*", "MeshInstance3D", true, false)):
-			if m != sight and not p in ["pilot", "head"]: m.material_override = _ghost if v else null; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if v or p == "disc" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if m != sight and not p in ["pilot", "head", "seat"]: m.material_override = _ghost if v else null; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if v or p == "disc" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 var torn := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 var torn_mat: ShaderMaterial

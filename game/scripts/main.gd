@@ -386,6 +386,13 @@ func rules(dt: float) -> void:
 	if flying and not sim.replay_on(): book.tick(dt, r, kills, my_hits, my_shots, body.get("faints", 0), me.dead)
 	was_ground = r.on_ground; sink = -r.climb
 
+## where a pilot looks: the player where his own view goes, the others at the nearest aircraft
+func sees(id: int) -> Vector3:
+	if id == 0: return Basis.from_euler(Vector3(controls.look.y, controls.look.x, 0)) * Vector3.FORWARD if view == 0 else Vector3.ZERO
+	var me: Vector3 = planes[id].model.position; var best := 2500.0; var o := Vector3.ZERO
+	for p in planes: if p.id != id and not p.gone: var d: Vector3 = p.model.position - me; if d.length() < best: best = d.length(); o = d
+	return planes[id].model.basis.inverse() * o
+
 ## what the pilot's body does: g dims the sight, wounds redden it
 func senses(dt: float) -> void:
 	body = sim.body(0); var on: bool = flying and not planes[0].dead; var out: bool = on and not body.awake
@@ -425,7 +432,8 @@ func camera(dt: float) -> void:
 func draw_planes(dt: float) -> void:
 	for a in planes:
 		var id: int = a.id; var m: AircraftModel = a.model; var p := sim.position(id); m.basis = sim.basis(id); m.position = world.local(p[0], p[1], p[2]); if a.gone: continue
-		var rd := r if id == 0 else sim.readings(id); m.pose(sim.surfaces(id), dt, rd.tas if rd.on_ground else 0.0, tempo); var dm := sim.damage(id)
+		var rd := r if id == 0 else sim.readings(id); m.pose(sim.surfaces(id), dt, rd.tas if rd.on_ground else 0.0, tempo); if not (id == 0 and view == 0): m.watch(sees(id), sim.awake(id), dt)
+		var dm := sim.damage(id)
 		if id == 0:
 			dmg = dm
 			dm["sys"] = sim.systems(0); warn(dm.sys)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.0 (2026-12-30)
+- The pilot's seat from the parts catalogue (figures 102 and 103): dished pan, back frame of bent tube, braces, two support tubes with lifting springs, armour plate, round head rest, cushions and harness. Visible from the cockpit, from outside and in the hangar. Shapes follow the catalogue; sizes are read by eye.
+- A real figure of the pilot in the gear of late 1944: helmet, goggles, oxygen mask with hose, scarf, jacket, life vest, parachute harness, gloves and boots. His hands lie on stick and throttle and his feet on the pedals.
+- Pilots turn their heads towards the nearest aircraft. When one faints or dies, his head falls forward, also for the other players in multiplayer.
+- The start intro is made again and shows the seat and the pilot.
+
 ## 0.17.0 (2026-12-30)
 - Weather: four scenes (calm morning, summer afternoon, fresh wind, rough front) with wind that changes with height, gusts, thermals, wind over hills, and clouds that drift with it. Everyone in a multiplayer flight has the same air.
 - Map (F6): land, wind at a chosen height, rising air, clouds, and all aircraft.
