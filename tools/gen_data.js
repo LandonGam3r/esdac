@@ -23,7 +23,7 @@ inline AircraftData p51d() {
   d.prop = {${[P.diameter, P.inertia, P.profile, P.tipM0, P.tipLoss, P.cpFine, P.jWind, P.z, P.tilt].map(n).join(', ')}};
   d.cgBelow = ${n(d.cgBelow)};
   d.gearTime = ${n(d.gear.time)};
-  d.wheels = {${d.gear.wheels.map(w => `{${[w.x, w.y, w.z, w.k, w.c].map(n).join(', ')}, ${!!w.brake}, ${!!w.tail}}`).join(', ')}};
+  d.wheels = {${d.gear.wheels.map(w => `{${[w.x, w.y, w.z, w.k, w.c, w.air, w.stroke, w.room].map(n).join(', ')}, ${!!w.brake}, ${!!w.tail}}`).join(', ')}};
   d.hard = {${d.gear.hard.map(h => `{${h.map(n).join(', ')}}`).join(', ')}};
   d.vne = ${n(d.limits.vne)}; d.gearSpeed = ${n(d.limits.gearSpeed)};
   return d;

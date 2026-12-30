@@ -7,7 +7,8 @@ Microfilm of North American Aviation drawings for the P-51B, 733 frames, supplie
 |---|---|---|
 | 102-00001 General arrangement | HG 470 | Thrust line 1 degree 45 minutes down, fin set 1 degree to one side, areas |
 | 102-00005 Main fuselage, 102-00006 forward, 102-00007 scoop | HG 471 to 473 | Outer shape: tools/models/p51_lines.py |
-| 102-00008, -00009 Carburettor intake and lower cowl | HG 474, 475 | Read, not used yet |
+| 102-00009 Front of the cowl and carburettor intake | HG 475 | Nose, intake mouth, crankshaft and thrust line (0.14.0): tools/models/p51_lines.py |
+| 102-00008 Radiator air duct and rear of the scoop | HG 474 | Read, not used yet |
 | 102-10001, -10007, -10023 Wing installation, rear fillet, centre bulkhead | HG 514 to 517 | Not used yet |
 | 102-14000 Wing assembly, 102-14001 covered wing | HG 518, 519 | Rib stations, rivets that hold the skin |
 | 102-14003 Centre rib, 102-14004 front spar, 102-14005 rear spar | HG 520 to 522 | Web thickness, flanges, depth at the centreline |

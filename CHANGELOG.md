@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.0 (2026-12-30)
+- The nose follows the factory drawing of the cowl front (102-00009): the wide intake mouth under the spinner, a cowl that closes against the spinner, and the hub on the drawn thrust line. Before, there was an open gap with a plain pipe in it. The engine sits 1.3 in lower, where the drawing puts the crankshaft.
+- Carburettor air duct with ram air gate, side filters and elbow, in the systems layer; the air in it moves at the speed the engine draws it. Holes in it cost ram pressure.
+- Landing gear rebuilt from the parts catalogue and the manual: outer cylinder, polished piston, half fork, torque links, ten-spoke wheels, tail wheel fork, pivot castings. It leans forward from a pivot behind the leading edge and folds with one quarter turn.
+- Each wheel now stands on a real shock strut: air that is squeezed, oil through a small hole, and the tyre as a spring of its own. At rest the strut is in by 116 mm. The strut, torque links and tyres move with it.
+- The landing gear can break: 15 new elements (1,159 in all). It survives touching down at up to about 5 m/s, 4 on one wheel. A broken leg comes off. Shot tyres go flat and drag to their side.
+- The inner gear doors are open only while the wheels pass, as the manual says.
+- The intro shows the tail structure, control cables, air duct and landing gear. It is made again for each version that changes what it shows.
+- The project states that it is not connected with the makers of the real aircraft.
+
 ## 0.13.0 (2026-12-30)
 - The engine hangs in its real mount: two Y-shaped beams with struts and jury braces, two cross frames, eight rubber bushings in four places, and four bolts at the firewall (manual figure 165, parts catalogue figure 9). It replaces a few plain tubes.
 - The mount carries weight, propeller torque and gyroscopic forces: 14 new elements, 1,144 in all. Whole, it gives way at about 14 g. With one strut shot away, about 8 g. A damaged mount lets the engine sag and point aside. If it fails, the engine leaves with the propeller and cowling, and what is left is far too tail-heavy to fly.

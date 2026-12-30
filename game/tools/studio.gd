@@ -9,6 +9,7 @@ func _ready() -> void:
 		var a := shot.strip_edges().split(" ", false); var kv := {}; for x in a.slice(8): kv[x.split("=")[0]] = x.split("=")[1]
 		var sim := FlightSim.new(); sim.reset(); var id := sim.add_plane(0); sim.place(id, 0, 3000, 0, 165, 0, 0, false); sim.set_detail(0, true); sim.set_levers(0, 1, false, 0, false, 0, false, 3000); for i in 80: sim.advance(0.05)
 		for k in kv: if k in ["oil", "coolant", "hydraulic", "fuel"] or k.begins_with("cyl"): sim.hurt_system(0, k, float(kv[k]))
+		if kv.has("gear"): sim.set_levers(0, 0.6, false, 0, true, 0, false, 2700); for i in int(kv.gear): sim.advance(0.05)
 		if kv.has("tear"): for e in kv.tear.split(","): sim.hurt_element(0, int(e), 1.0)
 		if kv.has("cut"): for e in kv.cut.split(","): sim.cut_cable(0, int(e))
 		if kv.has("stick"): sim.set_controls(0, 0, float(kv.stick), 1, true)
@@ -16,6 +17,7 @@ func _ready() -> void:
 		for i in int(kv.get("run", "20")): sim.advance(0.05)
 		var m := AircraftModel.new(); add_child(m); m.setup(true); m.pose(sim.surfaces(0), float(kv.get("dt", "0.001"))); m.cutaway(int(a[1])); m.damage(sim.sections(0), 0.0); m.tear(sim.torn(0))
 		if m.works: for i in 3: m.works.update(sim, 0, sim.readings(0), float(kv.get("dt", "0.00001")))
+		if kv.has("fold"): m.parts.gearL.visible = true; m.parts.gearR.visible = true; m.works.update(sim, 0, sim.readings(0), 0.00001)
 		if int(a[1]): m.show_parts(sim.damage(0).parts)
 		cam.fov = float(kv.get("fov", "40")); var off := Basis(Vector3.UP, deg_to_rad(float(a[2]))) * Basis(Vector3.RIGHT, deg_to_rad(float(a[3]))); cam.transform = Transform3D(off, AircraftModel.CG + Vector3(float(a[5]), float(a[6]), float(a[7])) + off * Vector3(0, 0, float(a[4])))
 		for i in 3: await get_tree().process_frame

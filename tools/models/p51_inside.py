@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from meshlib imp
 from p51_shape import Zs_, IN, HALF, Y0, wing, wing_pt, htail, fin, FZ, ring, thick, GUNS
 HERE = os.path.dirname(os.path.abspath(__file__)); RAW = os.path.join(HERE, '../../game/models/raw/')
 WB, WE, FB, FE = 18, 18, 12, 12; RIB = np.array([0, 27, 38.5, 50, 61.5, 75, 85.5, 93.5, 100.5, 108.8125, 117.125, 125.5, 135.5, 145.5, 155.5, 166.5, 178.5, 190.4375, 217.2]) * IN; FRAME = [80.75, 89.75, 104, 133, 150, 168, 184, 200, 216, 232, 248, 282, 317]
-CRANKY, PROPY = -8.2 * IN, -1.7 * IN; ROD, THROW, BORE = 10.5 * IN, 3.0 * IN, 5.4 * IN; CYLZ = [Zs_(9.6 + 6.1 * i) for i in range(6)]
+CRANKY, PROPY = -9.5 * IN, -1.37 * IN; ROD, THROW, BORE = 10.5 * IN, 3.0 * IN, 5.4 * IN; CYLZ = [Zs_(9.6 + 6.1 * i) for i in range(6)]
 M = Mesh(); C = lambda *c: np.array([*c, 1.], np.float32); rig = {}
 def T(P, z=0): P = np.asarray(P, float); return P
 def lathe(part, mat, prof, axis='z', at=(0, 0, 0), seg=24, col=None, uv=None):
@@ -318,6 +318,48 @@ def cables():
     X, Y = np.array([1., 0, 0]), np.array([0, 1., 0]); d = P3([(147, 0, -22.75), (308, 0, 12.25), (296, 0, 1.5), (126, 0, -19)]); rig['cranks'] = dict(ecrank=d[0].tolist(), ehorn=d[1].tolist(), rcrank=d[2].tolist(), stickroot=d[3].tolist())
     crank('ecrank', [((0, 3.25, 0), .066), ((0, 3.25, 0), -.066), ((0, -3.25, 0), .036), ((0, -3.25, 0), -.036), ((0, 3.4, 0), 0)], X, .10); crank('ehorn', [((0, 3.75, 0), .036), ((0, 3.75, 0), -.036), ((0, -3.75, 0), .023), ((0, -3.75, 0), -.023)], X, .09); crank('rcrank', [((3, 0, 0), 0), ((-3, 0, 0), 0), ((-1.4, 0, 3), .02)], Y, .05)
     M.tube('erod', 'metal', P3([(126, 0, -19.35), (147, 0, -19.35)]), .012, seg=10, col=C(.62, .64, .62)); M.tube('rrod', 'metal', P3([(299, -1.4, 2.3), (324, -1.4, 3.4)]), .010, seg=10, col=C(.62, .64, .62))
+# ---------------------------------------------------------------- undercarriage: the same shapes as outside, coloured by stress; the game lays them over the moving parts
+from p51_shape import undercarriage, lean, PIVZ
+GE = MT + 14
+class Loaded:
+    def paint(s, part, el, n0):
+        t = M.parts.get((part, 'stress'), [])
+        for k in range(n0, len(t)): q = t[k]; t[k] = (q[0], q[1], np.broadcast_to(np.array([GE + el + .5, 0], np.float32), q[2].shape).copy(), q[3], q[4])
+    def tube(s, part, mat, el, pts, r, seg=12):
+        if el is None: return
+        p = 'ug_' + part; n = len(M.parts.get((p, 'stress'), [])); M.tube(p, 'stress', pts, r, seg=seg); s.paint(p, el, n)
+    def lathe(s, part, mat, el, prof, axis, at, seg=24):
+        if el is None:
+            if mat in ('tyre', 'hub'): lathe('ug_' + part, 'cast', prof, axis=axis, at=at, seg=seg, col=BLACK * 1.6 if mat == 'tyre' else C(.55, .57, .56))
+            return
+        p = 'ug_' + part; n = len(M.parts.get((p, 'stress'), [])); lathe(p, 'stress', prof, axis=axis, at=at, seg=seg); s.paint(p, el, n)
+    def quad(s, *a, **k): pass
+def castings():
+    """the magnesium casting that carries the pivot shaft, bolted to the front spar and both skins"""
+    for s in (-1, 1):
+        x, y = s * 1.773, Y0 + 1.80 * np.tan(5 * np.pi / 180) - .06; e = GE + (6 if s > 0 else 0) + 4; w = wing(s, abs(x) / HALF); z1 = w['le'] + .25 * (w['te'] - w['le']); up, lo = (wing_pt(wing(s, (abs(x) + d) / HALF), np.array(.12), u)[1] for d, u in ((0, 1), (0, -1)))
+        for d in (-.075, .075):
+            c = np.array([x, y, 0]); an = np.linspace(0, 2 * np.pi, 25); z = PIVZ + .10 + d; O = np.array([[x + np.clip(1.5 * np.cos(a), -1, 1) * .13, (up + lo) / 2 + np.clip(1.5 * np.sin(a), -1, 1) * (up - lo) / 2 * .96, z] for a in an]); I = np.array([[x + .070 * np.cos(a), y + .070 * np.sin(a), z] for a in an])
+            for P in (np.array([O, I]), np.array([O - [0, 0, .010], O + [0, 0, .010]])): [M.grid('ug_cast', 'stress', P, np.broadcast_to([e + .5, 0.], P.shape[:2] + (2,)), flip=f) for f in (0, 1)]
+        for a in (-.12, -.06, .06, .12): plate('ug_cast', 'stress', (x + a, lo + .01, PIVZ + .01), (x + a, up - .01, PIVZ + .01), (x + a, up - .01, z1), (x + a, lo + .01, z1), e)
+        for yy in np.linspace(lo + .02, up - .02, 4):
+            for a in (-.10, .10): stube('ug_cast', [(x + a, yy, z1 - .02), (x + a, yy, z1 + .02)], .008, e - 0, 6)
+# ---------------------------------------------------------------- carburettor air: mouth from drawing 102-00009, duct behind it from the manual, figures 165 and 241 (e)
+AIR = 11
+def airduct():
+    import p51_lines as pl
+    cs, L = pl.MOUTH[-1]; h = np.array([(b, pl.thrust(cs) - d) for b, d in L]); loop = np.r_[h, h[-2:0:-1] * [-1, 1]]; ang = np.arange(len(loop)); m = np.array([0, loop[:, 1].mean()]); q = loop - m; box_ = lambda w, t: np.stack([np.clip(1.6 * q[:, 0] / 7.55, -1, 1) * w, np.clip(1.5 * q[:, 1] / abs(q[:, 1]).max(), -1, 1) * t], 1); rows = []
+    for fs, k, w, t, wl, up in ((-3, 0, 0, 0, m[1], 0), (0, .25, 7.4, 2.3, m[1] - .8, 0), (4, .6, 7.2, 2.4, m[1] - 1.8, 0), (9, 1, 6.8, 2.5, -20.8, 0), (20, 1, 6.2, 2.5, -21.6, 0), (34, 1, 5.4, 2.5, -22.2, 0), (46, 1, 4.6, 2.6, -22.8, 0), (52, 1, 4.2, 2.8, -23.0, .25), (56, 1, 4.0, 3.2, -22.6, .65), (58.6, 1, 3.8, 3.6, -21.2, 1.0), (58.8, 1, 3.7, 3.6, -19.6, 1.0)):
+        s_ = q * (1 - k) + (box_(w, t) if k else 0) * k; a = up * np.pi / 2; rows.append([(fs - p[1] * np.sin(a), p[0], wl + p[1] * np.cos(a)) for p in s_])
+    P = np.array([P3(r) for r in rows]); P = np.concatenate([P, P[:, :1]], 1); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P.mean(1), axis=0), axis=1))]
+    f = np.linspace(0, len(d) - 1, 46); i = np.minimum(f.astype(int), len(d) - 2); w = (f - i)[:, None, None]; Q = P[i] * (1 - w) + P[i + 1] * w; v = np.interp(f, np.arange(len(d)), d); [M.grid('airduct', 'flow', Q, np.stack(np.broadcast_arrays(AIR + .5, v[:, None], ), -1) * np.ones(Q.shape[:2] + (1,)), flip=b) for b in (0, 1)]
+    for r in (3, 5, 7): O = P[r]; M.tube('airduct', 'cast', O + (O - O.mean(0)) * .02, .006, seg=6, col=C(.45, .47, .42)) # joints
+    for s in (-1, 1): # filters on both sides behind the perforated panels, and their doors
+        for fs in (8, 11, 14, 17): a, b = P3([(fs, s * 7.2, -23.2), (fs + 2.4, s * 10.2, -18.4)]); M.box('airduct', 'cast', np.minimum(a, b), np.maximum(a, b), col=C(.50, .40, .20))
+        for fs in np.arange(7.6, 20.5, .8): M.tube('airduct', 'metal', P3([(fs, s * 10.4, -23.2), (fs, s * 10.4, -18.4)]), .0022, seg=5, col=STEEL)
+    M.tube('airduct', 'metal', P3([(2, -7.6, -19.6), (2, 7.6, -19.6)]), .006, seg=8, col=STEEL); a, b = P3([(2.0, -7, -20.6), (7.5, 7, -20.4)]); M.box('airduct', 'metal', np.minimum(a, b), np.maximum(a, b), col=C(.60, .62, .60)) # ram air gate, open
+    M.tube('airduct', 'metal', P3([(4, -7.9, -19.8), (30, -8.6, -19.5), (62, -12, -22), (84, -13, -20)]), .0045, seg=6, col=C(.62, .64, .62)) # rod to the cockpit lever
 if __name__ == '__main__':
+    undercarriage(Loaded(), {}); lean(M, None, 'ug_'); castings(); airduct(); M.parts = {k: v for k, v in M.parts.items() if v}
     engine(); pipes(); electrics(); frame(); tail(); mount(); cables(); M.save(RAW + 'inside.bin'); R = np.array(rivets, np.float32); open(HERE + '/../../game/models/inside_rivets.bin', 'wb').write(R.tobytes()); print(len(R), 'rivets')
-    rig.update(elev=[0, 13.5 * IN, Zs_(307.5)], rud=[0, .28, Zs_(326.5)], cranky=CRANKY, propy=PROPY, rod=ROD, throw=THROW, bore=BORE, cylz=CYLZ, gearz=Zs_(1.0), deck=ROD + THROW + .086, crown=.056, elements=2 * WB * WE + FB * FE + 22 * TE + 22); json.dump(rig, open(HERE + '/../../game/models/inside_rig.json', 'w'))
+    rig.update(elev=[0, 13.5 * IN, Zs_(307.5)], rud=[0, .28, Zs_(326.5)], cranky=CRANKY, propy=PROPY, rod=ROD, throw=THROW, bore=BORE, cylz=CYLZ, gearz=Zs_(1.0), deck=ROD + THROW + .086, crown=.056, elements=2 * WB * WE + FB * FE + 22 * TE + 37); json.dump(rig, open(HERE + '/../../game/models/inside_rig.json', 'w'))

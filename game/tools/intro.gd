@@ -2,7 +2,7 @@ extends Node3D
 ## Draws the frames of the moving intro from the models as they are now, so a better model gives a better intro: the airframe goes together element by
 ## element, then the engine, systems and pilot, then the skin closes over it. It fires, and the view runs down to one bullet at true scale.
 ## Argument: folder. tools/intro.py adds the name and makes the GIF; both read the beats from phases.json. Run by tools/logo.sh.
-const BEATS := {"frame": 20, "engine": 16, "systems": 14, "skin": 20, "alive": 7, "fire": 7, "dive": 13, "round": 24, "name": 22}
+const BEATS := {"frame": 20, "engine": 16, "systems": 18, "skin": 20, "alive": 7, "fire": 7, "dive": 13, "round": 24, "name": 22}
 var ghost: AircraftModel
 var whole: AircraftModel
 var edged: Array[ShaderMaterial] = []
@@ -34,11 +34,14 @@ func _ready() -> void:
 	for v in [Inside.STRESS, Inside.SYSTEMS, Inside.ENGINE]: w.show_view(v); w.update(sim, 0, sim.readings(0), 0.00001)
 	for k in w.m: w.m[k].visible = false; w.m[k].material_override = null
 	for list in [w.pistons, w.rods, w.gas, w.valves]: for q in list: q.visible = false
-	w.dark.visible = false; w.m["frame"].visible = true; w.rivets.visible = true; var real := sim.stress(0); var N := real.size() / 2; var E0: int = at.engine; var S0: int = at.systems
+	w.dark.visible = false; w.m["frame"].visible = true; w.m["tail"].visible = true; w.m["ug_cast"].visible = true; w.rivets.visible = true; var real := sim.stress(0); var N := real.size() / 2; var E0: int = at.engine; var S0: int = at.systems
 	for q in [["crank", Vector3(0, 0, -3.4), 0], ["gear", Vector3(0, 0, -3.0), 2], ["pinion", Vector3(0, 0, -3.2), 2], ["case", Vector3(0, -2.4, 0), 2], ["mount", Vector3(0, -2.6, 0), 1], ["bankA", Vector3(1.3, 2.2, 0), 6], ["bankB", Vector3(-1.3, 2.2, 0), 7], ["cam", Vector3(1.4, 2.4, 0), 8], ["cam2", Vector3(-1.4, 2.4, 0), 9], ["blower", Vector3(0, 2.2, 1.6), 9], ["wheel1", Vector3(0, 2.2, 1.6), 9], ["wheel2", Vector3(0, 2.2, 1.6), 9], ["intake", Vector3(0, 2.6, 0), 10]]: if w.m.has(q[0]): drop(w.m[q[0]], q[1], E0 + q[2])
+	for q in [["airduct", Vector3(0, -2.6, -0.6), 11], ["ecrank", Vector3(0, -2.0, 0), 13], ["ehorn", Vector3(0, 2.2, 0), 13], ["rcrank", Vector3(0, -2.0, 0), 13], ["erod", Vector3(0, -2.0, 0), 13], ["rrod", Vector3(0, -2.0, 0), 14]]: drop(w.m[q[0]], q[1], E0 + q[2])
+	for k: String in w.m: if k.begins_with("ug_") and k != "ug_cast": w.m[k].visible = true; drop(w.m[k], Vector3(0, -2.6, 0) if not k.ends_with("T") else Vector3(0, -1.8, 0.8), S0 + (1 if k.ends_with("L") else 2 if k.ends_with("R") else 3), 7) # wheels, folded away
 	for i in 6: for q in [w.pistons[i], w.rods[i]]: drop(q, Vector3(0, 2.4, 0), E0 + 3 + i / 2)
 	for q in [["tanks", Vector3(0, 3.0, 0), 2], ["tankL", Vector3(-1.4, 2.6, 0), 3], ["tankR", Vector3(1.4, 2.6, 0), 4], ["gear_", Vector3(0, -2.8, 0), 5]]: if w.m.has(q[0]): drop(w.m[q[0]], q[1], S0 + q[2])
 	for s in w.m["pipes"].mesh.get_surface_count(): w.m["pipes"].set_surface_override_material(s, edge_of(w.m["pipes"].get_active_material(s)))
+	w.m["cables"].set_surface_override_material(0, edge_of(w.m["cables"].get_active_material(0)))
 	var pipes: Array[ShaderMaterial] = edged.duplicate(); edged.clear(); var P: Array = AircraftModel.inner_data().parts; var C: Array = AircraftModel.inner_data().cells
 	ghost.inner.visible = true
 	for k in ghost.inner.get_child_count(): var c: Node3D = ghost.inner.get_child(k); if P[C[k].p].sys in ["armour", "glass", "panel", "sight", "radio", "battery"]: drop(c, Vector3(0, 2.6, 0), S0 + 5 + k % 4)
@@ -61,11 +64,15 @@ func _ready() -> void:
 		n = i; var tf := float(i) / BEATS.frame; var buf := PackedFloat32Array(); buf.resize(N * 2) # 1: the airframe, element by element from the middle outwards
 		for q in N:
 			var t := 0.0; if q < 648: var b := (q % 324) / 18; var k := q % 18; t = 0.62 * b / 18.0 + (0.0 if k < 4 else 0.07 if k < 6 else 0.14 if k < 12 else 0.24)
+			elif q >= 1130: t = 0.0 # mount and undercarriage come later, whole
+			elif q >= 1122: t = 0.86
+			elif q >= 792: var b := (q - 792) / 15; var c := b % 8 if b < 16 else b - 16; t = 0.62 + 0.024 * c + 0.004 * ((q - 792) % 15)
 			else: var b := (q - 648) / 12; var k := (q - 648) % 12; t = 0.05 + 0.60 * b / 12.0 + (0.0 if k < 4 else 0.12 if k < 8 else 0.22)
 			var age := (tf - t * 0.95) / 0.10; buf[q] = lerpf(1.02, real[q], clampf(age - 0.6, 0, 1)); buf[N + q] = -1.0 if age <= 0 else clampf(age, 0, 1)
 		w.data_from(buf); var inner_on: bool = i < at.alive
 		for d in drops: var t := ease_out(float(i - d[3] + 1) / d[4]); d[0].visible = i >= d[3] and inner_on; d[0].position = d[1] + d[2] * (1.0 - t)
-		w.m["pipes"].visible = i >= S0 and inner_on; for q in pipes: q.set_shader_parameter("cutz", lerpf(-3.6, 6.5, float(i - S0 + 1) / 8.0) if i < S0 + 8 else 100.0)
+		for k in ["pipes", "cables"]: w.m[k].visible = i >= S0 and inner_on
+		for q in pipes: q.set_shader_parameter("cutz", lerpf(-3.6, 6.5, float(i - S0 + 1) / 8.0) if i < S0 + 8 else 100.0)
 		var ts := float(i - at.skin + 1) / BEATS.skin; whole.visible = i >= at.skin; ghost.visible = inner_on; for q in edged: q.set_shader_parameter("cutz", lerpf(-3.7, 6.6, ts) if ts < 1 else 100.0) # 2: the skin
 		var front := lerpf(-3.7, 6.6, ts); for p in ["hood", "glass"]: whole.parts[p].visible = front > 2.4
 		blade += 0.0 if i < at.skin + 2 else 0.35 if i < at.alive else 0.62 if i < N0 else 0.0; for m in [whole]: m.parts["blades"].visible = i >= at.skin; m.parts["disc"].visible = false; m.turn("blades", -blade);

@@ -46,6 +46,8 @@
 
 **Version number:** project.godot, export_presets.cfg (twice), presence.gd, sim.cpp, package.json, PLAYER.txt, CHANGELOG.md.
 
+**Every release that changes what the aircraft looks like, inside or out:** add new groups of parts to `drops` in game/tools/intro.gd (a new mesh does not show up by itself), run `tools/logo.sh` to the end, look at the frames, and commit media/intro.gif with the release. Discord shows it when the game starts.
+
 **Logo and intro:** `tools/logo.sh` draws the logo of the version and the moving intro (media/intro.gif, 320 x 320, about 1 MB, 15 pictures a second; needs the Montserrat font and about 10 minutes without a graphics card). The intro uses the models as they are, so better parts show up by themselves. A new kind of part has to be added to the list of drops, and a new act to `BEATS`, in game/tools/intro.gd. The round is game/tools/round50.gd; release.sh runs it. Then push, so that Discord shows it.
 
 **Discord:** the presence uses Discord's local pipe. Keep an eye on the length limit of 128 characters a line, the limit of one update in 15 seconds, and the names in tools/cards.py, which must match `Presence.PICTURE`.

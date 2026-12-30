@@ -1,5 +1,7 @@
 class_name AircraftModel extends Node3D
 ## The visible P-51D: assembles the parts, moves them, tears them off and drives the cockpit.
+const LEG_IN := 0.117 ## how far the shock struts are in where the model is drawn: tools/models/p51_shape.py
+const TAIL_IN := 0.060
 const CG := Vector3(0, 0.356, 0) ## the reference line runs this far above the centre of gravity (cgBelow in data/p51d.js)
 const COCKPIT := Vector3(0, -0.21, 0.19) ## same as CKP in tools/models/p51_shape.py
 static var _mats := {}
@@ -54,7 +56,8 @@ func setup(player: bool, nose := Color(1, 1, 1)) -> void:
 		if f.begins_with("p51_") and f.ends_with(".res"):
 			var p := f.trim_prefix("p51_").trim_suffix(".res"); var m := _add(frame, "p51", p, _rig); if nose != Color(1, 1, 1): m.set_instance_shader_parameter("nose", nose)
 	if nose != Color(1, 1, 1): var sp: StandardMaterial3D = mats()["spinner"].duplicate(); sp.albedo_color = nose; var smi: MeshInstance3D = parts["spin"].get_child(0); smi.set_surface_override_material(0, sp)
-	for s in ["L", "R"]: var g: Node3D = parts["gear" + s]; var wh: Node3D = parts["wheel" + s]; wh.get_parent().remove_child(wh); wh.position -= g.position; g.add_child(wh)
+	for q in [["legL", "gearL"], ["legR", "gearR"], ["legT", "gearT"], ["lkUL", "gearL"], ["lkUR", "gearR"], ["lkDL", "legL"], ["lkDR", "legR"], ["wheelL", "legL"], ["wheelR", "legR"]]: # each hangs on the one before it
+		var c: Node3D = parts[q[0]]; c.get_parent().remove_child(c); c.position = c.get_meta("rest") - parts[q[1]].get_meta("rest"); c.set_meta("home", c.position); parts[q[1]].add_child(c)
 	parts["disc"].get_child(0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if player: _cockpit()
 
@@ -85,8 +88,14 @@ var roll := 0.0
 func pose(sf: PackedFloat32Array, dt: float, speed := 0.0, tempo := 1.0) -> void: ## aileron, elevator, rudder, flap, gear, rpm
 	turn("ailL", sf[0] * 0.26); turn("ailR", -sf[0] * 0.26); for f in ["flapL", "flapR"]: turn(f, sf[3] * 0.82)
 	var e := -sf[1] * (0.52 if sf[1] > 0 else 0.35); turn("elevL", e); turn("elevR", e); turn("rudder", sf[2] * 0.5)
-	var g := (1.0 - sf[4]) * 1.55; turn("gearL", -g); turn("gearR", -g); turn("gearT", (1.0 - sf[4]) * 1.5); for p in ["gearL", "gearR", "gearT"]: parts[p].visible = sf[4] > 0.02 and not broken.has(p)
-	for p in ["bays", "baydoors", "gearTdoors"]: if parts.has(p): parts[p].visible = sf[4] > 0.02
+	turn("gearL", (1.0 - sf[4]) * _rig.gearL.up); turn("gearR", (1.0 - sf[4]) * _rig.gearR.up); turn("gearT", (1.0 - sf[4]) * 1.5); for p in ["gearL", "gearR", "gearT"]: parts[p].visible = sf[4] > 0.02 and not broken.has(p)
+	for p in ["bays", "baydoorL", "baydoorR", "gearTdoors"]: if parts.has(p): parts[p].visible = sf[4] > 0.02
+	var ajar := smoothstep(0.0, 0.14, sf[4]) * (1.0 - smoothstep(0.86, 1.0, sf[4])) * 1.45; turn("baydoorL", ajar); turn("baydoorR", ajar) # open only while the wheels pass (manual p.139)
+	var three := sf.size() > 11; for i in 3: # shock struts, torque links and what is broken
+		var n: String = ["L", "R", "T"][i]; var push_ := (sf[6 + i] if three else LEG_IN if i < 2 else TAIL_IN) - (LEG_IN if i < 2 else TAIL_IN); var leg: Node3D = parts["leg" + n]
+		if i < 2: leg.position = leg.get_meta("home") + leg.get_meta("axis") * push_ * 1.034; var fold := asin(clampf((0.220 - push_) / 0.356, -1, 1)); turn("lkU" + n, fold); turn("lkD" + n, -fold)
+		else: var ax: Vector3 = leg.get_meta("axis"); leg.position = leg.get_meta("home") - ax * push_; leg.basis = Basis(ax, sf[2] * 0.105)
+		if three and sf[9 + i] > 1.5: parts["gear" + n].visible = false
 	spin = fposmod(spin + sf[5] * 0.479 / 60.0 * TAU * dt, TAU * 100.0); var sweep := sf[5] * 0.479 / 60.0 * TAU * dt; if dt <= 0.0: sweep = last_sweep
 	last_sweep = sweep; var blur := sweep > 0.03; turn("spin", -spin); parts["blades"].visible = not blur and not broken.has("nose"); parts["disc"].visible = blur and not broken.has("nose"); if not blur: turn("blades", -spin)
 	disc_mat.set_shader_parameter("spin", -spin); disc_mat.set_shader_parameter("sweep", sweep); if speed > 0.0: for w in ["wheelL", "wheelR"]: roll = fposmod(roll + speed / 0.343 * dt * 0.5, TAU); parts[w].basis = Basis(Vector3.RIGHT, -roll)
@@ -124,8 +133,9 @@ func restore() -> void:
 func debris(kind: int, side: int, from: int) -> Node3D:
 	var o := Node3D.new(); var names := []; var s := "L" if side < 0 else "R"
 	if kind == 3: names = ["nose", "spin", "blades"]; side = 0
-	var root: String = ["wing" + s, "tail" + s, "fin", "nose"][kind]
-	for i in range(from, 7 if kind == 0 else 0 if kind == 3 else 2): names.append("%s%d" % [root, i])
+	if kind == 4: names = ["gearT" if from == 1 else "gear" + s]
+	var root: String = ["wing" + s, "tail" + s, "fin", "nose", "gear"][kind]
+	for i in range(from, 7 if kind == 0 else 0 if kind >= 3 else 2): names.append("%s%d" % [root, i])
 	if kind == 0 and from <= 5: names.append("ail" + s)
 	if kind == 0 and from <= 2: names.append("flap" + s)
 	if kind == 1 and from == 0: names.append("elev" + s)

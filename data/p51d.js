@@ -40,11 +40,11 @@
       low: { k: 26.9, m0: 4, pCrit: 82800 }, high: { k: 21.3, m0: 1, pCrit: 45700 },
       ram: 0.80, altLoss: 0.045, switchUpHp: 40, frictionHp: 95, exhaustN: 0.45
     },
-    prop: { source: 'report (type); estimate (losses)', diameter: 3.404, z: -0.313, blades: 4, inertia: 95, profile: 0.885,
+    prop: { source: 'report (type); estimate (losses)', diameter: 3.404, z: -0.321, blades: 4, inertia: 95, profile: 0.885,
       tipM0: 0.90, tipLoss: 0.62, cpFine: 0.045, jWind: 1.05, tilt: 1.75 * D /* thrust line 1 deg 45 min nose down: NAA drawing 102-00001, sheet HG 470 */ },
-    gear: { source: 'manual figure 1 (places); estimate (springs)', time: 9,
-      wheels: [ { x: 0.72, y: -1.803, z: 1.654, k: 190000, c: 17000, brake: true }, { x: 0.72, y: 1.803, z: 1.654, k: 190000, c: 17000, brake: true },
-                { x: -4.40, y: 0, z: 0.454, k: 90000, c: 8000, tail: true } ],
+    gear: { source: 'manual figure 1 (places), p.129 (3 1/4 in of piston showing when loaded), p.157 (45 lb/sq in in the tyres); estimate (air spring, oil, tyre stiffness)', time: 9,
+      wheels: [ { x: 0.72, y: -1.803, z: 1.695, k: 640000, c: 5200, brake: true, air: 7400, stroke: 0.200, room: 0.220 }, { x: 0.72, y: 1.803, z: 1.695, k: 640000, c: 5200, brake: true, air: 7400, stroke: 0.200, room: 0.220 },
+                { x: -4.40, y: 0, z: 0.475, k: 260000, c: 4000, tail: true, air: 3000, stroke: 0.150, room: 0.170 } ],
       hard: [ [2.9, 0, -0.46], [-5.4, 0, -0.56], [0, -5.6, -0.18], [0, 5.6, -0.18], [0.5, 0, 0.52], [-1.2, 0, 0.77], [-0.8, 0, -1.27], [-5.9, 0, -2.12] ] },
     limits: { source: 'report', vne: 505 * 0.44704, gPos: 8, gNeg: -4, flapSpeed: [ [10, 400], [20, 275], [30, 225], [40, 180], [50, 165] ], gearSpeed: 170 * 0.44704 }
   };

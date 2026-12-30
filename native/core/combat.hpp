@@ -122,6 +122,9 @@ private:
       case Sys::ammo: if (out) e.guns[p.n].ammo = 0; break;
       case Sys::spar: case Sys::spar2: { const double z = std::fabs((q.z - c.a.z) - c.lean.z * (q.y - c.a.y)) / c.b.z; const bool top = (q.z - c.a.z) - c.lean.z * (q.y - c.a.y) < 0, rear = p.sys == Sys::spar2; const int b = Airframe::bayAt(q.y); a.frame.hurt(Airframe::wing(side, b, z > 0.68 ? (rear ? 2 : 0) + !top : 4 + rear), (z > 0.68 ? 0.24 : 0.05) * bite); left = 1; for (int j = 0; j < Airframe::WB; j++) for (int m = 0; m < 2; m++) left = std::min(left, std::max(0.02f, a.frame.left[Airframe::wing(side, j, m + 2 * rear)])); return; } // the caps carry the load, the web between them little
       case Sys::longeron: { const int b = Airframe::frameAt(99 - (q.x - 0.09) / 0.0254); a.frame.hurt(Airframe::body(b, (p.id[5] == 'u' ? 0 : 2) + side), 0.25 * bite); if (out) D.longerons++; break; }
+      case Sys::leg: if (a.gear < 0.5) a.frame.hurt(Airframe::leg(side, p.n), 0.16 * bite); break; // the wheels are in the wing: hits count while they are up
+      case Sys::tyre: if (a.gear < 0.5) a.flat[side] = true; break;
+      case Sys::duct: a.duct = std::max(0.25, a.duct - 0.06 * bite); break;
       case Sys::hydraulic: S.hydHole += 1.2e-5 * bite; if (out) S.hydPump = false; break;
     }
     S.bearing = std::max(0.0, S.bearing); for (auto &y : S.cyl) y.seal = std::max(0.0, y.seal); if (S.dead) { D.engine = 0; D.engineDead = true; }

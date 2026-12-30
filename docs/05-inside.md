@@ -4,7 +4,7 @@
 |---|---|---|
 | Engine | native/core/merlin.hpp | Gas in 12 cylinders by crank angle (steps of 4 degrees): valves, burning, heat to the walls, leaks |
 | Fluids | native/core/plant.hpp | Coolant, aftercooler, oil, fuel, hydraulics, oxygen, air through both blower stages |
-| Metal | native/core/airframe.hpp | 1,144 elements: spar caps, webs, skin strips, longerons, rivet rows. 120 times a second |
+| Metal | native/core/airframe.hpp | 1,159 elements: spar caps, webs, skin strips, longerons, rivet rows. 120 times a second |
 | Starting, electricity, governor | native/core/start.hpp | Firing beat by beat until the engine runs; battery, generator and loads; blade angle from oil pressure and speed (0.9.0) |
 | Picture | tools/models/p51_inside.py, game/scripts/inside.gd | Moving engine, pipes, tanks, ribs, stringers, 18,244 rivets. F4 |
 
@@ -32,6 +32,8 @@ Since 0.9.0 also: inner resistance of the battery, starter pull (900 Nm at the c
 Connecting rod length, valve flow areas, combustion share (0.90), spar caps, wing skin inboard of station 135, rivet spacing along the ribs, longeron and fuselage skin sizes, bearing wear, hydraulic cylinder volumes, accumulator size, pipe routes, outer shapes of engine castings. These are what further factory drawings should replace. Ribs, spar webs and the rivets along the spars are from the drawings since 0.7.0.
 
 Since 0.13.0 also: depth and width of the mount beams, its strength (12 g with full power and a hard turn at once), the mass that hangs on it (1,100 kg), heights and widths of the cable routes, crank radii, and that the elevator's "dual set" means two cables each way.
+
+Since 0.14.0 also: lengths, diameters and strength of the landing gear, its air spring and oil hole, tyre stiffness, the place of the pivot, and the duct behind the drawn mouth.
 
 ## Not simulated yet
 Stretch of the control cables, the elevator bobweight, fatigue, propeller damage, tank sloshing.

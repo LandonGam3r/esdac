@@ -17,7 +17,7 @@ func _ready() -> void:
 	for list in [w.pistons, w.rods, w.gas, w.valves]: for q in list: q.visible = true
 	m.parts["blades"].visible = true; w.rivets.visible = true; w.dark.visible = false; m.show_parts(sim.damage(0).parts)
 	var P: Array = AircraftModel.inner_data().parts; var C: Array = AircraftModel.inner_data().cells
-	for k in m.inner.get_child_count(): m.inner.get_child(k).visible = not P[C[k].p].sys in ["block", "bank", "blower", "carb", "mount", "coolant", "oil", "fuel", "fuel_line"]
+	for k in m.inner.get_child_count(): m.inner.get_child(k).visible = P[C[k].p].sys in AircraftModel.ALSO
 	var cam := Camera3D.new(); cam.near = 0.05; cam.fov = 26; add_child(cam); cam.make_current(); var off := Basis(Vector3.UP, deg_to_rad(yaw)) * Basis(Vector3.RIGHT, deg_to_rad(pitch)); cam.transform = Transform3D(off * Basis(Vector3.BACK, deg_to_rad(10.0 if yaw > 0 else -10.0)), AircraftModel.CG + Vector3(0, 0, 0.2) + off * Vector3(-0.3, 0.0, 26.8))
 	await get_tree().process_frame; Cutter.fit(cam, ["body", "spin", "wingL0", "wingL3", "wingL6", "wingR0", "wingR3", "wingR6", "tailL1", "tailR1", "fin1", "rudder", "blades"].map(func(p: String) -> Node: return m.parts[p]), Rect2(0.055, 0.055, 0.89, 0.79))
 	var l := CanvasLayer.new(); add_child(l); var c := Control.new(); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); l.add_child(c); var f := SystemFont.new(); f.font_names = ["Montserrat", "Barlow Condensed", "DejaVu Sans Condensed", "DejaVu Sans"]; f.font_weight = 800

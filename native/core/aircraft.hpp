@@ -40,11 +40,11 @@ enum class Crash { None, Ground, Nose, Wing, Hard, Sea, Exploded, Collision, Num
 
 class Aircraft {
 public:
-  AircraftData data; Controls ctl; Damage dmg; Readings out; std::vector<Section> sec; M3 R;
+  AircraftData data; Controls ctl; Damage dmg; Readings out; std::vector<Section> sec; M3 R; double strut[3] = {}, strutV[3] = {}; bool flat[3] = {}; // how far each shock strut is pressed in, and tyres that are shot through
   V3 pos{0, 0, -1000}, vel{100, 0, 0}, w; double q[4] = {1, 0, 0, 0};
   double mass, fuel[2], time = 0, rpm = 2700, gear = 0, flap = 0, defl[3] = {0, 0, 0}, alphaI = 0, coolantT = 100, oilT = 75; int blower = 0;
   bool burnFuel = true, heat = true, onGround = false, breakable = true; Crash crashed = Crash::None; GroundFn ground = [](double, double) { return 0.0; }; Weather wx; Rng rng;
-  Motor mot; Electric el; Plant sys; Airframe frame; bool torn = false; int tick = 0; // what flows, and what carries the load
+  Motor mot; Electric el; Plant sys; Airframe frame; bool torn = false; double duct = 1; int tick = 0; // duct: how much of the ram pressure still reaches the carburettor // what flows, and what carries the load
   struct Lost { int kind, side, from; }; std::vector<Lost> lost; std::vector<Airframe::Off> peeled; // parts that broke off this step
 
   explicit Aircraft(const AircraftData &d) : data(d) { build(); mass = d.gross; fuel[0] = fuel[1] = d.fuel / 2; }
@@ -55,9 +55,9 @@ public:
     pos = {north, east, -alt}; vel = {tas * std::cos(heading), tas * std::sin(heading), 0}; w = {};
     double c0 = std::cos(roll / 2), c1 = std::cos(pitch / 2), c2 = std::cos(heading / 2), n0 = std::sin(roll / 2), n1 = std::sin(pitch / 2), n2 = std::sin(heading / 2);
     q[0] = c0 * c1 * c2 + n0 * n1 * n2; q[1] = n0 * c1 * c2 - c0 * n1 * n2; q[2] = c0 * n1 * c2 + n0 * c1 * n2; q[3] = c0 * c1 * n2 - n0 * n1 * c2;
-    crashed = Crash::None; alphaI = 0; defl[0] = defl[1] = defl[2] = 0; for (auto &s : sec) { s.att = 1; s.cl = s.ind = 0; } gust = {}; out.valid = false; rot();
+    crashed = Crash::None; alphaI = 0; for (int i = 0; i < 3; i++) strut[i] = strutV[i] = 0; defl[0] = defl[1] = defl[2] = 0; for (auto &s : sec) { s.att = 1; s.cl = s.ind = 0; } gust = {}; out.valid = false; rot();
   }
-  void repair() { dmg = Damage(); torn = false; for (auto &s : sec) { s.skin = s.spar = 1; s.gone = false; } fuel[0] = fuel[1] = data.fuel / 2; mass = data.gross; coolantT = 100; oilT = 75; sys.reset(); mot = Motor(); el = Electric(); frame.reset(); lost.clear(); peeled.clear(); crashed = Crash::None; }
+  void repair() { dmg = Damage(); torn = false; duct = 1; for (bool &f : flat) f = false; for (auto &s : sec) { s.skin = s.spar = 1; s.gone = false; } fuel[0] = fuel[1] = data.fuel / 2; mass = data.gross; coolantT = 100; oilT = 75; sys.reset(); mot = Motor(); el = Electric(); frame.reset(); lost.clear(); peeled.clear(); crashed = Crash::None; }
   double fuelTotal() const { return fuel[0] + fuel[1]; }
 
   void step(double dt) {
@@ -97,7 +97,7 @@ public:
       else surface(s, u, v - swirl * s.wash, dR * data.vtail.eff * frame.ctl[2][s.index], 0.25 * std::fabs(dR), 0.01 * dR * dR, own(s, data.vtail.ar), Mach, dt);
     }
     const double CL = lift / std::max(1.0, qbar * wingArea), aiT = clampd(CL, -2.5, 2.5) / (PI * W.span * W.span / wingArea * W.oswald) * ge; alphaI += (aiT - alphaI) * std::min(1.0, dt * 25);
-    const auto &B = data.body; const double qs = 0.5 * air.rho * V, cda = B.cdA * (1 + waveDrag(Mach) / 0.012) + B.gearCdA * gear + (torn ? 0.55 : 0);
+    const auto &B = data.body; const double qs = 0.5 * air.rho * V, cda = B.cdA * (1 + waveDrag(Mach) / 0.012) + B.gearCdA * gear * (3 - frame.legOff[0] - frame.legOff[1] - frame.legOff[2]) / 3.0 + (torn ? 0.55 : 0);
     push({-qs * vb.x * cda, 0, 0}, {0, 0, 0.1 + 0.9 * gear * B.gearCdA / cda});
     push({0, -0.5 * air.rho * std::fabs(vb.y) * vb.y * B.sideArea * B.sideCd - qbar * 0.55 * (V > 1 ? vb.y / V : 0), -0.5 * air.rho * std::fabs(vb.z) * vb.z * 3.2}, {B.sideX, 0, 0});
     if (V > 1) { M.y += qbar * B.munkPitch * vb.z * vb.x / (V * V); M.z -= qbar * B.munkYaw * vb.y * vb.x / (V * V) + qbar * B.yawDamp * r / std::max(V, 20.0); }
@@ -134,7 +134,7 @@ private:
     const auto &v = data.vtail; for (int i = 0; i < 2; i++) { Section s{Section::VTail, 0, i, {v.x, 0, v.z - (i - 0.5) * v.span / 2}, {0, 1, 0}, v.area * (i ? 0.42 : 0.58), v.area / v.span, v.span / 4, v.inc, &data.vtail.foil}; s.wash = i ? 0.4 : 0.85; sec.push_back(s); }
   }
   double engine(double dt, double V, double Mach) {
-    const auto &E = data.engine; const double intake = air.p + E.ram * impactP(air.p, Mach), rr = rpm / 3000, want = ctl.throttle <= 0 ? 9 : (ctl.wep ? E.wepMap : lerpd(12, E.milMap, ctl.throttle));
+    const auto &E = data.engine; const double intake = air.p + E.ram * duct * impactP(air.p, Mach), rr = rpm / 3000, want = ctl.throttle <= 0 ? 9 : (ctl.wep ? E.wepMap : lerpd(12, E.milMap, ctl.throttle));
     struct Gp { double map, hp; }; auto gp = [&](const Blower &b) { Gp g; g.map = std::max(8.0, std::min(want, std::max(28 * intake / 101325, E.wepMap * intake / b.pCrit * std::pow(rr, 1.6)))); g.hp = b.k * (g.map - b.m0) * (1 - E.altLoss * clampd((intake - b.pCrit) / 30000, 0, 1)) * rr; return g; };
     const Gp lo = gp(E.low), hi = gp(E.high); if (!blower && hi.hp > lo.hp + E.switchUpHp && el.bus > 17) blower = 1; else if (blower && (lo.hp > hi.hp || el.bus < 14)) blower = 0; /* a solenoid shifts the blower: no current, no high gear */ const Gp g = blower ? hi : lo;
     double hp = g.hp - E.frictionHp * (1 - clampd((g.map - 9) / 12, 0, 1)) * (0.3 + rr * rr); const double all = cylinders(dt, g.map); const int plugs = !!(ctl.sw & MAGL) + !!(ctl.sw & MAGR); if (hp > 0) hp *= std::max(0.0, all) * (plugs == 1 ? 0.93 : 1) * ((ctl.sw & MIXRICH) ? 0.97 : 1);
@@ -199,13 +199,19 @@ private:
   V3 gustStep(double dt, double agl, double V) { const double L = std::min(530.0, 60 + agl), sg = wx.turbulence * std::exp(-agl / 2500), k = std::min(1.0, dt * std::max(V, 20.0) / L), n = std::sqrt(2 * k) * sg; gust.x += -gust.x * k + n * rng.n(); gust.y += -gust.y * k + n * rng.n(); gust.z += -gust.z * k + n * 0.7 * rng.n(); return gust; }
   void contact(double h, double gh) {
     onGround = false; if (h - gh > 12) return; auto world = [&](const V3 &r) { return pos + R.out(r); };
-    if (gear > 0.95) for (const auto &g : data.wheels) { const V3 r{g.x, g.y, g.z}, p = world(r); const double pen = p.z + ground(p.x, p.y); if (pen <= 0) continue; onGround = true; const V3 v = vel + R.out(w.cross(r)); if (v.z > 6.5 && !g.tail) { crashed = Crash::Hard; return; }
+    // each wheel hangs on a shock strut: air that is squeezed, and oil pressed through a small hole. The tyre is a spring of its own under it
+    const double dt = 1.0 / 240; for (int i = 0; i < 3; i++) { const auto &g = data.wheels[i]; if (gear < 0.95 || frame.legOff[i]) { strut[i] = strutV[i] = 0; continue; }
+      const V3 r{g.x, g.y, g.z}, p = world(r); const double pen = p.z + ground(p.x, p.y); const V3 v = vel + R.out(w.cross(r)); if (v.z > 9 && pen > 0) { crashed = Crash::Hard; return; }
+      const double kt = flat[i] ? g.k * 0.22 : g.k, m = g.tail ? 14 : 45; double N = 0; for (int q = 0; q < 2; q++) { const double h = dt / 2, s = strut[i], sv = strutV[i]; N = std::max(0.0, kt * (pen - s) + (pen > s ? 1500 * (v.z - sv) : 0)); const double air = g.air * std::pow(g.room / std::max(0.012, g.room - s), 1.2) + 2.5e6 * std::max(0.0, s - g.stroke), oil = (sv > 0 ? 1 : 3) * g.c * std::fabs(sv) + 1200; strutV[i] = (sv + h * (N - air) / m) / (1 + h * oil / m); strut[i] = s + strutV[i] * h; if (strut[i] < 0) strut[i] = strutV[i] = 0; }
+      if (N <= 0) { if (tick & 1) frame.stepLeg(i, 1.0 / 120, 0, 0, 0); continue; } onGround = true; const V3 r2{g.x, g.y, g.z - std::max(0.0, pen)};
       // tail wheel: 30 degrees of rudder turn it 6 (manual p.130). A roller on the elevator horn lets it swing free when the stick is well forward
       const double held = g.tail ? 1 - clampd((-defl[1] - 0.45) / 0.25, 0, 1) : 1, steer = g.tail ? defl[2] * data.ctl.rudder / 5 * held : 0, side = g.y > 0 ? 1 - std::max(0.0, -ctl.skew) : 1 - std::max(0.0, ctl.skew); // skew: how much more one wheel brakes, right is positive
-      const double N = std::max(0.0, g.k * pen + g.c * v.z), hd = std::atan2(R.m[3], R.m[0]) - steer, ch = std::cos(hd), sh = std::sin(hd), vl = v.x * ch + v.y * sh, vs = -v.x * sh + v.y * ch, fl = -N * (0.022 + (g.brake ? 0.42 * ctl.brake * side : 0)) * clampd(vl / 0.4, -1, 1);
+      const double hd = std::atan2(R.m[3], R.m[0]) - steer, ch = std::cos(hd), sh = std::sin(hd), vl = v.x * ch + v.y * sh, vs = -v.x * sh + v.y * ch, fl = -N * ((flat[i] ? 0.13 : 0.022) + (g.brake ? 0.42 * ctl.brake * side : 0)) * clampd(vl / 0.4, -1, 1);
       // a rolling tyre grips more the further it is turned from its path, up to about 9 degrees
-      const double fs = -N * (g.tail ? 0.6 * (0.05 + 0.95 * held) : 0.75) * std::tanh(vs / std::max(0.5, 0.11 * std::fabs(vl))); push(R.in({fl * ch - fs * sh, fl * sh + fs * ch, -N}), r); }
-    for (const V3 &r : data.hard) { if (std::fabs(r.y) > 5 && sec[(r.y > 0 ? data.wing.sections : 0) + data.wing.sections - 1].gone) continue; const V3 p = world(r); const double g = ground(p.x, p.y); if (p.z + g > 0) { crashed = g <= 0.01 ? Crash::Sea : r.x > 2 ? Crash::Nose : std::fabs(r.y) > 5 ? Crash::Wing : Crash::Ground; return; } }
+      const double fs = -N * (g.tail ? 0.6 * (0.05 + 0.95 * held) : 0.75) * std::tanh(vs / std::max(0.5, 0.11 * std::fabs(vl))); push(R.in({fl * ch - fs * sh, fl * sh + fs * ch, -N}), r2);
+      if (tick & 1 && breakable) { frame.stepLeg(i, 1.0 / 120, N, fs, fl); if (frame.legOff[i]) lost.push_back({4, i == 0 ? -1 : 1, i == 2 ? 1 : 0}); } }
+    const bool fell = frame.legOff[0] || frame.legOff[1];
+    for (const V3 &r : data.hard) { if (std::fabs(r.y) > 5 && sec[(r.y > 0 ? data.wing.sections : 0) + data.wing.sections - 1].gone) continue; const V3 p = world(r); const double g = ground(p.x, p.y); if (p.z + g > 0) { crashed = g <= 0.01 ? Crash::Sea : fell && gear > 0.9 ? Crash::Hard : r.x > 2 ? Crash::Nose : std::fabs(r.y) > 5 ? Crash::Wing : Crash::Ground; return; } }
   }
 };
 }

@@ -39,6 +39,14 @@ def _sections():
     return cubic(o, 5)
 FZ0 = cubic(FUS, 5); SEC = _sections(); _m = 41
 FZ = np.array([[r[0], r[1:1 + _m].max(), r[1 + _m], r[2 * _m], *[np.interp(r[0], FZ0[:, 0], FZ0[:, i]) for i in (4, 5)], r[1 + _m + int(np.argmax(r[1:1 + _m]))]] for r in SEC])
+def _nose():
+    from scipy.interpolate import PchipInterpolator as Pchip
+    o = []
+    for cs in p51_lines.COWL_CS[:10:-1]:
+        pts, t, b = p51_lines.cowl(cs); P = dict(pts)
+        if cs == -5.9375: w = p51_lines.thrust(cs); P = {k: v for k, v in P.items() if k > w - 13.2}; P.update({w - 13.5: 6.86, w - 14: 5.0, w - 14.69: 2.5}); b = w - 14.92 # the same section, closed along the upper lip
+        P[t] = P[b] = 0.; ys = np.array(sorted(P)); g = Pchip(ys, np.array([P[y] for y in ys]) ** 2); yy = b + (t - b) * (1 - np.cos(np.linspace(0, np.pi, 400))) / 2; c = np.c_[np.sqrt(np.maximum(g(yy), 0)), yy][::-1]; L = np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))]; q = np.linspace(0, L[-1], _m); o.append(np.c_[np.interp(q, L, c[:, 0]) * IN, np.interp(q, L, c[:, 1]) * IN, np.full(_m, Zs_(cs))])
+    return np.array(o)
 def ring(row):
     """right half of a fuselage section from top (0) to bottom, at the place of this row"""
     z = row[0]; i = int(np.clip(np.searchsorted(SEC[:, 0], z) - 1, 0, len(SEC) - 2)); a, b = SEC[i], SEC[i + 1]; q = a + (b - a) * np.clip((z - a[0]) / (b[0] - a[0]), 0, 1); return np.c_[q[1:1 + _m], q[1 + _m:], np.full(_m, z)]
@@ -69,6 +77,71 @@ WIN = dict(fl=(-.165, 20.6 * IN, Zs_(97.7)), fr=(.165, 20.6 * IN, Zs_(97.7)), tl
 HOOD = [(Zs_(f), w, t * IN) for f, w, t in ((116.5, .345, 31.3), (122.4, .356, 33.5), (131, .362, 35.2), (139.5, .360, 35.85), (149, .345, 35.4), (159.6, .312, 34.0), (169, .255, 31.2), (177.4, .180, 28.1), (185.6, .085, 23.8), (188.5, .03, 22.3))]
 CKP = np.array([0, -.21, .19])   # where the cockpit parts sit in the aircraft
 GUNS = [b / 217.2 for b in (79.123, 87.091, 95.076)]   # figure 435
+class Skin:
+    """draws the undercarriage for the outside view; p51_inside.py has another one that colours the same parts by stress"""
+    def __init__(s, M): s.M = M
+    def tube(s, part, mat, el, pts, r, seg=12): s.M.tube(part, mat, pts, r, seg)
+    def lathe(s, part, mat, el, prof, axis, at, seg=24):
+        prof = np.asarray(prof, float); a = np.linspace(0, 2 * np.pi, seg + 1); c, n = np.cos(a), np.sin(a); P = np.array([np.stack({'z': (r * c, r * n, np.full_like(a, l)), 'y': (r * n, np.full_like(a, l), r * c), 'x': (np.full_like(a, l), r * c, r * n)}[axis], -1) + at for r, l in prof]); s.M.grid(part, mat, P, np.stack(np.broadcast_arrays(a / 6.283 * 14, np.linspace(0, 1, len(prof))[:, None]), -1), flip=False)
+    def quad(s, part, mat, el, *q, uv=((0, 1), (1, 1), (1, 0), (0, 0))): s.M.quad(part, mat, *q, uv=uv)
+PIVZ, RAKE, STRETCH = -.42, 14.8 * D, 1.034 # the pivot lies behind the leading edge and the leg leans forward to the wheel, station and height of which are known (e)
+LEG_IN, TAIL_IN = .117, .060 # how far the struts are in when these shapes are drawn: at rest, loaded
+def undercarriage(T, rig):
+    """parts catalogue AN 01-60JE-4 figures 15, 16 and 19, manual figures 123, 126 and 128. Wheel sizes are given; lengths and diameters of the leg are read by eye (e). gear = fixed to the pivot, leg = slides, lk = torque links"""
+    for s, N in ((1, 'R'), (-1, 'L')):
+        x, y, z = s * 1.80, Y0 + 1.80 * np.tan(DI) - .06, PIVZ; g, l = 'gear' + N, 'leg' + N; e = lambda k: (6 if s > 0 else 0) + k; rig[g] = dict(p=[x * .985, y, z], a=[0, 0, s]); rig[l] = dict(p=[x * .985, y, z], a=[1, 0, 0], parent=g)
+        T.lathe(g, 'gearpaint', e(4), [(.0, z - .055), (.060, z - .055), (.066, z - .045), (.066, z + .02), (.054, z + .03), (.054, z + .17), (.046, z + .175), (.046, z + .20), (.0, z + .20)], 'z', (x * .985, y, 0)) # pivot shaft: runs aft into the casting on the spar
+        for a in np.linspace(0, 2 * np.pi, 17)[:-1]: T.tube(g, 'steel', e(4), [(x * .985 + .046 * np.cos(a), y + .046 * np.sin(a), z + .176), (x * .985 + .046 * np.cos(a), y + .046 * np.sin(a), z + .198)], .005, 5) # its splines
+        T.tube(g, 'gearpaint', e(5), [(x * .985, y, z + .186), (x * .985 - s * .06, y + .075, z + .186), (x * .985 - s * .10, y + .090, z + .186)], [.030, .022, .018], 10); T.tube(g, 'steel', e(5), [(x * .985 - s * .10, y + .090, z + .150), (x * .985 - s * .10, y + .090, z + .225)], .013, 10) # arm that turns it, and the lock pin
+        T.lathe(g, 'gearpaint', e(0), [(0, y + .075), (.040, y + .075), (.052, y + .068), (.063, y + .050), (.063, y - .075), (.056, y - .095), (.053, y - .11), (.053, -1.115), (.060, -1.125), (.060, -1.165), (.054, -1.175), (.054, -1.205), (.0585, -1.207), (.0585, -1.235), (.046, -1.236)], 'y', (x, 0, z)) # outer cylinder with its packing nut
+        for a in range(8): q = a * np.pi / 4; T.tube(g, 'gearpaint', e(0), [(x + .058 * np.cos(q), -1.208, z + .058 * np.sin(q)), (x + .058 * np.cos(q), -1.234, z + .058 * np.sin(q))], .006, 5)
+        for q in (y - .03, y + .02): T.tube(g, 'steel', e(4), [(x - .075, q, z), (x + .075, q, z)], .010, 6) # clevis bolts through strut and pivot shaft
+        T.tube(g, 'steel', e(0), [(x + s * .03, y + .07, z - .03), (x + s * .03, y + .105, z - .03)], .008, 8) # air valve
+        T.tube(g, 'dark', None, [(x - s * .02, y - .02, z - .070), (x - s * .02, -.90, z - .064), (x - s * .01, -1.18, z - .072), (x - s * .01, -1.30, z - .115), (x - s * .02, -1.42, z - .080)], .006, 6) # brake line, with slack for the travel
+        T.tube(l, 'steel', e(1), [(x, -1.05, z), (x, -1.32, z)], .0445, 20); T.lathe(l, 'gearpaint', e(1), [(.0445, -1.315), (.062, -1.322), (.064, -1.345), (.064, -1.405), (.050, -1.425), (.0, -1.43)], 'y', (x, 0, z)) # polished piston, collar of the fork
+        T.tube(l, 'gearpaint', e(1), [(x, -1.37, z), (x + s * .012, -1.43, z - .006), (x + s * .012, -1.50, z - .018), (x - s * .005, -1.565, z - .028), (x - s * .030, -1.60, z - .030)], [.050, .052, .050, .048, .050], 14) # half fork, outside the wheel
+        T.lathe(l, 'gearpaint', e(1), [(0, s * .0), (.060, 0), (.066, -s * .012), (.066, -s * .028), (.0, -s * .028)], 'x', (x - s * .010, -1.60, z - .030)); T.tube(l, 'steel', e(3), [(x - s * .03, -1.60, z - .03), (x - s * .27, -1.60, z - .03)], [.032, .024], 14) # flange with its bolts, axle
+        for a in range(8): q = a * np.pi / 4 + .2; T.tube(l, 'steel', e(3), [(x + s * .0, -1.60 + .052 * np.sin(q), z - .03 + .052 * np.cos(q)), (x - s * .044, -1.60 + .052 * np.sin(q), z - .03 + .052 * np.cos(q))], .006, 6)
+        T.tube(l, 'steel', e(1), [(x + s * .012, -1.455, z - .075), (x + s * .012, -1.455, z - .045)], .012, 10) # roller for the up-latch
+        # torque links, hinged at A on the cylinder and B on the fork; the game folds them
+        A, B, L = np.array([x, -1.145, z + .068]), np.array([x, -1.365, z + .072]), .178
+        for nm, c in (('lkU', A), ('lkD', B)):
+            T.lathe(g if nm == 'lkU' else l, 'gearpaint', e(2), [(0, -.040), (.016, -.040), (.016, .040), (0, .040)], 'x', c, 12); T.tube(g if nm == 'lkU' else l, 'gearpaint', e(0) if nm == 'lkU' else e(1), [c - [0, 0, .02], c], .018, 8); rig[nm + N] = dict(p=c.tolist(), a=[1, 0, 0], parent=g if nm == 'lkU' else l)
+            for w0 in (-.032, .032): T.tube(nm + N, 'gearpaint', e(2), [c + [w0, 0, 0], c + [w0 * .30, 0, L]], [.012, .009], 8) # drawn straight aft
+            T.tube(nm + N, 'gearpaint', e(2), [c + [-.021, 0, L * .45], c + [.021, 0, L * .45]], .007, 6); T.tube(nm + N, 'steel', e(2), [c + [-.022, 0, L], c + [.022, 0, L]], .008, 8)
+        # wheel: tyre 27 in with its tread, ten-spoke hub, brake drum
+        wh = 'wheel' + N; c = np.array([x - s * .155, -1.60, z - .03]); rig[wh] = dict(p=c.tolist(), a=[1, 0, 0], parent=l); r = .343
+        T.lathe(wh, 'tyre', None, [(.20, -.105), (.255, -.115), (.310, -.100), (r - .006, -.060), (r - .002, -.03), (r - .002, .03), (r - .006, .060), (.310, .100), (.255, .115), (.20, .105)], 'x', c, 48)
+        for a in range(40): # diamond tread blocks, two rows and the shoulders
+            q = a * 2 * np.pi / 40
+            for row, w0 in ((0, -.028), (1, .028), (1, -.074), (0, .074)): t = q + row * np.pi / 40; rr = r - .001 if abs(w0) < .05 else r - .013; T.quad(wh, 'tyre', None, *[c + [w0 + dx, (rr + .006) * np.cos(t + da), (rr + .006) * np.sin(t + da)] for dx, da in ((-.022, 0), (0, -.055), (.022, 0), (0, .055))])
+        for sg in (1, -1):
+            T.lathe(wh, 'hub', None, [(.205, sg * .080), (.196, sg * .100), (.186, sg * .092), (.165, sg * .060)], 'x', c, 32); T.lathe(wh, 'hub', None, [(.062, sg * .055), (.060, sg * .085), (.045, sg * .094), (0, sg * .094)], 'x', c, 20); T.lathe(wh, 'dark', None, [(.170, sg * .038), (.0, sg * .038)], 'x', c, 24)
+            for a in range(10): q = a * 2 * np.pi / 10; d = np.array([0, np.cos(q), np.sin(q)]); T.tube(wh, 'hub', None, [c + d * .055 + [sg * .070, 0, 0], c + d * .175 + [sg * .060, 0, 0]], [.017, .012], 8)
+        # fairing on the outer side, held by two links
+        F = [(x + s * .085, yy, z + zz) for yy, zz in ((-1.30, -.22), (-1.30, .20), (y + .02, .30), (y + .02, -.30))]; I = [(a - s * .006, b, c_) for a, b, c_ in F]; T.quad(g, 'wing', None, *F[::(1 if s > 0 else -1)], uv=((.02, .90), (.09, .90), (.09, .80), (.02, .80))); T.quad(g, 'gearpaint', None, *I[::(-1 if s > 0 else 1)])
+        for yy in (-.86, -1.10): T.tube(g, 'gearpaint', None, [(x, yy, z - .02), (x + s * .080, yy - .02, z - .06)], .008, 6); T.tube(g, 'gearpaint', None, [(x, yy, z + .02), (x + s * .080, yy - .02, z + .08)], .008, 6)
+        for zz in (-.12, .0, .10): T.tube(g, 'gearpaint', None, [(x + s * .077, y - .02, z + zz * 1.3), (x + s * .077, -1.28, z + zz)], .006, 4)
+    # tail wheel: strut with its steering post, fork on both sides, tyre 12.5 x 4.5
+    g, l = 'gearT', 'legT'; rig[g] = dict(p=[0, .0, 4.11], a=[1, 0, 0]); c = np.array([0, -.65, 4.405]); u = np.array([0, -.425 + .02, 4.32 - 4.11]); u = u / np.linalg.norm(u); P = lambda t: np.array([0, -.02, 4.11]) + u * t; rig[l] = dict(p=[0, -.02, 4.11], a=u.tolist(), parent=g); rig['tail_axis'] = u.tolist()
+    T.tube(g, 'gearpaint', 12, [P(-.03), P(.0), P(.02), P(.24), P(.26), P(.285)], [.030, .044, .046, .046, .050, .050], 18); T.tube(g, 'gearpaint', 12, [(-.075, -.02, 4.11), (.075, -.02, 4.11)], .020, 12); T.tube(g, 'gearpaint', 14, [P(.05) + [0, 0, .04], P(.05) + [0, .06, .10]], [.018, .012], 8)
+    for s in (1, -1): T.tube(g, 'gearpaint', 14, [P(.10) + [s * .04, 0, 0], P(.10) + [s * .10, 0, 0]], .012, 8) # steering arms
+    T.tube(l, 'steel', 12, [P(.22), P(.40)], .033, 16); T.lathe(l, 'gearpaint', 13, [(0, -.418), (.052, -.418), (.056, -.432), (.050, -.455), (0, -.46)], 'y', (0, 0, P(.42)[2]), 16)
+    for s in (1, -1): T.tube(l, 'gearpaint', 13, [P(.42), P(.45) + [s * .058, 0, .012], (s * .074, -.54, 4.375), (s * .070, -.655, 4.405)], [.030, .024, .020, .024], 10)
+    T.tube(l, 'steel', 13, [(-.085, -.65, 4.405), (.085, -.65, 4.405)], .012, 10)
+    T.lathe(l, 'tyre', None, [(.075, -.034), (.105, -.050), (.140, -.046), (.156, -.030), (.159, -.018), (.150, -.010), (.150, .010), (.159, .018), (.156, .030), (.140, .046), (.105, .050), (.075, .034)], 'x', c, 32) # channel tread
+    for sg in (1, -1): T.lathe(l, 'hub', None, [(.080, sg * .030), (.070, sg * .036), (.030, sg * .030), (.026, sg * .044), (0, sg * .044)], 'x', c, 20)
+def lean(M, rig, pre=''):
+    """leans the main legs forward about their pivots, and finds the one turn that lays them flat in the wing with the wheel behind the leading edge"""
+    c, n = np.cos(RAKE), np.sin(RAKE); R = np.array([[1, 0, 0], [0, c, -n], [0, n, c]]); R = R if (R @ [0, -1, 0])[2] < 0 else R.T
+    for N, s in (('R', 1), ('L', -1)):
+        O = np.array([0, Y0 + 1.80 * np.tan(DI) - .06, PIVZ]); f = lambda p: ((np.asarray(p, float) - O) * [1, STRETCH, 1]) @ R.T + O; mine = [k + N for k in ('gear', 'leg', 'lkU', 'lkD', 'wheel')]
+        for k in M.parts:
+            if k[0].removeprefix(pre) in mine and k[0].startswith(pre): M.parts[k] = [(f(p).astype(np.float32), (n_ @ R.T).astype(np.float32), u, i, cc) for p, n_, u, i, cc in M.parts[k]]
+        if rig is None: continue
+        for k in mine: rig[k]['p'] = f(rig[k]['p']).tolist()
+        rig['leg' + N]['a'] = (R @ [0, 1, 0]).tolist(); P = np.array(rig['gear' + N]['p']); d = np.array(rig['wheel' + N]['p']) - P; d = d / np.linalg.norm(d); x = np.array([1., 0, 0]); be = 0.5 * D; ta = np.arcsin(d @ x * s) - be; to = np.array([-np.sin(ta), -s * np.cos(ta), 0]); d2 = np.array([-s * np.cos(be), -np.sin(be), .02]); d2 = d2 / np.linalg.norm(d2) # the leg about level; the wheel tilts to suit the wing
+        fr = lambda a, b: np.stack([a, (b - (a @ b) * a) / np.linalg.norm(b - (a @ b) * a), np.cross(a, (b - (a @ b) * a) / np.linalg.norm(b - (a @ b) * a))], 1); T = fr(d2, to) @ fr(d, x).T; th = np.arccos((np.trace(T) - 1) / 2); ax = np.array([T[2, 1] - T[1, 2], T[0, 2] - T[2, 0], T[1, 0] - T[0, 1]]) / (2 * np.sin(th)); rig['gear' + N].update(a=ax.tolist(), up=float(th))
 def build():
     M = Mesh(); rig = {}
     # ---- fuselage
@@ -87,7 +160,7 @@ def build():
         for z, w, t, b in R: a = np.linspace(a0, a1, seg + 1); c, s = np.cos(a), np.sin(a); P.append(np.c_[w * np.sign(c) * np.abs(c) ** (2 / ex), (t + b) / 2 + (t - b) / 2 * np.sign(s) * np.abs(s) ** (2 / ex), np.full(seg + 1, z)])
         P = np.array(P); M.grid(part, mat, P, uvf(P) if uvf else np.stack([P[..., 2], P[..., 1]], -1) * .3, flip=flip); return P
     fu = lambda P: np.stack([(P[..., 2] + 3.35) * FPX / FW, (4.66 + (P[..., 0] * .35 + .15)) * FPX / FH], -1)
-    TY = -.043; loft('spin', 'spinner', [(Zs_(f), r, TY + r, TY - r) for f, r in ((-33, .004), (-32.4, .058), (-31, .114), (-26.3, .200), (-18.9, .277), (-11.6, .329), (-6.6, .352))], 32, lambda P: np.stack([P[..., 0] + .5, P[..., 1] + .5], -1), 2, k=4)
+    TY = -1.37 * IN; loft('spin', 'spinner', [(Zs_(f), r, TY + r, TY - r) for f, r in ((-33, .004), (-32.4, .058), (-31, .114), (-26.3, .200), (-18.9, .277), (-11.6, .329), (-7.95, .3535))], 32, lambda P: np.stack([P[..., 0] + .5, P[..., 1] + .5], -1), 2, k=4)
     # belly scoop with lip, dark mouth and exit, outline from figure 2
     def scoop(mat, rows, seg, flip, ex=2.75):
         R = cubic(rows, 4); P = []
@@ -96,8 +169,14 @@ def build():
     scoop('fus', p51_lines.SCOOP, 36, True); f, w, t, b, k = p51_lines.SCOOP[0]; scoop('dark', [(f, w, t, b, k), (f + 2, w - .5, t - .3, b + .3, k), (f + 16, w - 1.2, t + 1.5, b + .4, k)], 36, False); M.quad('body', 'mesh', *[(x, y, Zs_(145)) for x, y in ((-.30, -42 * IN), (.30, -42 * IN), (.30, -34.5 * IN), (-.30, -34.5 * IN))])
     loft('body', 'dark', [(Zs_(190), .27, -26 * IN, -37 * IN), (Zs_(205), .285, -22 * IN, -34.4 * IN)], 24, None, 3.2, flip=False)
     M.box('radflap', 'wing', (-.27, -.895, Zs_(205)), (.27, -.882, Zs_(222))); rig['radflap'] = dict(p=[0, -.885, Zs_(205)], a=[1, 0, 0])
-    # carburettor intake under the spinner
-    M.tube('body', 'dark', [(0, -.452, Zs_(-7.6)), (0, -.46, Zs_(2))], [.066, .06], 16)
+    # front of the cowl and the carburettor intake: drawing 102-00009
+    N = _nose(); na = np.concatenate([np.zeros((len(N), 1)), np.cumsum(np.linalg.norm(np.diff(N, axis=1), axis=2), 1)], 1); IL = lambda L, cs: np.array([(b * IN, (p51_lines.thrust(cs) - d) * IN, Zs_(cs)) for b, d in L])
+    def even(L, n=33): d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]; q = np.linspace(0, d[-1], n); return np.stack([np.interp(q, d, L[:, k]) for k in range(3)], 1)
+    D_ = np.array([even(IL(L, cs)) for cs, L in p51_lines.MOUTH]); back = [D_[-1]]
+    for fs, k, dy in ((3, .94, -.01), (12, .86, -.05)): q = D_[-1] - D_[-1].mean(0); back.append(q * [k, k, 0] + D_[-1].mean(0) * [1, 1, 0] + [0, dy, Zs_(fs)])
+    for sd in (1, -1):
+        P = N * [sd, 1, 1]; M.grid('body', 'fus', P, np.stack([(P[..., 2] + 3.35) * FPX / FW, (na + (.03 if sd > 0 else 2.33)) * FPX / FH], -1), flip=sd < 0); M.grid('body', 'rib', D_ * [sd, 1, 1], np.zeros(D_.shape[:2] + (2,)), flip=sd > 0); B = np.array(back) * [sd, 1, 1]; M.grid('body', 'dark', B, np.zeros(B.shape[:2] + (2,)), flip=sd > 0); W = np.array([B[-1], B[-1] * [0, 1, 1]]); M.grid('body', 'mesh', W, np.zeros((2, W.shape[1], 2)), flip=sd > 0)
+        F_ = np.array([N[0] * [sd, 1, 1], N[0] * [.90 * sd, .90, 1] + [0, .1 * TY, .012]]); M.grid('body', 'dark', F_, np.zeros((2, _m, 2)), flip=sd > 0)
     EY = .095
     for s in (1, -1):
         for i in range(6): z = Zs_(13) + i * .188; x = fus_x(z, EY); M.tube('body', 'exhaust', [(s * (x - .05), EY, z), (s * (x + .045), EY + .003, z + .02), (s * (x + .085), EY, z + .10)], [.030, .032, .026], 9, 3., cap=False); M.tube('body', 'dark', [(s * (x + .055), EY + .002, z + .03), (s * (x + .084), EY, z + .098)], [.022, .023], 8, 3.)
@@ -150,20 +229,13 @@ def build():
     fr = lambda a, b, r=.013: M.tube('body', 'frame', [A[a], A[b]], r, 6); [fr(*k) for k in (('fl', 'tl'), ('fr', 'tr'), ('tl', 'tr'), ('fl', 'fr'), ('tl', 'ul'), ('tr', 'ur'), ('ul', 'sl'), ('ur', 'sr'), ('fl', 'sl'), ('fr', 'sr'))]
     M.tube('body', 'steel', [(0, .53, Zs_(203)), (0, .97, Zs_(204))], [.010, .006], 6); M.tube('body', 'steel', [(0, .95, Zs_(204)), (0, 1.74, Zs_(316))], .0022, 4)
     # ---- undercarriage
+    undercarriage(Skin(M), rig); lean(M, rig)
     for s, N in ((1, 'R'), (-1, 'L')):
-        x, y, z = s * 1.80, Y0 + 1.80 * np.tan(DI) - .06, -.63; g = 'gear' + N; rig[g] = dict(p=[x * .985, y, z], a=[0, 0, s]); M.tube(g, 'gearpaint', [(x, y, z), (x, -1.05, z - .015)], [.058, .055], 14); M.tube(g, 'steel', [(x, -1.05, z - .015), (x, -1.35, z - .02)], .040, 12); M.tube(g, 'gearpaint', [(x, -1.31, z - .02), (x, -1.45, z - .025), (x - s * .02, -1.59, z - .03)], [.05, .055, .045], 10); M.tube(g, 'steel', [(x, -1.60, z - .03), (x - s * .20, -1.60, z - .03)], .035, 10)
-        for a in (-1.01, -1.33): M.tube(g, 'gearpaint', [(x, a, z + .05), (x, -1.17, z + .15)], [.018, .014], 6)
-        M.tube(g, 'dark', [(x + s * .05, y - .05, z + .04), (x + s * .06, -1.03, z + .05), (x - s * .02, -1.43, z + .07)], .008, 5)
-        wh = 'wheel' + N; c = np.array([x - s * .155, -1.60, z - .03]); rig[wh] = dict(p=c.tolist(), a=[1, 0, 0], parent=g); r = .343; pr = [(-.105, .20), (-.115, .255), (-.100, .310), (-.060, r - .004), (0, r), (.060, r - .004), (.100, .310), (.115, .255), (.105, .20)]; an = np.linspace(0, 2 * np.pi, 33); P = np.array([[c + [o, q * np.cos(a), q * np.sin(a)] for a in an] for o, q in pr]); M.grid(wh, 'tyre', P, np.stack(np.broadcast_arrays(an / 6.283 * 14, np.linspace(0, 1, 9)[:, None]), -1), flip=True)
-        for o, sg in ((.088, 1), (-.088, -1)):
-            P = np.array([[c + [o - sg * d, q * np.cos(a), q * np.sin(a)] for a in an] for d, q in ((-.012, .205), (.0, .19), (.03, .16), (.028, .07), (-.01, .05), (-.012, .0))]); M.grid(wh, 'hub', P, np.stack([P[..., 1], P[..., 2]], -1) + .5, flip=sg > 0)
-        dz = [-.30, .30]; M.quad(g, 'wing', *[(x + s * (.085 if k in (0, 3) else .085), yy, z + zz) for k, (yy, zz) in enumerate(((-1.30, -.22), (-1.30, .20), (y + .02, .30), (y + .02, -.30)))][::(1 if s > 0 else -1)], uv=((.02, .90), (.09, .90), (.09, .80), (.02, .80))); M.quad(g, 'gearpaint', *[(x + s * .080, yy, z + zz) for yy, zz in ((-1.30, -.22), (-1.30, .20), (y + .02, .30), (y + .02, -.30))][::(-1 if s > 0 else 1)])
         # wheel bays, seen when the gear is down
         for e0, e1, c0, c1 in ((.055, .165, .20, .60), (.165, .335, .20, .42)):
             P = np.array([[wing_pt(wing(s, e), np.array(c), -1) + [0, -.004, 0] for c in np.linspace(c0, c1, 6)] for e in np.linspace(e0, e1, 5)]); M.grid('bays', 'bay', P, P[..., [0, 2]], flip=(s < 0))
-        P = np.array([[wing_pt(wing(s, e), np.array(c), -1) + [0, -.006, 0] for c in np.linspace(.20, .60, 6)] for e in np.linspace(.055, .165, 4)]); hx = P[0, :, :].copy(); O = P - P[0]; Q = P[0][None] + np.stack([O[..., 0] * .12, -np.abs(O[..., 0]) * .98, O[..., 2]], -1); M.grid('baydoors', 'wing', Q, wing_uv(P, -1), flip=(s > 0)); M.grid('baydoors', 'gearpaint', Q + [s * -.012, 0, 0], P[..., [0, 2]], flip=(s < 0))
-    g = 'gearT'; rig[g] = dict(p=[0, .0, 4.11], a=[1, 0, 0]); M.tube(g, 'gearpaint', [(0, -.02, 4.11), (0, -.275, 4.28), (0, -.425, 4.32)], [.035, .032, .028], 10); [M.tube(g, 'gearpaint', [(0, -.405, 4.32), (s * .055, -.485, 4.36), (s * .055, -.655, 4.40)], .016, 7) for s in (1, -1)]; c = np.array([0, -.65, 4.405]); an = np.linspace(0, 2 * np.pi, 25); P = np.array([[c + [o, q * np.cos(a), q * np.sin(a)] for a in an] for o, q in ((-.03, .05), (-.042, .09), (-.032, .145), (0, .157), (.032, .145), (.042, .09), (.03, .05))]); M.grid(g, 'tyre', P, np.stack(np.broadcast_arrays(an, np.linspace(0, 1, 7)[:, None]), -1), flip=True)
-    for s in (1, -1): M.quad(g + 'doors', 'wing', *[(s * (.12 + .02 * (yy < -.5)), yy, zz) for yy, zz in ((-.62, 3.86), (-.58, 4.56), (-.40, 4.62), (-.44, 3.84))][::(1 if s > 0 else -1)], uv=((.02, .9), (.09, .9), (.09, .8), (.02, .8)))
+        P = np.array([[wing_pt(wing(s, e), np.array(c), -1) + [0, -.006, 0] for c in np.linspace(.20, .60, 6)] for e in np.linspace(.055, .165, 4)]); Q = P; bd = 'baydoor' + N; rig[bd] = dict(p=P[0].mean(0).tolist(), a=[0, 0, -s]); M.grid(bd, 'wing', Q, wing_uv(P, -1), flip=(s < 0)); M.grid(bd, 'gearpaint', Q + [0, .012, 0], P[..., [0, 2]], flip=(s > 0))
+    for s in (1, -1): M.quad('gearTdoors', 'wing', *[(s * (.12 + .02 * (yy < -.5)), yy, zz) for yy, zz in ((-.62, 3.86), (-.58, 4.56), (-.40, 4.62), (-.44, 3.84))][::(1 if s > 0 else -1)], uv=((.02, .9), (.09, .9), (.09, .8), (.02, .8)))
     PZ = Zs_(-7.25 - 7.094)
     # ---- propeller: four cuffed paddle blades with twist
     for b in range(4):

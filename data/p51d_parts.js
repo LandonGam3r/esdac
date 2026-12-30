@@ -29,6 +29,11 @@ const parts = [
   ...both('', (s, k, N) => { const j = +(s > 0), M = (id, name, kind, line, r, stop, hp) => ({ id: id + k, name: `${N} engine mount ${name}`, sys: 'mount', side: s, n: kind * 2 + j, line, r, stop, hp, at: 'p160, p162' }); return [
     M('beam_', 'beam', 0, [[4, s * 12, -14.5], [48, s * 14, -13.5]], 2.2, 45, 5), M('beam2_', 'beam', 1, [[48, s * 14, -13.5], [75, s * 13.3, -25]], 2.0, 45, 5), M('strut_', 'strut', 2, [[52, s * 14.2, -10.5], [80, s * 15.4, 11]], 1.3, 45, 3),
     M('lordf_', 'front bushing', 3, [[6, s * 9.2, -14], [10, s * 9.2, -12]], 1.7, 60, 2), M('lordr_', 'rear bushing', 4, [[44, s * 10.5, -14], [48, s * 10.5, -12]], 1.7, 60, 2), M('boltu_', 'upper bolt', 5, [[80, s * 15.5, 11], [83, s * 15.5, 11]], 0.7, 170, 1.5), M('boltl_', 'lower bolt', 6, [[74, s * 13.3, -25.5], [77, s * 13.3, -25.5]], 0.7, 170, 1.5)]; }).flat(),
+  { id: 'duct', name: 'Carburettor air duct', sys: 'duct', box: [-3, 60, -6.5, 6.5, -26, -19.5], stop: 6, hp: 12, at: '102-00009 for the mouth; behind it p160, p218 read' },
+  // ---- undercarriage, folded into the wing
+  ...both('', (s, k, N) => ({ id: 'leg_' + k, name: N + ' landing gear strut', sys: 'leg', side: s, n: 0, line: [[86, s * 68, -22.7], [86.3, s * 48, -25]], r: 2.1, stop: 150, hp: 4, at: 'p123, p128' })),
+  ...both('', (s, k, N) => ({ id: 'fork_' + k, name: N + ' landing gear piston and fork', sys: 'leg', side: s, n: 1, line: [[86.3, s * 48, -25], [86.6, s * 31, -23.5]], r: 1.6, stop: 160, hp: 3, at: 'p123, p128' })),
+  ...both('', (s, k, N) => ({ id: 'tyre_' + k, name: N + ' tyre', sys: 'tyre', side: s, box: s < 0 ? [73.3, 98.5, -42, -15, -31, -23] : [73.3, 98.5, 15, 42, -31, -23], stop: 8, hp: 0.5, at: 'p20, p157: 27 in smooth contour' })),
   // ---- cooling
   { id: 'header', name: 'Coolant header tank', sys: 'coolant', box: [-4, 3, -10, 10, -3, 14], stop: 20, hp: 2, leak: 0.030, at: 'p253, p162' },
   { id: 'cool_out', name: 'Coolant pipe to the radiator', sys: 'coolant', line: [[50, -9, 6], [76, -11, -22], [120, -10, -29], [172, -8, -28]], r: 1.1, stop: 40, hp: 1, leak: 0.028, at: 'p253 read' },

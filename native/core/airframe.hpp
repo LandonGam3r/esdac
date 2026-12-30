@@ -8,7 +8,7 @@
 #include "vec.hpp"
 namespace ww2 {
 struct Airframe {
-  static constexpr int WB = 18, WE = 18, FB = 12, FE = 12, T0 = 2 * WB * WE + FB * FE, HB = 8, VB = 6, TE = 15, H0 = T0 + (2 * HB + VB) * TE, M0 = H0 + 8, N = M0 + 14; static constexpr double INCH = 0.0254, HALF = 217.2 * INCH;
+  static constexpr int WB = 18, WE = 18, FB = 12, FE = 12, T0 = 2 * WB * WE + FB * FE, HB = 8, VB = 6, TE = 15, H0 = T0 + (2 * HB + VB) * TE, M0 = H0 + 8, G0E = M0 + 14, N = G0E + 15; static constexpr double INCH = 0.0254, HALF = 217.2 * INCH;
   static double rib(int i) { static const double S[WB + 1] = {0, 27, 38.5, 50, 61.5, 75, 85.5, 93.5, 100.5, 108.8125, 117.125, 125.5, 135.5, 145.5, 155.5, 166.5, 178.5, 190.4375, 217.2}; return S[i] * INCH; }
   static double frame(int i) { static const double S[FB + 1] = {80.75, 89.75, 104, 133, 150, 168, 184, 200, 216, 232, 248, 282, 317}; return S[i]; } // fuselage stations in inches: parts catalogue figure 10, up to the joint with the rear section at 248
   // wing elements: 0 1 main caps (upper, lower), 2 3 rear caps, 4 main web, 5 rear web, 6-8 upper skin (nose, middle, aft), 9-11 lower skin, 12-14 upper rivet rows (main spar, stringer, rear spar), 15-17 lower rows
@@ -17,7 +17,7 @@ struct Airframe {
   double fus[FB + 1][3] = {}; // bending up, bending sideways, twist at each frame
   struct Off { int side, bay, strip; }; Off off[8]; int offs = 0; int collapse[2] = {-1, -1}; bool tail = false; int tailOff[3] = {-1, -1, -1}; double hold[2] = {1, 1}; bool engineOff = false; double ctl[3][2] = {{1, 1}, {1, 1}, {1, 1}}; double worst = 0; int worstAt = 0;
   Airframe() { reset(); }
-  void reset() { for (int i = 0; i < N; i++) { left[i] = 1; load[i] = 0; } offs = 0; collapse[0] = collapse[1] = -1; tail = engineOff = false; hold[0] = hold[1] = 1; for (int s = 0; s < 3; s++) { tailOff[s] = -1; ctl[s][0] = ctl[s][1] = 1; } for (auto &s : skinArea) for (auto &b : s) b = 1; }
+  void reset() { for (int i = 0; i < N; i++) { left[i] = 1; load[i] = 0; } offs = 0; collapse[0] = collapse[1] = -1; tail = engineOff = false; for (bool &l : legOff) l = false; hold[0] = hold[1] = 1; for (int s = 0; s < 3; s++) { tailOff[s] = -1; ctl[s][0] = ctl[s][1] = 1; } for (auto &s : skinArea) for (auto &b : s) b = 1; }
   static int wing(int s, int b, int k) { return (s * WB + b) * WE + k; } static int body(int b, int k) { return 2 * WB * WE + b * FE + k; }
   static int bayAt(double y) { y = std::fabs(y); for (int i = 0; i < WB; i++) if (y < rib(i + 1)) return i; return WB - 1; }
   static int frameAt(double fs) { for (int i = 0; i < FB; i++) if (fs < frame(i + 1)) return i; return FB - 1; }
@@ -105,6 +105,14 @@ struct Airframe {
     wear(M0, 14, dt);
     for (int s = 0; s < 2; s++) { auto e = [&](int k) { return double(left[mount(k, s)]); }; hold[s] = std::min(std::min(e(0), 0.5 * (e(3) + e(4))), std::min(e(1), e(6)) * (0.3 + 0.7 * std::min(e(2), e(5)))); }
     if (hold[0] + hold[1] < 0.16) { engineOff = true; for (int i = 0; i < 14; i++) left[M0 + i] = load[M0 + i] = 0; } }
+  // ---- the undercarriage: parts catalogue figures 15, 16 and 19, manual figures 123 to 130. For each main leg: 0 outer cylinder, 1 piston and half fork, 2 torque links, 3 axle, 4 pivot
+  // shaft and its casting on the front spar, 5 down-lock pin. Tail wheel: 12 strut, 13 fork, 14 lock. What they bear is an estimate: one leg takes about three times the aircraft's weight (e)
+  bool legOff[3] = {false, false, false};
+  static int leg(int s, int k) { return G0E + s * 6 + k; }
+  void stepLeg(int s, double dt, double up, double side, double drag) {
+    if (legOff[s]) return; const double n = std::fabs(up) / (s < 2 ? 125e3 : 42e3), a = std::fabs(side) / (s < 2 ? 42e3 : 14e3), d = std::fabs(drag) / (s < 2 ? 48e3 : 16e3); const int K = s < 2 ? 6 : 3; double f[6];
+    if (s < 2) { f[0] = std::hypot(0.55 * n, std::hypot(a, d)); f[1] = std::hypot(0.85 * n, 0.7 * std::hypot(a, d)); f[2] = 0.45 * a + 0.55 * d; f[3] = 0.95 * n + 0.45 * a; f[4] = std::hypot(n, std::hypot(0.8 * a, 0.9 * d)); f[5] = 0.95 * a + 0.1 * n; } else { f[0] = std::hypot(n, std::hypot(a, d)); f[1] = 0.9 * n + 0.6 * a; f[2] = 0.7 * n + 0.6 * d; }
+    double least = 1; for (int k = 0; k < K; k++) load[leg(s, k)] = float(f[k] / std::max(0.05, double(left[leg(s, k)]))); wear(leg(s, 0), K, dt); for (int k = 0; k < K; k++) if (k != 2 || s == 2) least = std::min(least, double(left[leg(s, k)])); if (least <= 0.02) { legOff[s] = true; for (int k = 0; k < K; k++) left[leg(s, k)] = load[leg(s, k)] = 0; } }
   double wingLeft(int s, int b) const { return std::min(left[wing(s, b, 0)], left[wing(s, b, 1)]); }
 private:
   void wear(int at, int n, double dt) { for (int i = at; i < at + n; i++) { if (load[i] > worst && left[i] > 0) worst = load[i], worstAt = i; if (load[i] > 1 && left[i] > 0) left[i] = std::max(0.0f, left[i] - float(dt * (4 + 30 * (load[i] - 1)))); } }

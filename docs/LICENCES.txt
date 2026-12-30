@@ -1,6 +1,8 @@
 E.S.D.A.C. AI Research Application - GNU General Public License version 3. Copyright (C) 2026 LandonGam3r.
   Full text: LICENSE. Source: https://github.com/LandonGam3r/esdac
 
+Names of real aircraft and makers are used only to say what is simulated. This project is not connected with, or approved by, The Boeing Company or any other maker. The licence gives no rights to their names.
+
 Parts by others:
 
 Godot Engine 4.8 - MIT licence. Copyright (c) 2014-present Godot Engine contributors; (c) 2007-2014 Juan Linietsky, Ariel Manzur.

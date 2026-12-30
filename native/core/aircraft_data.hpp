@@ -12,7 +12,7 @@ struct ControlData { double aileron, elevUp, elevDown, rudder, qAileron, qElevat
 struct Blower { double k, m0, pCrit; };
 struct EngineData { double gear, idleRpm, maxRpm, milMap, wepMap; Blower low, high; double ram, altLoss, switchUpHp, frictionHp, exhaustN; };
 struct PropData { double diameter, inertia, profile, tipM0, tipLoss, cpFine, jWind, z, tilt; };
-struct Wheel { double x, y, z, k, c; bool brake, tail; };
+struct Wheel { double x, y, z, k, c, air, stroke, room; bool brake, tail; }; // z of the tyre's lowest point with the strut out; k tyre, c oil, air spring: first load, travel, length of the air space
 struct AircraftData {
   int schema = 1; std::string name; double gross, fuel, ixx, iyy, izz, ixz;
   WingData wing; TailData htail, vtail; BodyData body; WaveData wave; ControlData ctl; EngineData engine; PropData prop; double cgBelow = 0;
