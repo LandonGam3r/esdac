@@ -13,6 +13,8 @@ app/assist.js ◄ app/input.js  ▼
 
 **How the physics work.** The wings are 14 sections, the tailplane 4 and the fin 2. Each has its own airspeed, angle, lift, drag and stall. Propeller wash, torque, gyroscopic effect, compressibility and ground effect are included. `section.health` scales a section's force and is the hook for milestone 3.
 
+**Hangar (0.15.0).** `game/scripts/hangar.gd` has its own viewport, world and `FlightSim`, so nothing leaks into a flight. Names come from UV.x of the inside meshes: element, circuit or cable numbers, and for plain metal an index into `names` of inside_rig.json, written by `tag()` in tools/models/p51_inside.py. A new part needs a `tag()`, a place in `GROUPS` and one in `APART`.
+
 **Damage (0.3.0).** data/p51d_parts.js -> tools/gen_parts.js -> p51d_parts.hpp (hits) and p51_parts.json (cutaway). `World::strike` follows the bullet through skin and parts; `injure` turns a hit part into an effect on the flight, engine, guns or pilot. Only one thing is chance: whether an incendiary starts a fire. The part list belongs to the P-51D; a second type needs `Damage::part` to take its size from the aircraft data.
 
 **Inside (0.4.0).** Each aircraft owns a `Plant` (fluids and 12 cylinders) and an `Airframe` (stress). `Aircraft::systems` and `structure` step them; `gauges()` copies the results to the older `Damage` fields, which AI and messages read. Element numbers are shared by airframe.hpp, p51_inside.py and hud.gd; circuit numbers by p51_inside.py and inside.gd. Change them together.

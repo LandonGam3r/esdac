@@ -66,6 +66,10 @@
 | FR-50 | The aircraft rests on its shock struts with 10 to 13.5 cm pressed in, lands unhurt at 3 m/s and breaks a leg before 6.5 | Must | native/tests (legs) |
 | FR-51 | Nose and intake follow drawing 102-00009 within the fit to 102-00006 (0.1 in) | Should | tools/models/p51_lines.py, pictures |
 | FR-52 | The intro shows every group of parts the simulation has, and is remade when any of them changes | Must | docs/MAINTENANCE.md, release steps |
+| FR-53 | In the hangar every named part can be found, lit and pointed at, and has a source; a flight in progress waits unchanged | Must | game/tools/test_hangar.gd |
+| FR-54 | Radiators, ducts and rear scoop follow drawings 102-00007 and 102-00008 | Should | tools/models/p51_lines.py, native/tests (radiator hit) |
+| FR-55 | With flight help the aircraft stays straight after touchdown: calm, 3 and 5 m/s side wind, crooked, firm | Must | native/tests (landings) |
+| FR-56 | Clips have three qualities; the old choice is carried over | Should | game/tools/test_settings.gd |
 | NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground |
 | NFR-5 | All physics under 1 ms a frame with ten aircraft | Must | measured 0.34 ms on the build machine |
 | UP-4 | Old settings files are migrated, newer ones still load, the old file is backed up | Must | game/tools/test_settings.gd |

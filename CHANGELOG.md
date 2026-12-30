@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.15.0 (2026-12-30)
+- Hangar, in the menu: walk round the aircraft, cut it open from the nose, side or top, take it apart, and move gear, flaps, stick and rudder. Run the engine there at real speed or up to 500 times slower. Click any part for its name, its source and its load now; 993 parts are in a searchable list. A flight in progress waits.
+- Radiator duct and rear of the scoop from the factory drawing (102-00008). The scoop is now one shape down to its exit door, and the door moves with the coolant temperature. The coolant radiator sat 13 in too far forward and the oil cooler 15 in; both, their pipes and their hit boxes are now where the drawing puts them. The systems layer shows the air going in cool and coming out warm.
+- Rudder: at full pedal the fin and rudder stalled far too early in the physics, so the pedal lost its strength when it was needed most. Corrected.
+- Landing with flight help: it no longer lets go of the steering when the wheels bounce, it steers along the ground track, straightens the nose just before touching down, and uses the toe brakes. Tested in calm air, side wind of 3 and 5 m/s, crooked and firm touchdowns.
+- Tyres: the sides faced the wrong way, so you looked through them. New rubber with sidewall, tread and dust, and the tyre flattens where it meets the ground.
+- Live clips: "Clip quality" replaces "Light clips" and has a step in between, 256 x 256 at 10 pictures a second. Your old choice is kept.
+- The paint sheet of the fuselage is larger. The scoop has its own joints and rivets, and the strip at the wing root lost its wrong green patch.
+- The flight log notes each touchdown: speed, sink, angle to the path.
+
 ## 0.14.0 (2026-12-30)
 - The nose follows the factory drawing of the cowl front (102-00009): the wide intake mouth under the spinner, a cowl that closes against the spinner, and the hub on the drawn thrust line. Before, there was an open gap with a plain pipe in it. The engine sits 1.3 in lower, where the drawing puts the crankshaft.
 - Carburettor air duct with ram air gate, side filters and elbow, in the systems layer; the air in it moves at the speed the engine draws it. Holes in it cost ram pressure.

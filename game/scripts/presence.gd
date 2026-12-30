@@ -4,7 +4,7 @@ class_name Presence extends RefCounted
 const TITLE := "E.S.D.A.C." ## the short name, shown in Discord
 const FULL := "E.S.D.A.C. AI Research Application"
 const REPO := "https://github.com/LandonGam3r/esdac" ## opened by a click on either picture
-const VERSION := "0.14.0"
+const VERSION := "0.15.0"
 const APP_ID := "1586740208001482879" ## built-in Discord application ID; the one in the settings goes first
 const PICTURE := ["", "loop", "immelmann", "split_s", "aileron_roll", "barrel_roll", "break_turn", "sustained_turn", "zoom_climb", "steep_dive", "dive_pullout", "stall"]
 const MEDIA := "https://raw.githubusercontent.com/LandonGam3r/esdac/main/media/" ## pictures on the project's GitHub page, used once they can be reached
@@ -68,7 +68,7 @@ static func attitude(r: Dictionary) -> String: return "live/b%02d_p%d" % [posmod
 
 ## the state of the game as plain values, so the pages can be tested without a flight
 static func facts(g: Node) -> Dictionary:
-	var f := {"flying": g.flying, "mode": g.mode, "metric": g.cfg.d.units == "metric", "kills": g.kills, "left": g.enemies_left, "dead": g.planes[0].dead, "tempo": g.tempo, "replay": g.sim.replay_on(), "at": 0.0, "of": 0.0, "enemies": 0, "hits": g.my_hits, "shots": g.my_shots}
+	var f := {"flying": g.flying, "mode": g.mode, "metric": g.cfg.d.units == "metric", "kills": g.kills, "left": g.enemies_left, "dead": g.planes[0].dead, "tempo": g.tempo, "replay": g.sim.replay_on(), "at": 0.0, "of": 0.0, "enemies": 0, "hits": g.my_hits, "shots": g.my_shots, "hangar": g.get("hangar") != null, "part": g.hangar.subject() if g.get("hangar") else ""}
 	f.r = g.r; f.s = g.sim.systems(0) if g.flying else {}; f.m = g.sim.moves() if g.flying else {}; f.enemies = g.planes.filter(func(p: Dictionary) -> bool: return p.team != 0).size() if g.mode == "fight" else 0
 	f.host = g.cfg.d.presence_url; f.foe = {}; f.duel = g.duel; f.squad = {}
 	if g.has_squad and not g.flying: f.squad = g.squad.stats(); var l: Array = g.squad.pilots(); f.squad.best = l[0] if l else {}
@@ -80,6 +80,7 @@ static func facts(g: Node) -> Dictionary:
 static func pages(f: Variant) -> Array:
 	if f is Node: f = facts(f)
 	var o := []; var M: bool = f.metric
+	if f.get("hangar", false): return [{"id": "inspect", "details": "Inspecting a P-51D", "state": f.part.left(60) if f.part else "In the hangar", "pic": "logo"}]
 	if not f.flying or f.r.is_empty(): 
 		o = [{"id": "hangar", "details": "In the hangar", "state": "P-51D, version %s" % VERSION, "pic": "logo"}]; var q: Dictionary = f.get("squad", {})
 		if q and q.fights: o.append({"id": "squadron", "details": "%s training fights flown" % commas(q.fights), "state": "Squadron of 24, %d lessons kept" % q.kept, "pic": "fight"})

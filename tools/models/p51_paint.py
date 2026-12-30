@@ -92,6 +92,10 @@ for sd in (0, 1):
     s.text('Second Dawn', (-1.45, .40), .115, YEL, font='DejaVuSans-BoldOblique.ttf', wear=0) if sd == 1 else None
     s.streaks([(Zs_(13) + i * .188 + .09, .58, 2.4 - i * .15, .050, .85, 0) for i in range(6)], (.085, .070, .058), 50 + sd); s.streaks([(rng.uniform(-2.2, -.7), rng.uniform(.9, 1.5), rng.uniform(.4, 1.6), .012, rng.uniform(.15, .4), 0) for _ in range(16)], (.030, .024, .018), 55 + sd)
     s.streaks([(rng.uniform(-.4, 4.8), rng.uniform(.2, 1.2), rng.uniform(.15, .5), .008, rng.uniform(.05, .16), 0) for _ in range(40)], (.10, .10, .10), 60 + sd)
-y = int(4.60 * FPX); s.lines([], 1); s.save('p51_fus')
+# scoop: 0 at the middle of its belly (row 5.92 m), up the side to 1.1 m. Joints at the drawing's stations, access doors to the coolers, spill from their drains
+s.ox, s.oy, s.fx = 3.35, 5.92, 1; J = [[(Zs_(f), 0), (Zs_(f), -1.12)] for f in (160, 170, 184, 200, 205)] + [[(Zs_(132), -a), (Zs_(232), -a)] for a in (.42, .80)]; s.lines(J, 1.0); s.rivets(J, .026)
+D = [[(Zs_(186), -.10), (Zs_(199), -.10), (Zs_(199), -.38), (Zs_(186), -.38), (Zs_(186), -.10)], [(Zs_(161), -.05), (Zs_(169), -.05), (Zs_(169), -.34), (Zs_(161), -.34), (Zs_(161), -.05)]]; s.lines(D, 1.3, 3); s.rivets(D, .05, .018, .8)
+s.streaks([(Zs_(170), -.12, 1.3, .03, .5, 0), (Zs_(166), -.30, 1.0, .015, .35, 0), (Zs_(188), -.22, .9, .02, .3, 0)] + [(rng.uniform(1.2, 2.6), -rng.uniform(.05, .9), rng.uniform(.2, .6), .008, rng.uniform(.08, .22), 0) for _ in range(14)], (.05, .04, .03), 71)
+s.save('p51_fus')
 # rubber, blade, hub are plain materials set in the game
 a = [cv2.imread(f'{G}/{n}_a.png') for n in ('p51_wing', 'p51_fus')]; cv2.imwrite('/tmp/p.jpg', np.vstack([cv2.resize(a[0], (1400, 1400), interpolation=3), cv2.resize(a[1], (1400, 700), interpolation=3)]))

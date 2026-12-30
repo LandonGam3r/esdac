@@ -28,6 +28,7 @@ var view := 0
 var r := {}
 var gear := false
 var flap := 0.0
+var sink := 0.0 ## a moment ago, for the note about a touchdown
 var wep := false
 var autopilot := false
 var photo := false
@@ -140,6 +141,11 @@ func switch_driver() -> bool:
 	note("graphics driver: %s instead of %s" % [want, driver()]); return OS.create_process(OS.get_executable_path(), ["--rendering-driver", want, "--", "switched"]) > 0 and leave()
 func leave() -> bool: set_process(false); get_tree().quit(); return true
 
+var hangar: Hangar
+func enter_hangar() -> void:
+	if hangar: return
+	hangar = Hangar.new(); add_child(hangar); hangar.closed.connect(func() -> void: hangar = null; menu.open("main")); hangar.open(self)
+
 func quit() -> void: settle_duels(); squad.train(0); save_squad(); cfg.save_file(); write_log(); mark(false); presence.stop(); clips.stop(); get_tree().quit()
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_CLOSE_REQUEST: quit()
@@ -196,6 +202,9 @@ func act(n: String) -> void:
 	if n.begins_with("key_set:"): menu.taken = n.trim_prefix("key_set:"); menu.open("keys"); return
 	if n == "fullscreen": cfg.d.fullscreen = not cfg.d.fullscreen; apply(); return
 	if n == "photo": photo = true; hud.visible = false; await RenderingServer.frame_post_draw; var f := "user://picture-%s.png" % Time.get_datetime_string_from_system().replace(":", "-"); get_viewport().get_texture().get_image().save_png(f); hud.visible = true; photo = false; hud.say("Picture saved in the log folder."); return
+	if hangar:
+		if n == "menu": hangar.close()
+		return
 	if n == "menu":
 		if menu.visible and controls.listening: menu.open("sticks")
 		elif sim.replay_on(): close_replay(); paused = true; menu.open("main")
@@ -328,8 +337,9 @@ func rules(dt: float) -> void:
 		if left < enemies_left and left == 0 and not me.dead: hud.say("All enemies are down. Fly home, or press Backspace for another round.", 14)
 		enemies_left = left; if target_id > 0 and planes[target_id].dead: next_target(); if target_id < 0 and view == 3: set_view(1)
 	if r.on_ground and not was_ground and r.tas > 25 and r.crashed == 0:
+		var tv := sim.velocity(0); note("touchdown: %.0f mph, sinking %.1f m/s, nose %.0f degrees off its path, bank %.0f, pitch %.0f, wind help %s, rudder %.2f" % [r.ias / 0.44704, sink, rad_to_deg(angle_difference(atan2(tv.x, -tv.z), r.heading)), rad_to_deg(r.roll), rad_to_deg(r.pitch), cfg.d.assist, sim.surfaces(0)[2]])
 		var p := sim.position(0); for i in 6: fx.puff(Vector3(p[0], p[1] - 1.25, p[2]) + fx.rv(0.8), sim.velocity(0) * 0.15 + Vector3.UP, 0.5, 2.6, 1.4, Color(0.6, 0.6, 0.6, 0.35))
-	was_ground = r.on_ground
+	was_ground = r.on_ground; sink = -r.climb
 
 ## what the pilot's body does: g dims the sight, wounds redden it
 func senses(dt: float) -> void:
@@ -505,7 +515,9 @@ func one_test() -> void:
 	cfg.d.clip_keep = test.has("clips"); clips.level = int(test.get("clevel", "0"))
 	apply(); fov = float(test.get("fov", "74")); if test.has("scale"): get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; get_viewport().scaling_3d_scale = float(test.scale) # the software renderer cannot run FSR
 	if test.has("fake"): controls.fake = [{"id": "P", "name": "Rudder pedals", "axes": PackedStringArray(["X", "Y", "Rz"]), "values": PackedFloat32Array([-1, -1, 0.3]), "buttons": PackedByteArray(), "hat": Vector2.ZERO}, {"id": "S", "name": "Flight stick", "axes": PackedStringArray(["X", "Y", "Rz", "Slider"]), "values": PackedFloat32Array([0.4, -0.2, 0, -0.6]), "buttons": PackedByteArray([0, 0, 0, 0]), "hat": Vector2.ZERO}]; controls.scan()
-	if test.mode == "menu": flying = false; paused = false; setup_scene("demo"); menu.open(test.get("page", "main"))
+	if hangar: hangar.close(); await get_tree().process_frame
+	if test.mode == "hangar": flying = false; paused = false; setup_scene("demo"); menu.open("main"); enter_hangar(); hangar.rehearse(test)
+	elif test.mode == "menu": flying = false; paused = false; setup_scene("demo"); menu.open(test.get("page", "main"))
 	else: start(test.mode)
 	if test.has("auto"): sim.set_ai(0, true, float(test.auto)); planes[0]["auto"] = 1
 	if test.has("throttle"): controls.throttle = float(test.throttle)

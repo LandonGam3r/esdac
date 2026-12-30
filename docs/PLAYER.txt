@@ -1,4 +1,4 @@
-E.S.D.A.C. AI RESEARCH APPLICATION 0.14.0
+E.S.D.A.C. AI RESEARCH APPLICATION 0.15.0
 
 START
 Unzip the whole folder and run ESDAC.exe.
@@ -12,6 +12,10 @@ If a bar does not follow your hand, press Set and move the right axis all the wa
 
 KEYS
 F1 in flight shows them all. Change them in the menu under Keys. F4 looks inside the aircraft: systems, stress, engine. The mouse wheel moves closer.
+
+HANGAR
+Menu > Hangar. Drag to look round, right button to move, wheel to come closer. Click a part for its name and source, double-click to go to it.
+Cut the aircraft open, take it apart, move its controls or run the engine, slowed down if you like. Esc goes back. A flight you were in waits for you.
 
 ENGINE
 The throttle sets manifold pressure; the propeller holds the engine speed of its own lever, as in the real aircraft. That lever follows the throttle by itself.
@@ -43,7 +47,7 @@ A horn sounds in the air when the throttle is almost closed and the wheels are u
 
 LIVE CLIPS
 Discord lab > Live clips films your flight for your Discord profile: only highlights, or a new clip every 15 seconds while there is something to see.
-"Light clips" makes them smaller, for when Discord shows a "?" instead of the picture.
+"Clip quality" (full, medium, light) makes them smaller, for when Discord shows a "?" instead of the picture.
 It needs your own free clip server; docs/MAINTENANCE.md on the project's GitHub page explains it. Fill in its address and press Test.
 Without a server, "Also keep the last 12 clips on this PC" still makes them for you. Anyone with the address of a clip can see it for an hour (15 minutes with the clip server of before 0.13.0).
 Discord stops moving pictures while its own window is not active. Look on your phone or another PC.

@@ -37,7 +37,7 @@ func _main() -> void:
 	head(game.TITLE, 40); note("AI Research Application  ·  combat, physics and engineering simulation  ·  version %s" % ProjectSettings.get_setting("application/config/version")); if warning: note(warning).modulate = Color(1, 0.85, 0.5)
 	gap()
 	if game.flying: btn("Continue", game.resume); btn("Replay of this flight", func() -> void: game.resume(); game.open_replay()); gap(4)
-	btn("Take off from the airfield", game.start.bind("runway")); btn("Start with a cold engine", game.start.bind("cold")); btn("Free flight at 6,500 ft", game.start.bind("free")); btn("Dogfight", open.bind("fight")); gap()
+	btn("Take off from the airfield", game.start.bind("runway")); btn("Start with a cold engine", game.start.bind("cold")); btn("Free flight at 6,500 ft", game.start.bind("free")); btn("Dogfight", open.bind("fight")); btn("Hangar: inspect the aircraft", game.enter_hangar); gap()
 	btn("Joystick and controls", open.bind("sticks")); btn("Settings", open.bind("options")); btn("Discord lab", open.bind("discord")); btn("Keys", open.bind("keys")); gap(); btn("Quit", game.quit); gap()
 	var ds: Array = game.controls.devs; note("Connected: " + ", ".join(ds.map(func(d: Dictionary) -> String: return d.name)) + ". Check them under Joystick and controls before your first flight." if ds else "No joystick found. Plug it in and it appears by itself.")
 
@@ -105,7 +105,7 @@ func _clips() -> void:
 	var c: Clips = game.clips; head("Live clips", 22); pick("Film the flight", "clips", ["Off", "Highlights", "Continuous"], [0, 1, 2]); note("A second camera films what happened 8 seconds ago, and the clip appears on your profile. Highlights: kills, hits and manoeuvres. Continuous: a new clip every 15 seconds while there is something to see. It costs some speed.")
 	var ad := LineEdit.new(); ad.placeholder_text = "https://..."; ad.text = cfg.d.clip_host; ad.size_flags_horizontal = SIZE_EXPAND_FILL; var keep := func(x: String) -> void: cfg.d.clip_host = Presence.clean_host(x); cfg.save_file()
 	ad.text_submitted.connect(func(x: String) -> void: keep.call(x); open("discord")); ad.focus_exited.connect(func() -> void: keep.call(ad.text)); var h := row("Clip server"); h.add_child(ad); btn("Test", func() -> void: keep.call(ad.text); _test_clip(), h)
-	check("Light clips: smaller, easier on Discord", "clip_light"); check("Also keep the last %d clips on this PC" % Clips.KEPT, "clip_keep"); btn("Open the folder with clips", func() -> void: DirAccess.make_dir_recursive_absolute("user://clips"); OS.shell_open(ProjectSettings.globalize_path("user://clips")))
+	pick("Clip quality", "clip_size", ["Full", "Medium", "Light"], [0, 1, 2]); note("Full: 320 x 320, 12 pictures a second. Medium: 256 x 256, 10 a second. Light: 192 x 192, 8 a second. Choose a lower one when Discord shows a \"?\" after a while."); check("Also keep the last %d clips on this PC" % Clips.KEPT, "clip_keep"); btn("Open the folder with clips", func() -> void: DirAccess.make_dir_recursive_absolute("user://clips"); OS.shell_open(ProjectSettings.globalize_path("user://clips")))
 	if c.said: note(c.said)
 
 func _tell(t: String) -> void:

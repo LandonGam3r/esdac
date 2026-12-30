@@ -50,7 +50,7 @@ static func mark(n: Node, bits: int) -> void:
 	if n is VisualInstance3D: n.layers = bits
 	for c in n.get_children(): mark(c, bits)
 
-func size() -> int: return 192 if g.cfg.d.clip_light else 320 if level == 0 else 256
+func size() -> int: return [320 if level == 0 else 256, 256, 192][g.cfg.d.clip_size]
 ## the small view is made new for another size. It has no glow: that left white blocks in a picture this small, and costs time
 func _view() -> void:
 	if vp: vp.queue_free()
@@ -94,7 +94,7 @@ func tick(flight: float, dt: float) -> void:
 		if past: forget()
 		return
 	t += dt; passed += flight; if t < next: return
-	next = maxf(next + 1.0 / (minf(pace, 8.0) if g.cfg.d.clip_light else pace), t); if vp == null: _build()
+	next = maxf(next + 1.0 / minf(pace, [12.0, 10.0, 8.0][g.cfg.d.clip_size]), t); if vp == null: _build()
 	var mv: Dictionary = g.sim.moves(); var k: int = mv.count[mv.kind] * 100 + mv.kind if mv.kind > 0 else 0
 	if _move >= 0 and k != _move and mv.kind > 0 and mv.age < 1.0: event("turn" if "turn" in mv.name.to_lower() else "move", 0, -1, mv.name)
 	_move = k; past.append(_look()); news = news.filter(func(e: Array) -> bool: return e[0] > t - DELAY - LONGEST - 6.0)

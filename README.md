@@ -8,6 +8,7 @@ A test of how far three things can go: game code written by Claude with physics 
 
 - **Engine:** gas pressure and temperature in 12 cylinders by crank angle, shown at its real speed or up to 1000 times slower.
 - **Circuits:** coolant, oil, fuel, hydraulics and oxygen with pumps, valves and leaks.
+- **Hangar:** cut the aircraft open, take it apart, run its engine in slow motion and click any of 993 parts for its name and source.
 - **Structure:** stress in 1,159 elements, the tail included; parts fail one by one.
 - **Damage:** every bullet goes through skin and parts.
 - **Pilots:** a squadron with names and records that learns by fighting itself, inside the game.

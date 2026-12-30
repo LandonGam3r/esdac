@@ -22,7 +22,7 @@ struct Section {
   double ind = 0;    // downwash angle it makes for itself, eased so that it cannot flutter from step to step
   double mom = 0;    // pitching moment for each metre of span
 };
-struct Controls { double roll = 0, pitch = 0, yaw = 0, throttle = 0.7, rpm = 3000, flap = 0, brake = 0, skew = 0, trimPitch = 0, trimYaw = 0, trimRoll = 0; bool wep = false, gearDown = false, fire = false; unsigned sw = FLYING; };
+struct Controls { double roll = 0, pitch = 0, yaw = 0, throttle = 0.7, rpm = 3000, flap = 0, brake = 0, skew = 0, trimPitch = 0, trimYaw = 0, trimRoll = 0, toe[2] = {0, 0}; bool wep = false, gearDown = false, fire = false; unsigned sw = FLYING; };
 struct Damage {
   double engine = 1, coolant = 1, oil = 1, coolantLeak = 0, oilLeak = 0, fuelLeak[2] = {0, 0}, pilot = 1, aileron = 1, elevator = 1, rudder = 1, fire = 0; int hits = 0;
   bool engineDead = false;
@@ -40,7 +40,7 @@ enum class Crash { None, Ground, Nose, Wing, Hard, Sea, Exploded, Collision, Num
 
 class Aircraft {
 public:
-  AircraftData data; Controls ctl; Damage dmg; Readings out; std::vector<Section> sec; M3 R; double strut[3] = {}, strutV[3] = {}; bool flat[3] = {}; // how far each shock strut is pressed in, and tyres that are shot through
+  AircraftData data; Controls ctl; Damage dmg; Readings out; std::vector<Section> sec; M3 R; double strut[3] = {}, strutV[3] = {}; float squash[3] = {}; bool flat[3] = {}; // how far each shock strut is pressed in, and tyres that are shot through
   V3 pos{0, 0, -1000}, vel{100, 0, 0}, w; double q[4] = {1, 0, 0, 0};
   double mass, fuel[2], time = 0, rpm = 2700, gear = 0, flap = 0, defl[3] = {0, 0, 0}, alphaI = 0, coolantT = 100, oilT = 75; int blower = 0;
   bool burnFuel = true, heat = true, onGround = false, breakable = true; Crash crashed = Crash::None; GroundFn ground = [](double, double) { return 0.0; }; Weather wx; Rng rng;
@@ -94,7 +94,7 @@ public:
         const double dl = dmg.cut[s.side > 0 ? 7 : 6] ? 0 : s.ail * -s.side * dA, d = dl * ailEff + s.flap * W.flapEff * std::sin(std::min(fl, 0.55)) * 0.95;
         lift += surface(s, u, v * s.down.y + ww * s.down.z, d, s.flap * W.flapClmax * std::min(1.0, sf / 0.72), s.flap * W.flapCd * sf * sf + s.ail * 0.012 * std::fabs(dl), aI, Mach, dt); minAtt = std::min(minAtt, s.att);
       } else if (s.kind == Section::HTail) surface(s, u, ww, -dE * data.htail.eff * frame.ctl[s.side > 0][s.index], 0.25 * std::fabs(dE), 0.01 * dE * dE, 1.62 * aI * ge + own(s, data.htail.ar), Mach, dt);
-      else surface(s, u, v - swirl * s.wash, dR * data.vtail.eff * frame.ctl[2][s.index], 0.25 * std::fabs(dR), 0.01 * dR * dR, own(s, data.vtail.ar), Mach, dt);
+      else { const double hinged = frame.ctl[2][s.index]; /* a hinged rudder turns the flow less per degree beyond about 15, and lets the fin carry more before it stalls */ surface(s, u, v - swirl * s.wash, dR * data.vtail.eff * (1 - 0.30 * std::pow(std::fabs(dR) / 0.5236, 3)) * hinged, 1.0 * std::fabs(dR) * hinged, 0.02 * dR * dR, own(s, data.vtail.ar), Mach, dt); }
     }
     const double CL = lift / std::max(1.0, qbar * wingArea), aiT = clampd(CL, -2.5, 2.5) / (PI * W.span * W.span / wingArea * W.oswald) * ge; alphaI += (aiT - alphaI) * std::min(1.0, dt * 25);
     const auto &B = data.body; const double qs = 0.5 * air.rho * V, cda = B.cdA * (1 + waveDrag(Mach) / 0.012) + B.gearCdA * gear * (3 - frame.legOff[0] - frame.legOff[1] - frame.legOff[2]) / 3.0 + (torn ? 0.55 : 0);
@@ -200,13 +200,13 @@ private:
   void contact(double h, double gh) {
     onGround = false; if (h - gh > 12) return; auto world = [&](const V3 &r) { return pos + R.out(r); };
     // each wheel hangs on a shock strut: air that is squeezed, and oil pressed through a small hole. The tyre is a spring of its own under it
-    const double dt = 1.0 / 240; for (int i = 0; i < 3; i++) { const auto &g = data.wheels[i]; if (gear < 0.95 || frame.legOff[i]) { strut[i] = strutV[i] = 0; continue; }
+    const double dt = 1.0 / 240; for (int i = 0; i < 3; i++) { const auto &g = data.wheels[i]; if (gear < 0.95 || frame.legOff[i]) { strut[i] = strutV[i] = 0; squash[i] = 0; continue; }
       const V3 r{g.x, g.y, g.z}, p = world(r); const double pen = p.z + ground(p.x, p.y); const V3 v = vel + R.out(w.cross(r)); if (v.z > 9 && pen > 0) { crashed = Crash::Hard; return; }
       const double kt = flat[i] ? g.k * 0.22 : g.k, m = g.tail ? 14 : 45; double N = 0; for (int q = 0; q < 2; q++) { const double h = dt / 2, s = strut[i], sv = strutV[i]; N = std::max(0.0, kt * (pen - s) + (pen > s ? 1500 * (v.z - sv) : 0)); const double air = g.air * std::pow(g.room / std::max(0.012, g.room - s), 1.2) + 2.5e6 * std::max(0.0, s - g.stroke), oil = (sv > 0 ? 1 : 3) * g.c * std::fabs(sv) + 1200; strutV[i] = (sv + h * (N - air) / m) / (1 + h * oil / m); strut[i] = s + strutV[i] * h; if (strut[i] < 0) strut[i] = strutV[i] = 0; }
-      if (N <= 0) { if (tick & 1) frame.stepLeg(i, 1.0 / 120, 0, 0, 0); continue; } onGround = true; const V3 r2{g.x, g.y, g.z - std::max(0.0, pen)};
+      squash[i] = float(std::max(0.0, pen - strut[i])); if (N <= 0) { if (tick & 1) frame.stepLeg(i, 1.0 / 120, 0, 0, 0); continue; } onGround = true; const V3 r2{g.x, g.y, g.z - std::max(0.0, pen)};
       // tail wheel: 30 degrees of rudder turn it 6 (manual p.130). A roller on the elevator horn lets it swing free when the stick is well forward
       const double held = g.tail ? 1 - clampd((-defl[1] - 0.45) / 0.25, 0, 1) : 1, steer = g.tail ? defl[2] * data.ctl.rudder / 5 * held : 0, side = g.y > 0 ? 1 - std::max(0.0, -ctl.skew) : 1 - std::max(0.0, ctl.skew); // skew: how much more one wheel brakes, right is positive
-      const double hd = std::atan2(R.m[3], R.m[0]) - steer, ch = std::cos(hd), sh = std::sin(hd), vl = v.x * ch + v.y * sh, vs = -v.x * sh + v.y * ch, fl = -N * ((flat[i] ? 0.13 : 0.022) + (g.brake ? 0.42 * ctl.brake * side : 0)) * clampd(vl / 0.4, -1, 1);
+      const double hd = std::atan2(R.m[3], R.m[0]) - steer, ch = std::cos(hd), sh = std::sin(hd), vl = v.x * ch + v.y * sh, vs = -v.x * sh + v.y * ch, fl = -N * ((flat[i] ? 0.13 : 0.022) + (g.brake ? 0.42 * std::max(ctl.brake * side, ctl.toe[g.y > 0]) : 0)) * clampd(vl / 0.4, -1, 1);
       // a rolling tyre grips more the further it is turned from its path, up to about 9 degrees
       const double fs = -N * (g.tail ? 0.6 * (0.05 + 0.95 * held) : 0.75) * std::tanh(vs / std::max(0.5, 0.11 * std::fabs(vl))); push(R.in({fl * ch - fs * sh, fl * sh + fs * ch, -N}), r2);
       if (tick & 1 && breakable) { frame.stepLeg(i, 1.0 / 120, N, fs, fl); if (frame.legOff[i]) lost.push_back({4, i == 0 ? -1 : 1, i == 2 ? 1 : 0}); } }

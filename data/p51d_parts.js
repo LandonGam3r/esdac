@@ -36,13 +36,13 @@ const parts = [
   ...both('', (s, k, N) => ({ id: 'tyre_' + k, name: N + ' tyre', sys: 'tyre', side: s, box: s < 0 ? [73.3, 98.5, -42, -15, -31, -23] : [73.3, 98.5, 15, 42, -31, -23], stop: 8, hp: 0.5, at: 'p20, p157: 27 in smooth contour' })),
   // ---- cooling
   { id: 'header', name: 'Coolant header tank', sys: 'coolant', box: [-4, 3, -10, 10, -3, 14], stop: 20, hp: 2, leak: 0.030, at: 'p253, p162' },
-  { id: 'cool_out', name: 'Coolant pipe to the radiator', sys: 'coolant', line: [[50, -9, 6], [76, -11, -22], [120, -10, -29], [172, -8, -28]], r: 1.1, stop: 40, hp: 1, leak: 0.028, at: 'p253 read' },
-  { id: 'cool_back', name: 'Coolant pipe from the radiator', sys: 'coolant', line: [[176, 8, -30], [120, 10, -30], [76, 11, -26], [40, 8, -19]], r: 1.1, stop: 40, hp: 1, leak: 0.028, at: 'p253 read' },
-  { id: 'radiator', name: 'Coolant radiator', sys: 'coolant', box: [172, 181, -12, 12, -37, -14], stop: 45, hp: 4, leak: 0.016, at: 'p253, p256 read' },
+  { id: 'cool_out', name: 'Coolant pipe to the radiator', sys: 'coolant', line: [[50, -9, 6], [76, -11, -22], [120, -10, -29], [186, -8, -26]], r: 1.1, stop: 40, hp: 1, leak: 0.028, at: 'p253 read' },
+  { id: 'cool_back', name: 'Coolant pipe from the radiator', sys: 'coolant', line: [[186, 8, -30], [120, 10, -30], [76, 11, -26], [40, 8, -19]], r: 1.1, stop: 40, hp: 1, leak: 0.028, at: 'p253 read' },
+  { id: 'radiator', name: 'Coolant radiator', sys: 'coolant', box: [185, 199, -13, 13, -33.9, -14.4], stop: 45, hp: 4, leak: 0.016, at: 'p253, p256 read' },
   // ---- oil
   { id: 'oil_tank', name: 'Oil tank', sys: 'oil', box: [75, 88, -10, 10, -6, 18], stop: 18, hp: 3, leak: 0.018, at: 'p246, p162' },
-  { id: 'oil_lines', name: 'Oil cooler pipes', sys: 'oil', line: [[62, 4, -20], [84, 5, -27], [120, 5, -31], [146, 4, -36]], r: 0.9, stop: 40, hp: 1, leak: 0.022, at: 'p246 read' },
-  { id: 'oil_cooler', name: 'Oil cooler', sys: 'oil', box: [146, 155, -8, 8, -43.5, -35], stop: 60, hp: 3, leak: 0.014, at: 'p246, p253 read' },
+  { id: 'oil_lines', name: 'Oil cooler pipes', sys: 'oil', line: [[62, 4, -20], [84, 5, -27], [120, 5, -31], [161, 4, -38]], r: 0.9, stop: 40, hp: 1, leak: 0.022, at: 'p246 read' },
+  { id: 'oil_cooler', name: 'Oil cooler', sys: 'oil', box: [161, 170, -9.5, 9.5, -43, -36], stop: 60, hp: 3, leak: 0.014, at: 'p246, p253 read' },
   // ---- fuel. The fuselage tank was used first and is empty in a fight.
   ...both('', (s, k, N) => ({ id: 'tank_' + k, name: N + ' wing fuel tank, 92 gal', sys: 'fuel', side: s, wing: [3, 72, 0.29, 0.59, -0.82, 0.82], stop: 16, hp: 6, leak: 0.35, at: 'p233, p237, p21; rib at station 75 on p116' })),
   { id: 'tank_f', name: 'Fuselage fuel tank, 85 gal (empty)', sys: 'fuel_empty', box: [147, 176, -13, 13, -9, 17], stop: 5, hp: 6, at: 'p233, p235, p21' },

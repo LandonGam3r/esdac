@@ -6,12 +6,13 @@ const STRESS := 2
 const ENGINE := 3
 const NAMES := ["", "Systems", "Stress", "Engine"]
 const FIRE := [0, 240, 480, 120, 600, 360, 420, 660, 180, 540, 300, 60] ## crank angle at which each cylinder fires; 0-5 right bank, 6-11 left bank
-const CIRCUITS := ["coolant hot", "coolant cooled", "aftercooler hot", "aftercooler cooled", "oil to engine", "oil from engine", "fuel", "hydraulic pressure", "hydraulic return", "oxygen", "electricity", "air"]
+const CIRCUITS := ["coolant hot", "coolant cooled", "aftercooler hot", "aftercooler cooled", "oil to engine", "oil from engine", "fuel", "hydraulic pressure", "hydraulic return", "oxygen", "electricity", "carburettor air", "cooling air", "warm air"]
 const GPM := 6.309e-5 ## US gallons a minute to cubic metres a second
 const TANKS := {"tankL": 0, "tankR": 1}
 static var rig := {}
 static var riv := PackedFloat32Array()
 var view := OFF
+var all := false ## the hangar shows every layer at once and decides itself what is visible
 var m := {} ## part name -> MeshInstance3D
 var mat := {}
 var pistons := []
@@ -35,7 +36,7 @@ static func dir(b: float) -> Vector3: return Vector3(sin(b), cos(b), 0)
 
 func setup() -> void:
 	if rig.is_empty(): rig = JSON.parse_string(FileAccess.get_file_as_string("res://models/inside_rig.json")); riv = FileAccess.get_file_as_bytes("res://models/inside_rivets.bin").to_float32_array()
-	run.resize(12); run.fill(0); _materials()
+	run.resize(14); run.fill(0); _materials()
 	for f in ResourceLoader.list_directory("res://models"):
 		if not (f.begins_with("inside_") and f.ends_with(".res")): continue
 		var n := f.trim_prefix("inside_").trim_suffix(".res"); if n in ["piston", "rod", "valveI", "valveE", "gas"]: continue
@@ -125,7 +126,7 @@ func apply(d: Dictionary, r: Dictionary, dt: float, open: float, want := false) 
 	if d.has("stress"): # the undercarriage, laid over the moving parts of the aircraft
 		for n: String in m:
 			if n.begins_with("ug_") and n != "ug_cast": var p: Node3D = skin.parts.get(n.substr(3)); m[n].visible = p != null and d.ctl[9 + (0 if n.ends_with("L") else 1 if n.ends_with("R") else 2)] < 1.5; m[n].transform = skin.frame.global_transform.affine_inverse() * (p.get_child(0) as Node3D).global_transform if p else Transform3D()
-	if d.sys.torn != torn: show_view(view); torn = d.sys.torn; if torn: _no_engine()
+	if d.sys.torn != torn and not all: show_view(view); torn = d.sys.torn; if torn: _no_engine()
 	if d.has("cables"):
 		var cb: PackedFloat32Array = d.cables; mat.cable.set_shader_parameter("go", cb.slice(0, 11)); mat.cable.set_shader_parameter("cut", cb.slice(11, 22))
 		m.ecrank.rotation.x = -d.ctl[1] * 0.55; m.ehorn.rotation.x = -d.ctl[1] * (0.52 if d.ctl[1] > 0 else 0.35); m.rcrank.rotation.y = d.ctl[2] * 0.5; m.erod.position.z = d.ctl[1] * 0.045; m.rrod.position.z = -d.ctl[2] * 0.036
@@ -133,7 +134,7 @@ func apply(d: Dictionary, r: Dictionary, dt: float, open: float, want := false) 
 	var s: Dictionary = d.sys; var turned: float = r.rpm * 6.0 * open; if dt > 0.0: sweep = turned; moment = fposmod(moment + 0.754877, 1.0)
 	ang = fposmod(s.theta, 720.0) if not want else ang; var th := deg_to_rad(ang); var n := 1 if sweep < 1.5 else clampi(int(sweep / 6.0) + 3, 3, SAMPLES); var hp: PackedFloat32Array = d.cyl; var well := PackedFloat32Array(); for c in 12: well.append(clampf(hp[c * 4], 0, 1))
 	for q in moving: q.set_shader_parameter("crank", th); q.set_shader_parameter("sweep", deg_to_rad(sweep)); q.set_shader_parameter("samples", n); q.set_shader_parameter("moment", moment); q.set_shader_parameter("health", well)
-	if view == ENGINE: # the gas in each cylinder, averaged over the same moment
+	if view == ENGINE or all and d.has("tr"): # the gas in each cylinder, averaged over the same moment
 		var L: float = rig.rod; var R: float = rig.throw; var tr: PackedFloat32Array = d.tr; var O := Vector3(0, rig.cranky, 0); var m0 := maxi(1, mini(8, n))
 		for c in 12:
 			var up := dir(bank(c)); var p := 0.0; var t := 0.0; var crown := 0.0
@@ -141,11 +142,11 @@ func apply(d: Dictionary, r: Dictionary, dt: float, open: float, want := false) 
 			var g: MeshInstance3D = gas[c]; g.position = O + Vector3(0, 0, rig.cylz[c % 6]) + up * crown; g.scale = Vector3(1, maxf(0.002, rig.deck - crown), 1)
 			var hot := clampf((t - 700.0) / 1900.0, 0, 1); var gm: StandardMaterial3D = gas_mats[c]; gm.albedo_color = Color(0.25, 0.5, 0.9).lerp(Color(1.0, 0.35, 0.05), smoothstep(0.0, 0.35, hot)).lerp(Color(1.0, 0.86, 0.5), smoothstep(0.35, 1.0, hot)) * (1.0 + hot * 1.6); gm.albedo_color.a = clampf(0.10 + 0.25 * pow(maxf(p, 0.0) / 300.0, 0.5) + 0.45 * hot, 0.05, 0.92) if r.rpm > 30 else 0.0
 	if view == SYSTEMS:
-		var f: ShaderMaterial = mat.flow; var v := [s.cool_flow * GPM / 0.00245, s.cool_flow * GPM / 0.00245, s.after_flow * GPM / 0.00073, s.after_flow * GPM / 0.00073, s.oil_flow * GPM / 0.00095, s.oil_flow * GPM / 0.00095, s.fuel_flow / 60.0 * GPM / 0.00051, s.hyd_flow * GPM / 0.00015, s.hyd_flow * GPM / 0.00015, 0.4 if r.alt > 3000 else 0.0, clampf(sqrt(absf(s.batt_amps) + s.amps) * 0.09, 0.0, 1.6) if s.volts > 1 else 0.0, s.air_flow / 0.030]; var sm := PackedFloat32Array() # metres a second: flow divided by the size of the pipe
-		for i in 12: var go: float = v[i] * dt * 5.0; run[i] = fposmod(run[i] + go, 1.0); sm.append(clampf(go, 0.0, 1.0))
+		var f: ShaderMaterial = mat.flow; var v := [s.cool_flow * GPM / 0.00245, s.cool_flow * GPM / 0.00245, s.after_flow * GPM / 0.00073, s.after_flow * GPM / 0.00073, s.oil_flow * GPM / 0.00095, s.oil_flow * GPM / 0.00095, s.fuel_flow / 60.0 * GPM / 0.00051, s.hyd_flow * GPM / 0.00015, s.hyd_flow * GPM / 0.00015, 0.4 if r.alt > 3000 else 0.0, clampf(sqrt(absf(s.batt_amps) + s.amps) * 0.09, 0.0, 1.6) if s.volts > 1 else 0.0, s.air_flow / 0.030, r.tas * 0.10 * s.flap + 0.02, r.tas * 0.16 * s.flap + 0.02]; var sm := PackedFloat32Array() # metres a second: flow divided by the size of the pipe
+		for i in 14: var go: float = v[i] * dt * 5.0; run[i] = fposmod(run[i] + go, 1.0); sm.append(clampf(go, 0.0, 1.0))
 		if dt > 0.0: f.set_shader_parameter("smear", sm)
-		var tint := PackedColorArray([heat(s.cool_c, 20, 125), heat(s.cool_in_c, 20, 125), heat(s.after_c + 18, 0, 90), heat(s.after_c, 0, 90), heat(s.oil_c, 10, 105), heat(s.oil_c + 28, 10, 125), Color(0.95, 0.66, 0.12), Color(0.95, 0.20, 0.42), Color(0.55, 0.25, 0.36), Color(0.88, 0.88, 0.30), Color(0.45, 0.88, 1.0), heat(s.air_c[0], -50, 60).lerp(Color(0.8, 0.9, 1.0), 0.5)])
-		f.set_shader_parameter("tint", tint); f.set_shader_parameter("run", run); f.set_shader_parameter("full", PackedFloat32Array([s.cool_level, s.cool_level, s.after_level, s.after_level, minf(1, s.oil_psi / 60.0), s.oil_level, clampf(s.fuel_psi / 12.0, 0, 1), clampf(s.hyd_psi / 800.0, 0, 1), s.hyd_level, clampf(s.o2_psi / 100.0, 0, 1), clampf(s.volts / 24.0, 0, 1), clampf(s.air_flow / 0.3, 0, 1)]))
+		var tint := PackedColorArray([heat(s.cool_c, 20, 125), heat(s.cool_in_c, 20, 125), heat(s.after_c + 18, 0, 90), heat(s.after_c, 0, 90), heat(s.oil_c, 10, 105), heat(s.oil_c + 28, 10, 125), Color(0.95, 0.66, 0.12), Color(0.95, 0.20, 0.42), Color(0.55, 0.25, 0.36), Color(0.88, 0.88, 0.30), Color(0.45, 0.88, 1.0), heat(s.air_c[0], -50, 60).lerp(Color(0.8, 0.9, 1.0), 0.5), Color(0.50, 0.75, 1.0), heat(s.cool_c, 20, 125)])
+		f.set_shader_parameter("tint", tint); f.set_shader_parameter("run", run); f.set_shader_parameter("full", PackedFloat32Array([s.cool_level, s.cool_level, s.after_level, s.after_level, minf(1, s.oil_psi / 60.0), s.oil_level, clampf(s.fuel_psi / 12.0, 0, 1), clampf(s.hyd_psi / 800.0, 0, 1), s.hyd_level, clampf(s.o2_psi / 100.0, 0, 1), clampf(s.volts / 24.0, 0, 1), clampf(s.air_flow / 0.3, 0, 1), 0.8, 0.8]))
 		for q in [["liquid", 0.0], ["tankL", r.fuel_l / 245.0], ["tankR", r.fuel_r / 245.0]]: mat[q[0]].set_shader_parameter("tints", tint); mat[q[0]].set_shader_parameter("levels", PackedFloat32Array([s.cool_level, s.cool_level, s.after_level, s.after_level, s.oil_level, s.oil_level, q[1], s.hyd_level, s.hyd_level, 1.0]))
 
 func data_from(st: PackedFloat32Array) -> void:

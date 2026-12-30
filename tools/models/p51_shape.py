@@ -4,7 +4,7 @@ Lengths there are inches: FS = fuselage station, WL = height above the reference
 import os, sys, json, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from meshlib import Mesh; import p51_lines
 D = np.pi / 180; lerp = lambda a, b, t: a + (b - a) * t
-WPX, WS, FPX, FW, FH = 356., 4096, 413., 4096, 2048   # pixels per metre and sheet sizes, shared with p51_paint.py
+WPX, WS, FPX, FW, FH = 356., 4096, 413., 4096, 3072   # pixels per metre and sheet sizes, shared with p51_paint.py
 def cubic(rows, k):
     R = np.array(rows, float); o = []
     for i in range(len(R) - 1):
@@ -82,7 +82,7 @@ class Skin:
     def __init__(s, M): s.M = M
     def tube(s, part, mat, el, pts, r, seg=12): s.M.tube(part, mat, pts, r, seg)
     def lathe(s, part, mat, el, prof, axis, at, seg=24):
-        prof = np.asarray(prof, float); a = np.linspace(0, 2 * np.pi, seg + 1); c, n = np.cos(a), np.sin(a); P = np.array([np.stack({'z': (r * c, r * n, np.full_like(a, l)), 'y': (r * n, np.full_like(a, l), r * c), 'x': (np.full_like(a, l), r * c, r * n)}[axis], -1) + at for r, l in prof]); s.M.grid(part, mat, P, np.stack(np.broadcast_arrays(a / 6.283 * 14, np.linspace(0, 1, len(prof))[:, None]), -1), flip=False)
+        prof = np.asarray(prof, float); a = np.linspace(0, 2 * np.pi, seg + 1); c, n = np.cos(a), np.sin(a); P = np.array([np.stack({'z': (r * c, r * n, np.full_like(a, l)), 'y': (r * n, np.full_like(a, l), r * c), 'x': (np.full_like(a, l), r * c, r * n)}[axis], -1) + at for r, l in prof]); C_ = np.array(at, float) + {'x': [prof[:, 1].mean(), 0, 0], 'y': [0, prof[:, 1].mean(), 0], 'z': [0, 0, prof[:, 1].mean()]}[axis]; q = np.cross(P[1:, :-1] - P[:-1, :-1], P[:-1, 1:] - P[:-1, :-1]); out = (q * ((P[1:, :-1] + P[:-1, 1:]) / 2 - C_)).sum(); s.M.grid(part, mat, P, np.stack(np.broadcast_arrays(a / 6.283 * 14, np.linspace(0, 1, len(prof))[:, None]), -1), flip=bool(out < 0) if out else False) # faces outwards, whichever way the profile runs
     def quad(s, part, mat, el, *q, uv=((0, 1), (1, 1), (1, 0), (0, 0))): s.M.quad(part, mat, *q, uv=uv)
 PIVZ, RAKE, STRETCH = -.42, 14.8 * D, 1.034 # the pivot lies behind the leading edge and the leg leans forward to the wheel, station and height of which are known (e)
 LEG_IN, TAIL_IN = .117, .060 # how far the struts are in when these shapes are drawn: at rest, loaded
@@ -114,7 +114,7 @@ def undercarriage(T, rig):
         T.lathe(wh, 'tyre', None, [(.20, -.105), (.255, -.115), (.310, -.100), (r - .006, -.060), (r - .002, -.03), (r - .002, .03), (r - .006, .060), (.310, .100), (.255, .115), (.20, .105)], 'x', c, 48)
         for a in range(40): # diamond tread blocks, two rows and the shoulders
             q = a * 2 * np.pi / 40
-            for row, w0 in ((0, -.028), (1, .028), (1, -.074), (0, .074)): t = q + row * np.pi / 40; rr = r - .001 if abs(w0) < .05 else r - .013; T.quad(wh, 'tyre', None, *[c + [w0 + dx, (rr + .006) * np.cos(t + da), (rr + .006) * np.sin(t + da)] for dx, da in ((-.022, 0), (0, -.055), (.022, 0), (0, .055))])
+            for row, w0 in ((0, -.028), (1, .028), (1, -.074), (0, .074)): t = q + row * np.pi / 40; rr = r - .001 if abs(w0) < .05 else r - .013; T.quad(wh, 'tyre', None, *[c + [w0 + dx, (rr + .006) * np.cos(t + da), (rr + .006) * np.sin(t + da)] for dx, da in ((0, .055), (.022, 0), (0, -.055), (-.022, 0))])
         for sg in (1, -1):
             T.lathe(wh, 'hub', None, [(.205, sg * .080), (.196, sg * .100), (.186, sg * .092), (.165, sg * .060)], 'x', c, 32); T.lathe(wh, 'hub', None, [(.062, sg * .055), (.060, sg * .085), (.045, sg * .094), (0, sg * .094)], 'x', c, 20); T.lathe(wh, 'dark', None, [(.170, sg * .038), (.0, sg * .038)], 'x', c, 24)
             for a in range(10): q = a * 2 * np.pi / 10; d = np.array([0, np.cos(q), np.sin(q)]); T.tube(wh, 'hub', None, [c + d * .055 + [sg * .070, 0, 0], c + d * .175 + [sg * .060, 0, 0]], [.017, .012], 8)
@@ -123,7 +123,7 @@ def undercarriage(T, rig):
         for yy in (-.86, -1.10): T.tube(g, 'gearpaint', None, [(x, yy, z - .02), (x + s * .080, yy - .02, z - .06)], .008, 6); T.tube(g, 'gearpaint', None, [(x, yy, z + .02), (x + s * .080, yy - .02, z + .08)], .008, 6)
         for zz in (-.12, .0, .10): T.tube(g, 'gearpaint', None, [(x + s * .077, y - .02, z + zz * 1.3), (x + s * .077, -1.28, z + zz)], .006, 4)
     # tail wheel: strut with its steering post, fork on both sides, tyre 12.5 x 4.5
-    g, l = 'gearT', 'legT'; rig[g] = dict(p=[0, .0, 4.11], a=[1, 0, 0]); c = np.array([0, -.65, 4.405]); u = np.array([0, -.425 + .02, 4.32 - 4.11]); u = u / np.linalg.norm(u); P = lambda t: np.array([0, -.02, 4.11]) + u * t; rig[l] = dict(p=[0, -.02, 4.11], a=u.tolist(), parent=g); rig['tail_axis'] = u.tolist()
+    g, l = 'gearT', 'legT'; rig[g] = dict(p=[0, .0, 4.11], a=[1, 0, 0]); c = np.array([0, -.65, 4.405]); u = np.array([0, -.425 + .02, 4.32 - 4.11]); u = u / np.linalg.norm(u); P = lambda t: np.array([0, -.02, 4.11]) + u * t; rig[l] = dict(p=[0, -.02, 4.11], a=u.tolist(), parent=g); rig['tail_axis'] = u.tolist(); rig['tail_hub'] = c.tolist()
     T.tube(g, 'gearpaint', 12, [P(-.03), P(.0), P(.02), P(.24), P(.26), P(.285)], [.030, .044, .046, .046, .050, .050], 18); T.tube(g, 'gearpaint', 12, [(-.075, -.02, 4.11), (.075, -.02, 4.11)], .020, 12); T.tube(g, 'gearpaint', 14, [P(.05) + [0, 0, .04], P(.05) + [0, .06, .10]], [.018, .012], 8)
     for s in (1, -1): T.tube(g, 'gearpaint', 14, [P(.10) + [s * .04, 0, 0], P(.10) + [s * .10, 0, 0]], .012, 8) # steering arms
     T.tube(l, 'steel', 12, [P(.22), P(.40)], .033, 16); T.lathe(l, 'gearpaint', 13, [(0, -.418), (.052, -.418), (.056, -.432), (.050, -.455), (0, -.46)], 'y', (0, 0, P(.42)[2]), 16)
@@ -159,7 +159,9 @@ def build():
         R = cubic(rows, k); P = []
         for z, w, t, b in R: a = np.linspace(a0, a1, seg + 1); c, s = np.cos(a), np.sin(a); P.append(np.c_[w * np.sign(c) * np.abs(c) ** (2 / ex), (t + b) / 2 + (t - b) / 2 * np.sign(s) * np.abs(s) ** (2 / ex), np.full(seg + 1, z)])
         P = np.array(P); M.grid(part, mat, P, uvf(P) if uvf else np.stack([P[..., 2], P[..., 1]], -1) * .3, flip=flip); return P
-    fu = lambda P: np.stack([(P[..., 2] + 3.35) * FPX / FW, (4.66 + (P[..., 0] * .35 + .15)) * FPX / FH], -1)
+    fu = lambda P: np.stack([(P[..., 2] + 3.35) * FPX / FW, (6.02 + np.clip(np.abs(P[..., 0]), 0, 1.15) * 1.2) * FPX / FH], -1)
+    def fscoop(P): # the scoop's own strip on the sheet: metres from its top edge down to the middle
+        d = np.concatenate([np.zeros_like(P[:, :1, 0]), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=-1), 1)], 1); return np.stack([(P[..., 2] + 3.35) * FPX / FW, (5.92 - (d[:, -1:] - d)) * FPX / FH], -1) if P.shape[1] == 26 else fu(P)
     TY = -1.37 * IN; loft('spin', 'spinner', [(Zs_(f), r, TY + r, TY - r) for f, r in ((-33, .004), (-32.4, .058), (-31, .114), (-26.3, .200), (-18.9, .277), (-11.6, .329), (-7.95, .3535))], 32, lambda P: np.stack([P[..., 0] + .5, P[..., 1] + .5], -1), 2, k=4)
     # belly scoop with lip, dark mouth and exit, outline from figure 2
     def scoop(mat, rows, seg, flip, ex=2.75):
@@ -167,8 +169,27 @@ def build():
         for f, w, t, b, k in R: a = np.linspace(0, 2 * np.pi, seg + 1); c, q = np.cos(a), np.sin(a); y = (t + b) / 2 + (t - b) / 2 * np.sign(q) * np.abs(q) ** (2 / ex); P.append(np.c_[w * np.sign(c) * np.abs(c) ** (2 / ex) * IN, y * IN, [Zs_(f + k * (-36.075 - v)) for v in y]])
         P = np.array(P); M.grid('body', mat, P, fu(P) if mat == 'fus' else np.stack([P[..., 2], P[..., 1]], -1) * .3, flip=flip)
     scoop('fus', p51_lines.SCOOP, 36, True); f, w, t, b, k = p51_lines.SCOOP[0]; scoop('dark', [(f, w, t, b, k), (f + 2, w - .5, t - .3, b + .3, k), (f + 16, w - 1.2, t + 1.5, b + .4, k)], 36, False); M.quad('body', 'mesh', *[(x, y, Zs_(145)) for x, y in ((-.30, -42 * IN), (.30, -42 * IN), (.30, -34.5 * IN), (-.30, -34.5 * IN))])
-    loft('body', 'dark', [(Zs_(190), .27, -26 * IN, -37 * IN), (Zs_(205), .285, -22 * IN, -34.4 * IN)], 24, None, 3.2, flip=False)
-    M.box('radflap', 'wing', (-.27, -.895, Zs_(205)), (.27, -.882, Zs_(222))); rig['radflap'] = dict(p=[0, -.885, Zs_(205)], a=[1, 0, 0])
+    # behind station 159: outside from drawing 102-00008, down to the exit door at 232
+    pl = p51_lines; H = []
+    for k, fs in enumerate(pl.REAR_FS): h = pl.rear_half(k); d = np.r_[0, np.cumsum(np.hypot(*np.diff(h, axis=0).T))]; H.append((fs, h, d))
+    first = H[0][1] * [1.004, 1.006]; H.insert(0, (158.6, first, np.r_[0, np.cumsum(np.hypot(*np.diff(first, axis=0).T))]))
+    def strip(rows, cutx, n=26): # each half section from the side down to the middle, or to the edge of the door
+        o = []
+        for fs, h, d in rows:
+            e = d[-1] if cutx is None else np.interp(-cutx, -h[:, 0], d); q = np.linspace(0, e, n); o.append([(np.interp(v, d, h[:, 0]) * IN, np.interp(v, d, h[:, 1]) * IN, Zs_(fs)) for v in q])
+        return np.array(o)
+    DF = 206.5; body_, tail_ = [r for r in H if r[0] <= 205], [r for r in H if r[0] >= 205]
+    for sd in (1, -1):
+        for rows, cx in ((body_, None), (tail_, 10.5)): P = strip(rows, cx) * [sd, 1, 1]; uv = fscoop(P); uv[..., 1] -= (0 if cx is None else 10.5 * IN) * FPX / FH; M.grid('body', 'fus', P, uv, flip=sd < 0); I = P * [.985, 1, 1] + [0, .012, 0]; M.grid('body', 'dark', I, np.zeros(I.shape[:2] + (2,)), flip=sd > 0)
+        e = strip(tail_[-1:], 10.5)[0] * [sd, 1, 1]; W = np.array([e, e * [.80, 1, 1] + [0, .004, 0]]); M.grid('body', 'dark', W, np.zeros((2, 26, 2)), flip=sd > 0); M.grid('body', 'dark', W, np.zeros((2, 26, 2)), flip=sd < 0)
+    loop = lambda L: np.array([[(b * IN, h * IN, Zs_(f)) for f, b, h in pl.box_loop(*r)] for r in L]); [M.grid('body', m_, np.concatenate([Q, Q[:, :1]], 1), np.zeros((len(Q), Q.shape[1] + 1, 2)), flip=f_) for Q in (loop([r for r in pl.DUCT_COOL if r[0] >= 200]),) for m_, f_ in (('rib', True),)]
+    Q = loop([(200, 12.75, 13.25, 13.1, 33.66)])[0]; q0 = Q.mean(0); [M.tri('body', 'mesh', q0, Q[k], Q[(k + 1) % len(Q)], [[0, 0]] * 3) for k in range(len(Q))] # the back of the radiator, seen through the exit
+    D0 = [r for r in H if r[0] >= 205]; xs = np.linspace(-10.4, 10.4, 15); dn = lambda r, x: np.interp(abs(x), sorted(pl.REAR_BL), [pl.REAR_BL[b][pl.REAR_FS.index(r)] if pl.REAR_BL[b][pl.REAR_FS.index(r)] is not None else 25 for b in sorted(pl.REAR_BL)]); O = np.array([[(x * IN, -dn(r[0], x) * IN, Zs_(r[0])) for x in xs] for r in D0]); I = np.array([[(x * IN, -min(dn(r[0], x) - .15, np.interp(r[0], [205, *pl.DOOR_IN], [34.6, *pl.DOOR_IN.values()])) * IN, Zs_(r[0])) for x in xs] for r in D0])
+    M.grid('radflap', 'fus', O, fu(O), flip=True); M.grid('radflap', 'rib', I, np.zeros(I.shape[:2] + (2,)), flip=False)
+    for a_, b_ in ((O[-1], I[-1]), (O[:, 0], I[:, 0]), (O[:, -1], I[:, -1])): [M.grid('radflap', 'rib', np.array([a_, b_]), np.zeros((2, len(a_), 2)), flip=f_) for f_ in (0, 1)]
+    rig['radflap'] = dict(p=[0, -35.2 * IN, Zs_(205)], a=[1, 0, 0])
+    for x0, x1, f0, f1, d0, d1, m_ in ((-5.4, 5.4, 174, 190, 42.86, 39.75, 'wing'),): M.quad('body', 'dark', *[(x * IN, -(d_ + .06) * IN, Zs_(f_)) for x, d_, f_ in ((-5.6, 42.8, 173.6), (5.6, 42.8, 173.6), (5.6, 39.6, 190.3), (-5.6, 39.6, 190.3))]) # exit of the oil cooler
+
     # front of the cowl and the carburettor intake: drawing 102-00009
     N = _nose(); na = np.concatenate([np.zeros((len(N), 1)), np.cumsum(np.linalg.norm(np.diff(N, axis=1), axis=2), 1)], 1); IL = lambda L, cs: np.array([(b * IN, (p51_lines.thrust(cs) - d) * IN, Zs_(cs)) for b, d in L])
     def even(L, n=33): d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]; q = np.linspace(0, d[-1], n); return np.stack([np.interp(q, d, L[:, k]) for k in range(3)], 1)
