@@ -19,6 +19,8 @@ Microfilm of North American Aviation drawings for the P-51B, 733 frames, supplie
 
 **Measurements used:** R&M 2359 (ailerons on a model Mustang wing: lift per radian of aileron 0.70, half of it lost between Mach 0.71 and 0.78) and NACA's flight tests of new ailerons on the XP-51 (roll helix 0.08 at 17 degrees). **R&M 2317, figure 12** (P-51D with a 9% larger fin, 46 inHg, 2700 rpm): 0.65 degrees of rudder for a degree of sideslip at 140 mph, about 0.9 at 330. Ours, with the standard fin: 0.67 at 148, 0.76 at 243, 0.82 at 335 (since 0.10.0). **Manual p.104 to 113 and 130:** travel of aileron 10, 12 or 15, elevator 30 up and 20 down, rudder 30, tail wheel 6 degrees. **To compare next:** pedal force (about 5 lb for a degree at 150 mph, 22 at 300, 38 at 400). **Still estimates:** moments of inertia, stick forces, speed of the pilot's hand, tyres.
 
+**Used since 0.19.0:** R&M 2317, table 5.1 (Mustang III): pedal force for a degree of sideslip, with power 7 to 9.5 lb between 250 and 450 mph, gliding 8.5 to 24.5 lb. The limit of the leg is taken as 180 lb. **To compare, not used:** NACA's tests of the P-51H (rudder 25 and 30 degrees either side, ailerons 15, elevator forces above 8 lb for each g over 250 mph), and the stretch of its control system under load, which we do not simulate: about 2.5 degrees of aileron for 20 lb on the stick. **Still estimates:** what an arm can hold on ailerons and elevator.
+
 **Used since 0.13.0:** manual p.160 and 162 (engine mount), p.107 to 114 (control cables), and the parts catalogue AN 01-60JE-4 of 1952 to 1954, figures 9 and 10 (mount parts, fuselage frame stations 80.75 to 248).
 
 **Known gap:** our fin is set at 0.35 degrees (tuned for the simple slipstream model); the drawing says 1 degree.

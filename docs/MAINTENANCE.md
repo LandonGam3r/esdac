@@ -34,6 +34,8 @@
 4. Build both libraries, then `tools/release.sh outdir`. Keep the previous zip: that is the rollback.
 5. `tools/shoot.sh` makes pictures of any scene; compare them with the last release.
 
+**Download on GitHub:** after `tools/release.sh`, `tools/publish.sh outdir` puts the unpacked game on the branch `download`, as one commit without history. GitHub packs that branch as a zip by itself; the link in the README never changes. GitHub refuses files above 100 MB: the land has its own file for that reason, and ESDAC.exe is just below the limit (99.7 MB), so look at its size when Godot is updated.
+
 **Squadron:** the first line of squadron.txt holds the version and the number of values in a brain. Changing `Brain` or its inputs: raise `Squadron::VERSION` and write a conversion, or old squadrons are refused and kept as squadron-old.txt. A release never replaces a player's squadron. After changes to flight or damage, run `train_pilots rank game/pilots/squadron.txt 200`.
 
 **GitHub:** Discord pictures are read from `media/` on the main branch (`Presence.MEDIA`). Renaming the repository or folder breaks them in released versions. GitHub keeps copies for minutes, so it suits fixed pictures, not a live feed.

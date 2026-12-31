@@ -1,13 +1,13 @@
 class_name Settings extends RefCounted
 ## Saved choices. Every change of shape gets a new SCHEMA number and one step in `_migrate`.
 ## Never edit an old step. A file from a newer version keeps everything this version understands.
-const SCHEMA := 5
+const SCHEMA := 6
 const PATH := "user://settings.json"
 var path := PATH
 var d := defaults()
 
 static func defaults() -> Dictionary:
-	return {"schema": SCHEMA, "units": "imperial", "quality": 1, "auto_res": true, "fullscreen": false, "markers": true, "lead": false, "assist": true, "unlimited": false, "volume": 0.7, "mouse_look": 0.0025, "clouds": 2, "turbulence": 1, "skill": 1, "allies": 1, "enemies": 2, "blackout": true, "prop_link": true, "deadzone": 0.04, "curve": 0.3, "recorders": false, "discord": true, "discord_id": "", "keys": {}, "pilots": 1, "train": 2, "driver": "auto", "presence_url": "", "clips": 1, "clip_host": "", "clip_key": "", "clip_keep": false, "clip_size": 0, "discord_every": 15, "discord_pack": false, "net_name": "", "net_side": 0, "net_line": 0, "weather": 2, "net_invite": true, "join_links": false, "join_exe": "", "suit": true, "axes": {}}
+	return {"schema": SCHEMA, "units": "imperial", "quality": 1, "auto_res": true, "fullscreen": false, "markers": true, "lead": false, "assist": 1, "arena_side": 2, "arena_pick": 0, "arena_height": 2, "arena_loop": true, "unlimited": false, "volume": 0.7, "mouse_look": 0.0025, "clouds": 2, "turbulence": 1, "skill": 1, "allies": 1, "enemies": 2, "blackout": true, "prop_link": true, "deadzone": 0.04, "curve": 0.3, "recorders": false, "discord": true, "discord_id": "", "keys": {}, "pilots": 1, "train": 2, "driver": "auto", "presence_url": "", "clips": 1, "clip_host": "", "clip_key": "", "clip_keep": false, "clip_size": 0, "discord_every": 15, "discord_pack": false, "net_name": "", "net_side": 0, "net_line": 0, "weather": 2, "net_invite": true, "join_links": false, "join_exe": "", "suit": true, "axes": {}}
 
 static func _migrate(s: Dictionary, from: int) -> Dictionary:
 	match from:
@@ -29,6 +29,8 @@ static func _migrate(s: Dictionary, from: int) -> Dictionary:
 			s["keys"] = ks; s.erase("buttons"); s["pilots"] = 1 if int(s.get("pilots", 0)) > 0 else 0
 		4: # clips were full or light; now there is a step in between
 			s["clip_size"] = 2 if s.get("clip_light", false) else 0; s.erase("clip_light")
+		5: # flight help was on or off; now there is a light one that leaves the stick to the player
+			s["assist"] = 1 if s.get("assist", true) else 0
 	return s
 
 static func upgrade(raw: Variant) -> Dictionary:

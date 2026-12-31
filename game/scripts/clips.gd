@@ -25,6 +25,9 @@ var air: ShaderMaterial
 var puffs: ShaderMaterial
 var tracers: MultiMesh
 var strip: Label
+var sheet: ColorRect ## the land of the map, when the player looked at it
+var top: Control ## drawn over the picture: the pilot's body, or what stands on the map
+var on_top := {}
 var clip := {} ## the clip being filmed
 var shot := {}
 var last_shot := ""
@@ -56,6 +59,7 @@ func _view() -> void:
 	if vp: vp.queue_free()
 	vp = SubViewport.new(); vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; vp.positional_shadow_atlas_size = 0; add_child(vp); eye = Camera3D.new(); eye.near = 0.3; eye.far = 150000; eye.cull_mask = 0xFFFFF & ~NOW; eye.environment = g.world.env.duplicate(); eye.environment.glow_enabled = false; vp.add_child(eye); eye.make_current()
 	sky_vp = SubViewport.new(); sky_vp.use_hdr_2d = true; sky_vp.transparent_bg = true; sky_vp.disable_3d = true; sky_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; vp.add_child(sky_vp); march = g.world.march.duplicate(); var cr := ColorRect.new(); cr.set_anchors_preset(Control.PRESET_FULL_RECT); cr.material = march; sky_vp.add_child(cr); if air: air.set_shader_parameter("cloud_tex", sky_vp.get_texture())
+	sheet = ColorRect.new(); sheet.material = g.map.mat.duplicate(); sheet.visible = false; vp.add_child(sheet); top = Control.new(); top.draw.connect(_paint_top); vp.add_child(top)
 	strip = Label.new(); strip.add_theme_color_override("font_color", Color.WHITE); strip.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8)); strip.add_theme_constant_override("outline_size", 5); strip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vp.add_child(strip)
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true); fit()
 
@@ -68,7 +72,7 @@ func _build() -> void:
 	fit()
 
 func fit() -> void:
-	var n := size(); built = level; vp.size = Vector2i(n, n); sky_vp.size = Vector2i(n, n) / 2; vp.msaa_3d = [Viewport.MSAA_4X, Viewport.MSAA_2X, Viewport.MSAA_DISABLED][level]; march.set_shader_parameter("steps", [30, 24, 20][level]); strip.add_theme_font_size_override("font_size", n / 18); strip.position = Vector2(0, n * 0.915); strip.size = Vector2(n, n * 0.07)
+	var n := size(); built = level; vp.size = Vector2i(n, n); sky_vp.size = Vector2i(n, n) / 2; vp.msaa_3d = [Viewport.MSAA_4X, Viewport.MSAA_2X, Viewport.MSAA_DISABLED][level]; march.set_shader_parameter("steps", [30, 24, 20][level]); strip.add_theme_font_size_override("font_size", n / 18); strip.position = Vector2(0, n * 0.915); strip.size = Vector2(n, n * 0.07); sheet.size = Vector2(n, n); top.size = Vector2(n, n)
 	if air: air.set_shader_parameter("cloud_px", Vector2.ONE * 2.0 / n)
 
 ## a new flight, or a jump in time: the past is gone
@@ -103,12 +107,15 @@ func tick(flight: float, dt: float) -> void:
 	_film(past[0]); past.pop_front()
 
 func _look() -> Dictionary:
-	var o := {"t": t, "now": g.fx.now, "p": [], "dt": passed, "tempo": g.tempo, "again": g.sim.replay_on(), "jump": leap, "r": [g.r.ias, g.r.alt, g.r.g, g.r.agl, g.r.firing, g.r.tas, g.r.rpm]}
+	var o := {"t": t, "own": g.own, "now": g.fx.now, "p": [], "dt": passed, "tempo": g.tempo, "again": g.sim.replay_on(), "jump": leap, "r": [g.r.ias, g.r.alt, g.r.g, g.r.agl, g.r.firing, g.r.tas, g.r.rpm]}
 	passed = 0.0; leap = false
 	for a in g.planes:
-		var id: int = a.id; var q: PackedFloat64Array = g.sim.position(id); var dm: Dictionary = g.dmg if id == 0 else g.sim.damage(id)
+		var id: int = a.id; var q: PackedFloat64Array = g.sim.position(id); var dm: Dictionary = g.dmg if id == g.own and g.dmg else g.sim.damage(id)
 		o.p.append([Vector3(q[0], q[1], q[2]), g.sim.basis(id), g.sim.velocity(id), g.sim.surfaces(id), g.sim.sections(id) if dm.hits > 0 or a.dead else PackedFloat32Array(), g.sim.torn(id), dm.hits, dm.fire, a.gone, a.dead])
-	if g.cutaway in [1, 2, 3]: o["layer"] = [g.cutaway, Inside.take(g.sim, 0, g.cutaway), g.r, g.dmg.parts]
+	if g.cutaway in [1, 2, 3]: o["layer"] = [g.cutaway, Inside.take(g.sim, g.own, g.cutaway), g.r, g.dmg.parts]
+	elif g.cutaway == 4: o["layer"] = [4, g.sim.air_state(g.own)]
+	elif g.cutaway == 5: o["layer"] = [5, g.body, g.r.g]
+	if g.map.visible: o["map"] = g.map.moment()
 	o.b = g.sim.bullets(true).slice(0, 900); o.w = []
 	for w in g.fx.wreck: o.w.append([w[0].get_instance_id(), w[1], w[0].basis])
 	for w in g.fx.wreck:
@@ -127,7 +134,7 @@ func _at(time: float) -> Dictionary: ## the known picture nearest to a time
 func _film(s: Dictionary) -> void:
 	var lay := _layer(s)
 	if clip.is_empty():
-		var big := _ahead(s.t, s.t + 5.0).filter(func(e: Array) -> bool: return GOOD[e[1]] >= 4.0 or e[1] == "hit" and (e[2] == 0 or e[3] == 0)); var stream: bool = g.cfg.d.clips == 2
+		var big := _ahead(s.t, s.t + 5.0).filter(func(e: Array) -> bool: return GOOD[e[1]] >= 4.0 or e[1] == "hit" and (e[2] == s.own or e[3] == s.own)); var stream: bool = g.cfg.d.clips == 2
 		if big.is_empty() and not (stream and (s.r[5] > 2.0 or s.r[6] > 30.0 or lay)): return # continuous: everything, except a cold aircraft standing still
 		if built != level or vp.size.x != size(): _view()
 		clip = {"from": s.t, "end": s.t + (8.0 if quick else LONGEST) if stream else minf(big[-1][0] + 4.5, s.t + LONGEST), "n": 0, "ms": PackedInt32Array(), "pics": [], "size": size(), "last": s.t, "left": 0, "closed": false, "lock": Mutex.new(), "text": "", "best": 0.0}; shot = {}; quick = false
@@ -135,24 +142,26 @@ func _film(s: Dictionary) -> void:
 		for e in _ahead(s.t, s.t + 6.0): if GOOD[e[1]] >= 4.0: clip.end = maxf(clip.end, minf(e[0] + 4.5, clip.from + LONGEST))
 	for e in _ahead(s.t - 0.1, s.t): if GOOD[e[1]] > clip.best and _words(e) != "": clip.best = GOOD[e[1]]; clip.text = _words(e)
 	if s.again and clip.text == "": clip.text = "Watching a replay"
+	if s.has("map") and clip.text == "": clip.text = "Looking at the map: " + MapView.LAYERS[s.map.layer].to_lower()
 	if lay and clip.text == "": clip.text = "Inside: " + Inside.NAMES[lay]
 	if shot.is_empty() or s.t >= shot.until or shot.get("layer", 0) != lay: shot = _choose(s)
-	_place(s); _aim(s); _draw(s)
+	_place(s); _aim(s); _over(s); _draw(s)
 	if s.t >= clip.end: var c := clip; clip = {}; c.lock.lock(); c.closed = true; var full: bool = c.left == 0; c.lock.unlock(); if full: _pack(c)
 
-func _name(id: int) -> String: return "you" if id == 0 else g.crew[id].who.name if g.crew.has(id) else "an enemy" if id < g.planes.size() and g.planes[id].team else "a friend"
+func _name(id: int) -> String: return "you" if id == 0 and g.mode != "arena" else g.crew[id].who.name if g.crew.has(id) else "an enemy" if id < g.planes.size() and g.planes[id].team else "a friend"
 func _words(e: Array) -> String:
 	match e[1]:
-		"kill": return "Shot down %s" % _name(e[2])
-		"down": return ("Shot down by %s" % _name(e[3]) if e[3] > 0 else "Crashed") if e[2] == 0 else "%s goes down" % _name(e[2]).capitalize()
-		"lost", "move", "turn", "layer": return e[4]
+		"kill": return "Shot down %s" % _name(e[2]) if g.mode != "arena" else "%s shoots down %s" % [_name(e[3]), _name(e[2])]
+		"down": return ("Shot down by %s" % _name(e[3]) if e[3] > 0 else "Crashed") if e[2] == 0 and g.mode != "arena" else "%s goes down" % _name(e[2]).capitalize()
+		"move", "turn": return e[4] if g.mode != "arena" else "%s: %s" % [_name(e[2]), e[4].to_lower()]
+		"lost", "layer": return e[4]
 	return ""
 
 static func _layer(s: Dictionary) -> int: return s.layer[0] if s.has("layer") else 0
 
 func _choose(s: Dictionary) -> Dictionary:
-	var left: float = clip.end - s.t; var o := {"t0": s.t, "until": s.t + rng.randf_range(3.6, 5.2), "who": 0, "other": -1, "side": 1.0 if rng.randf() < 0.5 else -1.0, "turn": rng.randf_range(0, TAU)}; var alive := func(i: int) -> bool: return i >= 0 and i < s.p.size() and not s.p[i][8]
-	if _layer(s): o["layer"] = _layer(s); o.until = s.t + 7.5; o.turn = -PI / 2 + o.side * rng.randf_range(0.5, 1.2); o.kind = "engine" if o.layer == Inside.ENGINE else "inside"; last_shot = o.kind; return o
+	var left: float = clip.end - s.t; var o := {"t0": s.t, "until": s.t + rng.randf_range(3.6, 5.2), "who": s.own, "other": -1, "side": 1.0 if rng.randf() < 0.5 else -1.0, "turn": rng.randf_range(0, TAU)}; var alive := func(i: int) -> bool: return i >= 0 and i < s.p.size() and not s.p[i][8]
+	if _layer(s): o["layer"] = _layer(s); o.until = s.t + 7.5; o.turn = -PI / 2 + o.side * rng.randf_range(0.5, 1.2); o.kind = "engine" if o.layer == Inside.ENGINE else "pilot" if o.layer == 5 else "inside"; last_shot = o.kind; return o
 	var kinds := ["flyby", "orbit", "wing", "tail", "flyby"]; var e := _ahead(s.t + 0.3, s.t + 5.5); e.sort_custom(func(a: Array, b: Array) -> bool: return GOOD[a[1]] > GOOD[b[1]])
 	if e and alive.call(e[0][2]):
 		var k: Array = e[0]; o.until = maxf(s.t + 3.2, k[0] + 2.2); o.who = k[2]
@@ -161,10 +170,10 @@ func _choose(s: Dictionary) -> Dictionary:
 		else: kinds = ["beside", "orbit"]
 	else:
 		var near := -1; var d := 700.0
-		for i in range(1, s.p.size()): var q: float = s.p[i][0].distance_to(s.p[0][0]); if alive.call(i) and not s.p[i][9] and q < d: d = q; near = i
-		if near > 0: o.other = near; kinds = ["hunter", "flyby", "wing", "hunted"]
+		for i in s.p.size(): var q: float = s.p[i][0].distance_to(s.p[s.own][0]) if i != s.own else 1e9; if alive.call(i) and not s.p[i][9] and q < d: d = q; near = i
+		if near >= 0: o.other = near; kinds = ["hunter", "flyby", "wing", "hunted"]
 		if s.r[5] < 12: kinds = ["orbit"]
-	if o.who == 0 and s.p[0][8]: kinds = ["orbit"]
+	if o.who == s.own and s.p[s.own][8]: kinds = ["orbit"]
 	if left - (o.until - s.t) < 2.5: o.until = clip.end + 1.0
 	if kinds.size() > 1: kinds = kinds.filter(func(k: String) -> bool: return k != last_shot)
 	o.kind = kinds[rng.randi() % kinds.size()]; last_shot = o.kind; o.until = minf(o.until, s.t + DELAY) if o.until < clip.end else o.until
@@ -181,12 +190,13 @@ func _aim(s: Dictionary) -> void:
 		"wing": at = p + b * Vector3(5.0 * shot.side, 1.15, 2.6); see = p + b * Vector3(-0.6 * shot.side, 0.35, -1.6); up = b.y; f = 68
 		"tail": at = p + b * Vector3(0.9 * shot.side, 2.3, 8.6); see = p + b * Vector3(0, 0.6, -6); up = b.y; f = 58
 		"inside": var w: float = shot.turn + age * 0.16 * shot.side; at = p + b * Vector3(cos(w) * 10.5, 3.6, sin(w) * 10.5); up = b.y; f = 52
+		"pilot": var w: float = shot.turn + age * 0.14 * shot.side; see = p + b * (AircraftModel.CG + AircraftModel.COCKPIT + Vector3(0, 0.62, 0.45)); at = see + b * Vector3(cos(w) * 3.0, 0.9, sin(w) * 3.0); up = b.y; f = 46
 		"engine": var w: float = shot.turn + age * 0.14 * shot.side; see = p + b * (AircraftModel.CG + Vector3(0, 0.08, -2.05)); at = see + b * Vector3(cos(w) * 2.5, 0.75, sin(w) * 2.5); up = b.y; f = 56
 		"hunter", "hunted":
 			var h: Vector3 = s.p[shot.other][0]; var to := (p - h).normalized(); if shot.kind == "hunted": to = -to
 			var from := h if shot.kind == "hunter" else p; var sd := to.cross(Vector3.UP).normalized(); at = from - to * 21.0 + Vector3.UP * 4.2 + sd * 4.0 * shot.side; see = from + to * maxf(18.0, h.distance_to(p) * 0.55); f = 46
 	at.y = maxf(at.y, g.sim.ground(at.x, at.z) + 1.5); if see.distance_to(at) < 0.1: see = at + Vector3.FORWARD
-	eye.near = 0.05 if shot.kind == "engine" else 0.3; eye.fov = f; var dir := (see - at).normalized(); if absf(dir.dot(up)) > 0.995: up = b.z
+	eye.near = 0.05 if shot.kind in ["engine", "pilot"] else 0.3; eye.fov = f; var dir := (see - at).normalized(); if absf(dir.dot(up)) > 0.995: up = b.z
 	eye.global_transform = Transform3D(Basis.looking_at(dir, up), g.world.local(at.x, at.y, at.z)); shot["at"] = at; var th := tan(deg_to_rad(f) / 2.0); march.set_shader_parameter("tan_fov", Vector2(th, th)); march.set_shader_parameter("cam", at); march.set_shader_parameter("view", eye.global_basis.orthonormalized()); air.set_shader_parameter("cam_h", maxf(2.0, at.y))
 	var c: float = g.world.cloud_cover; march.set_shader_parameter("cover", c); air.set_shader_parameter("clouds", c > 0.02); march.set_shader_parameter("drift", g.world.march.get_shader_parameter("drift")); march.set_shader_parameter("frame", drawn)
 	var vel: Vector3 = v if shot.kind != "flyby" else Vector3.ZERO; var o: Vector2 = g.world.origin; var n: int = s.b.size() / 3; tracers.visible_instance_count = n
@@ -201,16 +211,39 @@ func _place(s: Dictionary) -> void:
 		if s.jump: m.restore(); m.set_meta("sc", PackedFloat32Array()); m.set_meta("layer", -1)
 		if a[8]: continue
 		m.basis = a[1]; m.position = g.world.local(a[0].x, a[0].y, a[0].z); m.pose(a[3], s.dt)
-		if i == 0:
-			var lay := _layer(s); if m.get_meta("layer", 0) != lay: m.set_meta("layer", lay); m.cutaway(lay); mark(m, THEN)
+		if i == s.own or m.get_meta("layer", 0) > 0:
+			var lay := _layer(s) if i == s.own else 0; if m.get_meta("layer", 0) != lay: m.set_meta("layer", lay); m.cutaway(lay); mark(m, THEN)
 			if lay == Inside.ENGINE: m.parts["disc"].visible = false # it would cut through a picture this close
-			if lay: m.show_parts(s.layer[3]); m.works.apply(s.layer[1], s.layer[2], s.dt, s.tempo / 60.0)
+			if lay in [1, 2, 3]: m.show_parts(s.layer[3]); m.works.apply(s.layer[1], s.layer[2], s.dt, s.tempo / 60.0)
 		if a[5] != m.torn: m.tear(a[5]); mark(m, THEN)
 		if a[4] and a[4] != m.get_meta("sc"): m.set_meta("sc", a[4]); m.damage(a[4], clampf(a[7] * 0.6, 0, 1)); m.parts["body"].set_instance_shader_parameter("hurt", clampf(a[6] * 0.012, 0, 0.5))
 	puffs.set_shader_parameter("now", s.now); puffs.set_shader_parameter("world_origin", g.world.origin); var here := {}
 	for w in s.w: here[w[0]] = true; var c: Node3D = debris.get(w[0]); if c: c.visible = true; c.basis = w[2]; c.position = g.world.local(w[1].x, w[1].y, w[1].z)
 	for id in debris.keys(): if not here.has(id) and debris[id].visible: debris[id].queue_free(); debris.erase(id)
 	var metric: bool = g.cfg.d.units == "metric"; strip.text = ("Replay   " if s.again else "") + ("1/%d speed   " % roundi(1.0 / s.tempo) if s.tempo < 1.0 else "") + (Inside.NAMES[_layer(s)] + "   " if _layer(s) else "") + "%s   %s   %.1f g" % [Presence.speed(s.r[0], metric), Presence.height(s.r[1], metric), s.r[2]]
+
+## what lies over the picture: the air of that moment, the pilot's body, or the map
+func _over(s: Dictionary) -> void:
+	var lay := _layer(s); on_top = {}
+	if lay == 4 and s.layer[1]: var m: AircraftModel = ghosts[s.own]; var at: Vector3 = m.flow.global_transform.affine_inverse() * eye.global_position; m.flow.show_flow(g.sim.air_lines(s.layer[1].duplicate(), at), at); mark(m.flow, THEN)
+	if lay == 5 and s.layer[1]: on_top = {"body": s.layer[1], "g": s.layer[2]}
+	sheet.visible = s.has("map")
+	if s.has("map"):
+		var k: MapView = g.map; on_top = {"map": s.map}; var m: ShaderMaterial = sheet.material
+		for q in ["cover", "drift", "air_tex", "air_box"]: m.set_shader_parameter(q, k.mat.get_shader_parameter(q))
+		m.set_shader_parameter("centre", s.map.at); m.set_shader_parameter("span", Vector2(s.map.span, s.map.span)); m.set_shader_parameter("layer", s.map.layer)
+	top.queue_redraw()
+func _paint_top() -> void:
+	var n := float(vp.size.x); var f: Font = g.hud.font
+	if on_top.has("map"): MapView.small(top, on_top.map, n, f); return
+	if not on_top.has("body"): return
+	var b: Dictionary = on_top.body; var k := n / 320.0; top.draw_rect(Rect2(6 * k, 8 * k, 308 * k, 122 * k), Color(0.03, 0.05, 0.06, 0.5)); Hud.figure(top, b, Vector2(40, 26) * k, 0.45 * k); var y := 28.0 * k
+	for q in [["Heart", "%d a minute" % roundi(b.pulse), b.pulse > 140], ["At the eyes", "%d mmHg" % roundi(b.eyes), b.eyes < 50], ["Oxygen", "%d%%" % roundi(b.sat * 100), b.sat < 0.88], ["Load", "%.1f g" % on_top.g, false]]:
+		top.draw_string(f, Vector2(84 * k, y), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * k), Color(1, 1, 1, 0.7)); top.draw_string(f, Vector2(184 * k, y), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * k), Color(1, 0.5, 0.4) if q[2] else Color.WHITE); y += 21 * k
+	if not b.alive: return
+	var P := PackedVector2Array(); var ph := fposmod(b.beat, 1.0) # one heartbeat across the panel, bright where the heart is now
+	for i in 81: var x := i / 80.0; P.append(Vector2((84 + x * 220) * k, y + 12 * k - 18 * k * (exp(-pow((x - 0.30) / 0.018, 2)) - 0.22 * exp(-pow((x - 0.345) / 0.02, 2)) + 0.14 * exp(-pow((x - 0.16) / 0.035, 2)) + 0.24 * exp(-pow((x - 0.58) / 0.055, 2)))))
+	top.draw_polyline(P, Color(0.45, 1.0, 0.6, 0.6), 1.5 * k, true); top.draw_circle(P[clampi(int(ph * 80), 0, 80)], 3.5 * k, Color(0.7, 1.0, 0.8))
 
 ## ---- from picture to file
 var drawing := [] ## pictures asked for, not drawn yet

@@ -95,8 +95,8 @@ func watch(at: Vector3, awake: bool, dt: float) -> void:
 	gaze = gaze.lerp(w, 1.0 - exp(-dt * (5.0 if awake else 2.5))); parts.head.basis = Basis(Vector3.UP, gaze.x) * Basis(Vector3.RIGHT, gaze.y) * Basis(Vector3.BACK, 0.0 if awake else 0.25 * absf(gaze.y))
 
 func pose(sf: PackedFloat32Array, dt: float, speed := 0.0, tempo := 1.0) -> void: ## aileron, elevator, rudder, flap, gear, rpm
-	turn("ailL", sf[0] * 0.26); turn("ailR", -sf[0] * 0.26); for f in ["flapL", "flapR"]: turn(f, sf[3] * 0.82)
-	var e := -sf[1] * (0.52 if sf[1] > 0 else 0.35); turn("elevL", e); turn("elevR", e); turn("rudder", sf[2] * 0.5)
+	turn("ailL", sf[0] * 0.2618); turn("ailR", -sf[0] * 0.2618); for f in ["flapL", "flapR"]: turn(f, sf[3] * 0.82)
+	var e := -sf[1] * (0.5236 if sf[1] > 0 else 0.3491); turn("elevL", e); turn("elevR", e); turn("rudder", sf[2] * 0.5236)
 	turn("gearL", (1.0 - sf[4]) * _rig.gearL.up); turn("gearR", (1.0 - sf[4]) * _rig.gearR.up); turn("gearT", (1.0 - sf[4]) * 1.5); for p in ["gearL", "gearR", "gearT"]: parts[p].visible = sf[4] > 0.02 and not broken.has(p)
 	for p in ["bays", "baydoorL", "baydoorR", "gearTdoors"]: if parts.has(p): parts[p].visible = sf[4] > 0.02
 	var ajar := smoothstep(0.0, 0.14, sf[4]) * (1.0 - smoothstep(0.86, 1.0, sf[4])) * 1.45; turn("baydoorL", ajar); turn("baydoorR", ajar) # open only while the wheels pass (manual p.139)

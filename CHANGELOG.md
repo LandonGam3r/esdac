@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.19.0 (2026-12-31)
+- **AI battle** (menu): computer pilots of the squadron fight each other, 1 to 4 on each side, and you look on. Follow anybody from the cockpit, chase, fly-by or target camera, or let the director choose. Replay, slow motion, halting time and every F4 layer work for whoever you follow. Ratings do not change here.
+- **Free camera** (5), in AI battles and in every replay: right mouse turns, W A S D move, Q and E go down and up, Shift is faster, F3 makes it stand still or travel along. It also moves while time is halted.
+- **Data overlay** (F7), in every flight: 1. the sums of the air and the forces with their numbers filled in, arrows on the aircraft, and stick against surface; 2. engine, structure and pilot; 3. what a computer pilot sees, wants and decides, and what his learned brain adds.
+- Rudder: the pedal force that a pilot can hold now comes from flight tests of the Mustang III (R&M 2317, table 5.1). Above about 400 km/h more rudder is possible than before: at 650 km/h 41% instead of 23%.
+- Flight help has a new choice, **Light**: the stick moves elevator and ailerons directly, and the help only does the feet. With full help the stick asks for a turn, so the elevator moves only as far as that turn needs. Your earlier choice is kept.
+- On the ground, standing still or rolling slowly, stick and pedals move the surfaces directly, also with help.
+- The rudder was drawn 1.4 degrees short of its real 30 degrees. All drawn travels are now exact.
+- Hangar: "My joystick and pedals move them", with the angles in degrees.
+- Fixed: the pink fan on the map. The track was drawn back to the aircraft after every point.
+- Fixed: live clips now show the Airflow layer, the Pilot layer with his body and heartbeat, and the map.
+- Computer pilots pull out of dives earlier when the ailerons are heavy.
+- The land is a file of its own (ESDAC-land.pck), and the game can be downloaded from GitHub: see the README.
+
 ## 0.18.0 (2026-12-30)
 - The pilot's seat from the parts catalogue (figures 102 and 103): dished pan, back frame of bent tube, braces, two support tubes with lifting springs, armour plate, round head rest, cushions and harness. Visible from the cockpit, from outside and in the hangar. Shapes follow the catalogue; sizes are read by eye.
 - A real figure of the pilot in the gear of late 1944: helmet, goggles, oxygen mask with hose, scarf, jacket, life vest, parachute harness, gloves and boots. His hands lie on stick and throttle and his feet on the pedals.

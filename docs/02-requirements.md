@@ -85,6 +85,13 @@
 | FR-69 | A host never sends a stranger more than the stranger sent | Must | native/tests/net_tests.cpp (forged) |
 | FR-70 | The seat has every main part of catalogue figure 102, and the pilot's figure fits it | Should | pictures, tools/models/cockpit.py and pilot.py |
 | FR-71 | Others can see that a pilot has fainted | Should | game/tools/test_air.gd |
+| FR-72 | The pedal force a pilot can hold follows R&M 2317, table 5.1 | Must | native/tests/tests.cpp (sideslip) |
+| FR-73 | A choice of flight help in which the stick moves the surfaces directly | Must | native/tests, hangar and overlay |
+| FR-74 | A battle between computer pilots can be watched from any aircraft and any camera, with replay and slow motion | Must | game/tools/test_arena.gd |
+| FR-75 | The replay of a battle is the same battle, whoever is followed | Must | game/tools/test_arena.gd (difference 0) |
+| FR-76 | The overlay's sums agree with the flight: spare power is what the energy height gains | Must | game/tools/test_arena.gd |
+| FR-77 | Clips show every F4 layer and the map | Should | pictures |
+| FR-78 | The game can be downloaded from the project's GitHub page; no file above 100 MB | Should | docs/MAINTENANCE.md |
 | NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground |
 | NFR-5 | All physics under 1 ms a frame with ten aircraft | Must | measured 0.34 ms on the build machine |
 | UP-4 | Old settings files are migrated, newer ones still load, the old file is backed up | Must | game/tools/test_settings.gd |

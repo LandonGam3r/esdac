@@ -5,7 +5,7 @@ const TITLE := "E.S.D.A.C." ## the short name, shown in Discord
 const FULL := "E.S.D.A.C. AI Research Application"
 const REPO := "https://github.com/LandonGam3r/esdac" ## opened by a click on either picture
 const TECH := REPO + "/blob/main/docs/TECHNICAL.md"
-const VERSION := "0.18.0"
+const VERSION := "0.19.0"
 const APP_ID := "1586740208001482879" ## built-in Discord application ID; the one in the settings goes first
 const PICTURE := ["", "loop", "immelmann", "split_s", "aileron_roll", "barrel_roll", "break_turn", "sustained_turn", "zoom_climb", "steep_dive", "dive_pullout", "stall"]
 const MEDIA := "https://raw.githubusercontent.com/LandonGam3r/esdac/main/media/" ## pictures on the project's GitHub page, used once they can be reached
@@ -69,12 +69,13 @@ static func attitude(r: Dictionary) -> String: return "live/b%02d_p%d" % [posmod
 
 ## the state of the game as plain values, so the pages can be tested without a flight
 static func facts(g: Node) -> Dictionary:
-	var f := {"flying": g.flying, "mode": g.mode, "metric": g.cfg.d.units == "metric", "kills": g.kills, "left": g.enemies_left, "dead": g.planes[0].dead, "tempo": g.tempo, "replay": g.sim.replay_on(), "at": 0.0, "of": 0.0, "enemies": 0, "hits": g.my_hits, "shots": g.my_shots, "others": g.others.st.get("planes", 1) - 1 if g.get("others") and g.others.on and not g.others.st.get("practice", false) else -1, "hangar": g.get("hangar") != null, "part": g.hangar.subject() if g.get("hangar") else ""}
-	f.r = g.r; f.s = g.sim.systems(0) if g.flying else {}; f.m = g.sim.moves() if g.flying else {}; f.enemies = g.planes.filter(func(p: Dictionary) -> bool: return p.team != 0).size() if g.mode == "fight" else 0
+	var f := {"flying": g.flying, "mode": g.mode, "metric": g.cfg.d.units == "metric", "kills": g.kills, "left": g.enemies_left, "dead": g.planes[g.own if g.get("own") else 0].dead, "tempo": g.tempo, "replay": g.sim.replay_on(), "at": 0.0, "of": 0.0, "enemies": 0, "hits": g.my_hits, "shots": g.my_shots, "others": g.others.st.get("planes", 1) - 1 if g.get("others") and g.others.on and not g.others.st.get("practice", false) else -1, "hangar": g.get("hangar") != null, "part": g.hangar.subject() if g.get("hangar") else ""}
+	f.r = g.r; f.s = g.sim.systems(g.own if g.get("own") else 0) if g.flying else {}; f.m = g.sim.moves() if g.flying else {}; f.enemies = g.planes.filter(func(p: Dictionary) -> bool: return p.team != 0).size() if g.mode == "fight" else 0
 	f.body = g.body if g.flying and g.get("body") else {}; f.sky = g.sim.sky() if g.flying else {}; if f.sky.get("on", false): var pw: PackedFloat64Array = g.sim.position(0); f.sky.here = g.sim.wind_at(pw[0], pw[1], pw[2])
 	f.code = g.others.code if g.get("others") and g.cfg.d.net_invite else ""; f.party = [g.others.st.get("players", 1), 8] if g.get("others") and g.others.on and g.others.st.get("hosting", false) and not g.others.st.get("practice", false) else []; f.book = g.book.d if g.get("book") else {}; f.host = g.cfg.d.presence_url; f.door = g.cfg.d.presence_url if g.cfg.d.presence_url else g.cfg.d.clip_host; f.foe = {}; f.duel = g.duel; f.squad = {}
 	if g.has_squad and not g.flying: f.squad = g.squad.stats(); var l: Array = g.squad.pilots(); f.squad.best = l[0] if l else {}
 	if f.enemies and g.crew.has(g.target_id) and g.crew[g.target_id].team == 1: var c: Dictionary = g.crew[g.target_id]; f.foe = {"name": c.who.name, "elo": c.who.elo, "won": c.who.won, "fights": c.who.fights, "beat": c.who.beat, "fell": c.who.fell, "temper": g.temper(c.bold), "range": g.planes[0].model.position.distance_to(g.planes[g.target_id].model.position), "hits": int(g.sim.score(g.target_id).z)}
+	if g.mode == "arena": f.arena = {"who": g.arena.name_of(g.own), "sides": [0, 1].map(func(t: int) -> int: return g.planes.filter(func(p: Dictionary) -> bool: return p.team == t and not p.dead).size()), "does": str(g.sim.mind(g.own).get("mode", "")).to_lower()}
 	if f.replay: f.at = g.sim.replay_time(); f.of = g.sim.replay_length()
 	return f
 
@@ -90,6 +91,10 @@ static func pages(f: Variant) -> Array:
 		var b: Dictionary = f.get("book", {}); if b and b.sorties: o.append({"id": "record", "details": "%d sortie%s, %s in the air" % [b.sorties, "" if b.sorties == 1 else "s", Logbook.hours(b.seconds)], "state": "%d shot down, %d landings%s" % [b.kills, b.landings, ", rated %d" % roundi(b.rating) if b.duels else ""], "pic": "logo"})
 		return o
 	if f.replay: return [{"id": "replay", "details": "Watching a replay", "state": "%s of %s%s" % [ReplayBar.clock(f.at), ReplayBar.clock(f.of), "" if f.tempo == 1.0 else ", %d times slower" % roundi(1.0 / f.tempo)], "pic": "replay"}]
+	if f.has("arena"):
+		var z: Array = f.arena.sides; o = [{"id": "arena", "details": "Watching an AI battle", "state": "%d against %d still flying" % [z[0], z[1]], "pic": "fight"}]
+		if not f.dead: o.append({"id": "arena_who", "details": ("Following %s" % f.arena.who).left(120), "state": "%s, %s, %.1f g" % [f.arena.does.capitalize(), speed(f.r.ias, M), f.r.g], "pic": attitude(f.r)})
+		return o
 	if f.dead: return [{"id": "down", "details": "Shot down" if f.mode == "fight" else "Down", "state": "%d shot down first" % f.kills if f.mode == "fight" and f.kills else "P-51D Mustang", "pic": "logo"}]
 	var r: Dictionary = f.r; var s: Dictionary = f.s
 	if r.get("on_ground", false): o.append({"id": "ground", "details": "On the runway", "state": "%d rpm" % roundi(r.rpm), "pic": "logo"})
@@ -134,7 +139,7 @@ func tick(dt: float, g: Node) -> void:
 	check(g); wait -= dt
 	if g.flying and greet >= 0: greet = -1; wait = minf(wait, 0.0) # a flight goes first
 	elif greet > 0 and Time.get_ticks_msec() >= greet: wait = minf(wait, 0.0)
-	var going: bool = g.flying and not g.paused and not g.planes[0].dead and not g.sim.replay_on() and g.tempo == 1.0
+	var going: bool = g.flying and g.mode != "arena" and not g.paused and not g.planes[0].dead and not g.sim.replay_on() and g.tempo == 1.0
 	if wait < 1.0 and not asked and going: g.sim.predict(8.5); asked = true ## ready just before it is sent
 	var now := Time.get_ticks_msec(); peek -= dt; var early := {}
 	if wait > 0.0 and peek <= 0.0 and going: peek = 0.5; early = news(facts(g))

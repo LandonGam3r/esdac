@@ -1,7 +1,7 @@
-E.S.D.A.C. AI RESEARCH APPLICATION 0.18.0
+E.S.D.A.C. AI RESEARCH APPLICATION 0.19.0
 
 START
-Unzip the whole folder and run ESDAC.exe.
+Unzip the whole folder and run ESDAC.exe. Keep ESDAC.pck and ESDAC-land.pck beside it.
 Windows may show "Windows protected your PC", because the program is not signed. Choose More info, then Run anyway.
 Needs 64-bit Windows and a graphics card with an up-to-date Direct3D 12 or Vulkan driver.
 The first start takes longer while the graphics card prepares the shaders.
@@ -11,7 +11,16 @@ Plug it in and open "Joystick and controls". Stick, pedals and throttle are gues
 If a bar does not follow your hand, press Set and move the right axis all the way. The trigger fires by itself; all other buttons are set under Keys.
 
 KEYS
-F1 in flight shows them all. Change them in the menu under Keys. F4 looks inside: systems, stress, engine, airflow, pilot. F6 opens the map. The mouse wheel moves closer.
+F1 in flight shows them all. Change them in the menu under Keys. F4 looks inside: systems, stress, engine, airflow, pilot. F6 opens the map. F7 shows the data overlay: air and forces, machine, and what a computer pilot thinks. The mouse wheel moves closer.
+
+FLIGHT HELP
+Settings > Flight help. Full: your stick asks for a turn, and the help moves the elevator as far as that needs, at speed only a few degrees. Light: your stick moves elevator and ailerons directly, and the help only does the feet. Off: the bare aircraft.
+At speed nobody can push the controls all the way: the air is too strong. F7 shows how much is possible now. The hangar can show your joystick one to one.
+
+AI BATTLE
+Menu > AI battle. Computer pilots fight and you look on. Click a name, or press N, to follow somebody. 1 to 5 choose the camera; "Director" lets it choose by itself.
+5 is the free camera: hold the right mouse button to turn, W A S D to move, Q and E for down and up, Shift for faster. F3 lets it stand still or travel along. It works in every replay too.
+P halts time while the camera still moves. - and = change the speed of time, F5 opens the replay.
 
 WEATHER
 Settings > Weather. Each flight gets its own version of the scene that you choose. In rough air the flight help works harder; near hills and under clouds you feel rising and sinking air.

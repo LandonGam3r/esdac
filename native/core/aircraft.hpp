@@ -62,6 +62,10 @@ public:
   // the man in the seat. bodily false: he sits in another computer, which tells us his strength (grip) and whether he is awake
   Human man; bool bodily = true, suit = true, awake = true; double grip[3] = {1, 1, 1}; // hands, left leg, right leg
   void seat(double dt) { auto part = [&](double v, double qr) { return std::fabs(clampd(v, -1, 1)) * std::min(1.0, 0.5 * out.rho * out.V * out.V / qr); }; Human::Env e; e.gz = out.valid ? clampd(out.gLoad, -12, 20) : 1; e.p = air.p; const double h = -pos.z; e.oxygen = sys.o2 > 20 * PSI ? 0.21 + 0.79 * clampd((h - 1500) / 7500, 0, 1) : 0.21; /* the regulator mixes in more oxygen with height */ e.effort = std::max(part(ctl.roll, data.ctl.qAileron), part(ctl.pitch, data.ctl.qElevator)); e.fire = dmg.fire; e.smoke = dmg.fire * 0.5; e.suit = suit; e.strains = true; man.step(dt, e); dmg.pilot = std::min(dmg.pilot, man.health()); awake = man.awake() && dmg.pilot > 0.05; grip[0] = man.hands(); grip[1] = man.leg(false); grip[2] = man.leg(true); }
+  // How far a leg pushing 180 lb moves the rudder. Pedal force for each degree of sideslip on the Mustang III with anti-balance tab and dorsal fin (R&M 2317,
+  // table in 5.1; the value at 150 mph read from figure 7), times 0.70 degrees of rudder for each degree of sideslip (figures 8 and 12). With power on it hardly gets heavier with speed
+  double legHolds(double qbar) const { static const double V[] = {150, 250, 350, 450}, ON[] = {3.6, 7, 9.5, 8}, OFF[] = {3.6, 8.5, 16, 24.5}; const double v = clampd(std::sqrt(2 * std::max(qbar, 1.0) / 1.225) / 0.44704, 0, 505); int i = v < 250 ? 0 : v < 350 ? 1 : 2; const double u = std::max(0.0, (v - V[i]) / 100), pw = clampd(out.hp / 1400, 0, 1), f = lerpd(lerpd(OFF[i], OFF[i + 1], u), lerpd(ON[i], ON[i + 1], u), pw); return std::min(1.0, 180 / f * 0.70 / (data.ctl.rudder * 57.29578)); }
+  double hold[3] = {1, 1, 1}; // share of the full travel that the pilot can hold at this moment
   void repair() { const bool easy = man.tough; man = Human(); man.tough = easy; awake = true; grip[0] = grip[1] = grip[2] = 1; dmg = Damage(); torn = false; duct = 1; for (bool &f : flat) f = false; for (auto &s : sec) { s.skin = s.spar = 1; s.gone = false; } fuel[0] = fuel[1] = data.fuel / 2; mass = data.gross; coolantT = 100; oilT = 75; sys.reset(); mot = Motor(); el = Electric(); frame.reset(); lost.clear(); peeled.clear(); crashed = Crash::None; }
   double fuelTotal() const { return fuel[0] + fuel[1]; }
 
@@ -79,7 +83,7 @@ public:
     if (bodily && tick % 4 == 0) seat(dt * 4); const double fit = dmg.pilot > 0.05 && awake ? 1 : 0, hands = grip[0] * fit, foot = grip[ctl.yaw > 0 ? 2 : 1] * fit; // a weak arm still moves the stick at low speed, but not against 400 mph
     // a cable can only pull: with one gone the surface still goes the other way, and streams back to where its tab holds it
     const double el = dmg.elevator_(ctl.pitch > 0), tabE = dmg.cut[8] ? dmg.held[0] : ctl.trimPitch, tabR = dmg.cut[9] ? dmg.held[1] : ctl.trimYaw, tabA = dmg.cut[10] ? dmg.held[2] : ctl.trimRoll;
-    const double want[3] = {lim(ctl.roll, C.qAileron * hands) + tabA * 0.2, (el > 0 ? lim(ctl.pitch, C.qElevator * el * hands) : 0) + tabE * 0.35, (dmg.cut[ctl.yaw > 0 ? 5 : 4] ? 0 : lim(ctl.yaw, C.qRudder * foot)) + tabR * 0.35};
+    const double want[3] = {lim(ctl.roll, C.qAileron * hands) + tabA * 0.2, (el > 0 ? lim(ctl.pitch, C.qElevator * el * hands) : 0) + tabE * 0.35, (dmg.cut[ctl.yaw > 0 ? 5 : 4] ? 0 : clampd(ctl.yaw, -1, 1) * std::min(1.0, legHolds(qbar) * foot)) + tabR * 0.35}; hold[0] = std::min(1.0, C.qAileron * hands / std::max(qbar, 1.0)); hold[1] = std::min(1.0, C.qElevator * el * hands / std::max(qbar, 1.0)); hold[2] = std::min(1.0, legHolds(qbar) * foot);
     for (int i = 0; i < 3; i++) defl[i] += clampd(clampd(want[i], -1, 1) - defl[i], -C.rate * dt, C.rate * dt);
     const double dA = defl[0] * C.aileron, dE = defl[1] * (defl[1] > 0 ? C.elevUp : C.elevDown), dR = defl[2] * C.rudder;
 

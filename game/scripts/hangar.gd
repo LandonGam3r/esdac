@@ -40,6 +40,8 @@ var cut_way := 0
 var skin_mode := 0
 var apart := 0.0
 var lifted := 0.0 ## 0 on its wheels, 1 level on stands
+var by_hand := false ## the joystick and pedals move the surfaces, one to one
+var travel: Label
 var ctl := {"gear": 1.0, "flap": 0.0, "roll": 0.0, "pitch": 0.0, "yaw": 0.0}
 var running := false
 var throttle := 0.12
@@ -143,6 +145,7 @@ func _panel(layer: CanvasLayer) -> void:
 	slide.call("Cut it open", 0.0, 1.0, 0.0, func(v: float) -> void: cut = v); choose.call("Cut from", ["The nose", "The left", "The top"], func(i: int) -> void: cut_way = i); slide.call("Take it apart", 0.0, 1.0, 0.0, func(v: float) -> void: apart = v)
 	tick.call("Colour the metal by its load", false, func(b: bool) -> void: by_load = b, box); tick.call("See through the engine block", false, func(b: bool) -> void: see_block = b, box)
 	text.call("Move it", 21); slide.call("Landing gear", 0.0, 1.0, 1.0, func(v: float) -> void: ctl.gear = v); slide.call("Flaps", 0.0, 1.0, 0.0, func(v: float) -> void: ctl.flap = v); slide.call("Stick, sideways", -1.0, 1.0, 0.0, func(v: float) -> void: ctl.roll = v); slide.call("Stick, back", -1.0, 1.0, 0.0, func(v: float) -> void: ctl.pitch = v); slide.call("Rudder", -1.0, 1.0, 0.0, func(v: float) -> void: ctl.yaw = v)
+	tick.call("My joystick and pedals move them", false, func(b: bool) -> void: by_hand = b, box); travel = text.call("", 16, 0.85)
 	var en := Button.new(); en.text = "Run the engine"; en.pressed.connect(func() -> void: _engine(not running); en.text = "Stop the engine" if running else "Run the engine"); box.add_child(en); slide.call("Throttle", 0.0, 0.4, throttle, func(v: float) -> void: throttle = v); choose.call("Time", ["Real", "10 times slower", "100 times slower", "500 times slower"], func(i: int) -> void: time = i)
 	text.call("Show", 21); var gr := GridContainer.new(); gr.columns = 2; box.add_child(gr); for q in GROUPS: toggles[q[0]] = tick.call(q[0], q[3], func(b: bool) -> void: shown[q[0]] = b, gr)
 	text.call("Find a part", 21); find = LineEdit.new(); find.placeholder_text = "piston, spar, radiator..."; find.text_changed.connect(func(_t: String) -> void: _fill()); box.add_child(find); list = ItemList.new(); list.custom_minimum_size.y = 300; list.add_theme_font_size_override("font_size", 16); list.item_selected.connect(func(i: int) -> void: select(_index[list.get_item_metadata(i)], true)); box.add_child(list)
@@ -176,6 +179,8 @@ func shift(part: String) -> Vector3:
 	return v * smoothstep(0.0, 1.0, apart)
 
 func draw(dt: float) -> void:
+	if by_hand and dt > 0: var c: Controls = game.controls; c.update(dt); ctl.roll = c.roll; ctl.pitch = c.pitch; ctl.yaw = c.yaw
+	if travel: travel.text = "Ailerons %+.1f°, elevator %+.1f°, rudder %+.1f°" % [ctl.roll * 15.0, ctl.pitch * (30.0 if ctl.pitch > 0 else 20.0), ctl.yaw * 30.0]
 	var tempo: float = TIMES[time]; sim.set_controls(0, ctl.roll, ctl.pitch, ctl.yaw, false); sim.set_levers(0, throttle if running else 0.0, false, ctl.flap, true, 1.0, false, 3000); sim.advance(dt * tempo)
 	var r := sim.readings(0); var sf := sim.surfaces(0); lifted = move_toward(lifted, 1.0 if ctl.gear < 0.999 or apart > 0.02 else 0.0, dt * 0.8); var up := smoothstep(0.0, 1.0, lifted)
 	sf[0] = ctl.roll; sf[1] = ctl.pitch; sf[2] = ctl.yaw; sf[3] = ctl.flap; sf[4] = ctl.gear

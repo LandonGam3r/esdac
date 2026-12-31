@@ -9,7 +9,7 @@ func _init() -> void:
 		var t := f / 60.0; if f % 1500 == 700: s.set_autopilot(0, true)
 		if f % 1500 == 800: s.set_autopilot(0, false)
 		if f == 1300: s.test_hits(0, 6)
-		s.set_controls(0, sin(t * 0.9) * 0.8, 0.35 + 0.4 * sin(t * 0.5), 0.2 * sin(t), int(t) % 20 < 12); s.set_levers(0, 0.6 + 0.4 * sin(t * 0.3), int(t) % 9 == 0, 0, false, 0, int(t) % 5 == 0, 3000); s.advance(1 / 60.0); T += 1 / 60.0
+		s.set_controls(0, sin(t * 0.9) * 0.8, 0.35 + 0.4 * sin(t * 0.5), 0.2 * sin(t), [1, 0, 2][int(t / 7) % 3]); s.set_levers(0, 0.6 + 0.4 * sin(t * 0.3), int(t) % 9 == 0, 0, false, 0, int(t) % 5 == 0, 3000); s.advance(1 / 60.0); T += 1 / 60.0
 		if f % 600 == 599: marks[s.replay_time()] = [s.position(0), s.position(3), s.systems(0).theta, s.systems(0).oil_psi, s.ammo(2)]
 	var n := s.replay_length(); ok(absf(n - T) < 0.1, "the whole flight is recorded: %.1f s" % n); var before := [s.position(0), s.position(4), s.readings(0).rpm]
 	ok(s.replay_begin(), "a replay opens"); var ms := Time.get_ticks_msec(); s.replay_seek(n * 0.5); ok(Time.get_ticks_msec() - ms < 1500, "jumping to the middle takes %d ms" % (Time.get_ticks_msec() - ms))
