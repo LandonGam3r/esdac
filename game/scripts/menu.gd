@@ -51,7 +51,7 @@ func _fight() -> void:
 
 func _battle() -> void:
 	head("AI battle"); note("Computer pilots fight each other and you look over their shoulders: follow anybody, free camera, slow motion, replay, every layer inside, and the sums behind it.")
-	if game.has_squad: var s: Dictionary = game.squad.stats(); note("They fly with everything learned so far: %s training fights, %d lessons kept. %s" % [Presence.commas(int(s.fights)), s.kept, Arena.RULE]); pick("Pilots", "arena_pick", ["Anybody", "The best rated"])
+	if game.has_squad: var s: Dictionary = game.squad.stats(); note("They fly with everything learned up to this moment: %s training fights, %d lessons kept. Their ratings don't change here." % [Presence.commas(int(s.fights)), s.kept]); pick("Pilots", "arena_pick", ["Anybody", "The best rated"])
 	pick("On each side", "arena_side", ["1", "2", "3", "4"], [1, 2, 3, 4]); pick("Height", "arena_height", ["2,000 ft", "5,000 ft", "10,000 ft", "20,000 ft"]); pick("Weather", "weather", ["Steady", "Calm morning", "Summer afternoon", "Fresh wind", "Rough front"]); check("Start the next battle by itself", "arena_loop"); gap(); btn("Start", game.start.bind("arena")); if game.has_squad: btn("Look at the squadron", open.bind("squadron"))
 	btn("Back", open.bind("main"))
 

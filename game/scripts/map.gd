@@ -64,6 +64,12 @@ static func small(ci: CanvasItem, o: Dictionary, n: float, font: Font) -> void:
 	for p in o.p: var c: Vector2 = f.call(p[0]); var d := Vector2(sin(p[1]), -cos(p[1])); var s := Vector2(-d.y, d.x); var col: Color = [Color(0.05, 0.30, 0.85), Color(0.85, 0.10, 0.05), Color(0.75, 0.05, 0.35)][p[2]]; ci.draw_line(c - d * 7, c + d * 8, col, 3, true); ci.draw_line(c + d * 2 - s * 9, c + d * 2 + s * 9, col, 3, true); ci.draw_line(c - d * 6 - s * 4, c - d * 6 + s * 4, col, 2, true)
 	ci.draw_string_outline(font, Vector2(8, n * 0.075), "Map: " + LAYERS[o.layer].to_lower(), HORIZONTAL_ALIGNMENT_LEFT, -1, int(n / 18), 5, Color(0, 0, 0, 0.7)); ci.draw_string(font, Vector2(8, n * 0.075), "Map: " + LAYERS[o.layer].to_lower(), HORIZONTAL_ALIGNMENT_LEFT, -1, int(n / 18), Color.WHITE)
 
+## the way flown, and once at its end the aircraft as it is now
+func track() -> PackedVector2Array:
+	var q := PackedVector2Array(); var now: PackedFloat64Array = game.sim.position(game.own)
+	for v in trail: q.append(to_map(v)) # on its own line: what follows a loop on one line is part of the loop
+	q.append(to_map(Vector2(now[0], now[2]))); return q
+
 func to_map(v: Vector2) -> Vector2: return size / 2 + (v - at) * size.y / span
 func _paint() -> void:
 	var f: Font = game.hud.font; var tx := func(p: Vector2, s: String, z := 15, c := Color.BLACK, al := HORIZONTAL_ALIGNMENT_LEFT, wd := -1.0) -> void: over.draw_string_outline(f, p, s, al, wd, z, 5, Color(1, 1, 1, 0.75) if c.get_luminance() < 0.5 else Color(0, 0, 0, 0.6)); over.draw_string(f, p, s, al, wd, z, c)
@@ -73,10 +79,7 @@ func _paint() -> void:
 	while gy < b.y: over.draw_line(Vector2(0, to_map(Vector2(0, gy)).y), Vector2(size.x, to_map(Vector2(0, gy)).y), Color(0, 0, 0, 0.13), 1); gy += km
 	var rw := [to_map(Vector2(0, 900)), to_map(Vector2(0, -900))]; over.draw_line(rw[0], rw[1], Color(0.1, 0.1, 0.1), maxf(3, 45 * k)); over.draw_line(rw[0], rw[1], Color(0.92, 0.92, 0.92), maxf(1, 4 * k)); tx.call(rw[0] + Vector2(10, 4), "Airfield")
 	if layer in [1, 2, 3]: _wind(tx)
-	if trail.size() > 1:
-		var q := PackedVector2Array(); var now: PackedFloat64Array = game.sim.position(game.own)
-		for v in trail: q.append(to_map(v)) # on its own line: what follows a loop on one line is part of the loop
-		q.append(to_map(Vector2(now[0], now[2]))); over.draw_polyline(q, Color(0.75, 0.05, 0.35, 0.75), 2.0, true)
+	if trail.size() > 1: over.draw_polyline(track(), Color(0.75, 0.05, 0.35, 0.75), 2.0, true)
 	for e in extra: over.draw_circle(to_map(e.at), 7, e.get("color", Color.ORANGE)); tx.call(to_map(e.at) + Vector2(12, 5), e.text)
 	for m in game.planes:
 		if m.gone or m.dead: continue

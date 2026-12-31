@@ -210,8 +210,8 @@ func cutaway(v: int) -> void:
 		for k in inner.get_child_count(): inner.get_child(k).visible = P[C[k].p].sys in ALSO
 	if _ghost == null: _ghost = ShaderMaterial.new(); _ghost.shader = Shader.new(); _ghost.render_priority = 5; _ghost.shader.code = "shader_type spatial; render_mode unshaded, cull_back, depth_draw_never, blend_mix, shadows_disabled; void fragment(){ float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5); ALBEDO = vec3(0.75, 0.88, 1.0); ALPHA = 0.03 + 0.30 * f; }"
 	for p in parts:
-		if p == "seat": parts[p].visible = not v or v == Inside.SYSTEMS
-		if p in ["pilot", "head", "disc", "blades"]: parts[p].visible = (not v or v == Inside.SYSTEMS) and not (inside and p in HIDE_INSIDE) and p in ["pilot", "head"] or not v and p == "disc"
+		if p == "seat": parts[p].visible = not v or v in [Inside.SYSTEMS, 5]
+		if p in ["pilot", "head", "disc", "blades"]: parts[p].visible = (not v or v in [Inside.SYSTEMS, 5]) and not (inside and p in HIDE_INSIDE) and p in ["pilot", "head"] or not v and p == "disc"
 		for m in ([parts[p]] if parts[p] is MeshInstance3D else parts[p].find_children("*", "MeshInstance3D", true, false)):
 			if m != sight and not p in ["pilot", "head", "seat"]: m.material_override = _ghost if v else null; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if v or p == "disc" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
