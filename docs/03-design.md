@@ -83,4 +83,10 @@ game/scripts: main ─ world, scenery, aircraft, effects, sound, hud, menu, cont
 
 **Gyro sight (0.20.0).** sight.hpp: the dot goes to turning rate times time of flight, with a delay of one time of flight (estimate). It only draws and never steers, so replays need not store it.
 
-**Whistle (0.20.0).** synth.hpp: six tubes, loudness from angle of attack and speed. Pitches (about 750 and 1,170 Hz) are an estimate until recordings are measured.
+**Whistle (0.20.0).** synth.hpp: six tubes, loudness from angle of attack and speed. Since 0.21.0 the pitches are measured: 1,000 to 1,080 Hz and a weaker tone near 1,465 Hz in a pass at 91 m/s.
+
+**Strength of the arm (0.21.0).** `Aircraft::stickLimit` balances the pilot's pull (Gough and Beard, NACA 1936: 91 lb, 76 push, 35 sideways) against the force of the air: `lbAileron` and `lbElevator` are pounds for full travel at 10 kPa. In a pull-up the air lifts the elevator along with the hand (`floats`), which is why a few pounds more give another g. The flight help, the autopilot and the computer pilots give their commands as effort; `strain()` turns that into travel.
+
+**Voice of the engine (0.21.0).** `Voice` in synth.hpp holds sixteen numbers, found by a search that compared three simulated passes with three recordings (Freesound 143561, 437785, 437787) in octave bands and in the share of pure tones in each octave. `native/tools/soundpass.cpp` renders a pass for such a comparison. The recordings are measured only; no part of them is in the program.
+
+**More than one type (0.21.0).** `AircraftData` comes from data/<type>.js by tools/gen_data.js. `TypeData` holds what differs in kind; its defaults are the P-51. Run `native/tools/fingerprint.cpp` before and after a change that should not touch the P-51: the number must stay the same. Still made for the P-51 alone: parts, structure, cooling, model and cockpit.

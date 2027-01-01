@@ -39,5 +39,5 @@ A tool that puts our P-51D, and later others, next to other data in the same gra
 - People on the ground who shoot, take hits and learn, with the same body as the pilot.
 - More aircraft of the period. Trees and buildings that can be hit.
 - Rain, ice and passing fronts.
-- Sound: paused; the engine is good enough to fly with, not good enough to be proud of.
+- Sound: outside fitted to recordings in 0.21.0; the cockpit has no recording to compare with yet.
 - Another engine such as Unreal stays possible: the core does not depend on Godot.

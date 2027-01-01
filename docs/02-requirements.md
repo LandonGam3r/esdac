@@ -96,6 +96,9 @@
 | FR-80 | The gyro sight covers a turning target with its dot, up to 100 mils of lead | Must | native/tests (gyro) |
 | FR-81 | The gun ports whistle with angle of attack and speed, and not in level flight | Must | native/tests (whistle) |
 | FR-82 | What breaks in flight is written in the log with speed and load | Should | flight-log.txt |
+| FR-83 | The stick goes no further than an average man can pull, push or move it sideways; force shown in pounds | Must | tests `arm`, `violent`; F7 page 2 |
+| FR-84 | The engine heard from outside is compared in numbers with recordings | Should | native/tools/soundpass.cpp |
+| FR-85 | A second type flies on the same code without changing the first | Must | native/tools/fingerprint.cpp, test `kurfurst` |
 | NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground |
 | NFR-5 | All physics under 1 ms a frame with ten aircraft | Must | measured 0.34 ms on the build machine |
 | UP-4 | Old settings files are migrated, newer ones still load, the old file is backed up | Must | game/tools/test_settings.gd |

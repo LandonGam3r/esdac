@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.0 (2027-01-01)
+- **The stick stops where your arm would.** An average pilot pulls 91 lb with one hand with the stick in the middle and less with it near his body, pushes 76 and moves it 35 sideways (NACA measurements of 1936). Up to that force the stick in the aircraft goes exactly where your joystick is; past it, it goes no further. The screen says "Stick at his limit" with the pounds, and F7 shows them for stick and pedals at any moment.
+- **Engine sound outside fitted to recordings.** Fly-pasts of the synthesis are compared in numbers with recordings of real Mustangs. The mean error over the thirds of an octave went from about 8 to 6 dB. No two combustions are alike any more, so that the higher tones dissolve in noise as in reality; the fuselage hides the far row of exhausts; much less hiss.
+- **The whistle has measured pitches** now: about 1,060 Hz and a weaker one near 1,470. The recording also proves that it is air and not the supercharger.
+- **Bf 109 K-4, first stage** (not in the game yet): flight and engine on the test bench, 599 km/h at sea level against 595 reported and 702 to 705 km/h at 7,500 m against 710. Slats, fluid-coupled blower, one-lever engine and trimming tailplane. The P-51 flies exactly as before, proven bit for bit.
+
 ## 0.20.0 (2027-01-01)
 - **Breaking by violent stick use** was too easy, for three reasons, now fixed:
   - The pilot's arm moved at full speed whatever the air pushed back. It now slows down as it nears what it can hold, as a muscle does.

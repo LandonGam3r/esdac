@@ -30,9 +30,9 @@
     body: { source: 'tuned; munkYaw from R&M 2317', cdA: 0.207, sideArea: 5.6, sideCd: 0.75, sideX: -0.35, munkPitch: 4.2, munkYaw: 13.5, yawDamp: 95,
       gearCdA: 0.62, radiatorCdA: 0.0 },
     wave: { source: 'tuned', m0: 0.55, k1: 0.15, m1: 0.72, k2: 4.0 },
-    controls: { source: 'manual p.100 to 113 (travel); estimate (what the arm can hold, speed of the hand)', aileron: 15 * D, elevUp: 30 * D, elevDown: 20 * D, rudder: 30 * D,
-      /* dynamic pressure above which the pilot's arm can no longer hold full travel */
-      qAileron: 10800, qElevator: 5200, qRudder: 4200, rate: 4.5 },
+    controls: { source: 'manual p.100 to 113 (travel); aileron force: full travel needs about 50 lb near 300 mph (NACA roll curves of the P-51B); elevator: estimate that gives 6 to 9 lb for each g at speed, with the limit of 8 in the P-51H report as a check', aileron: 15 * D, elevUp: 30 * D, elevDown: 20 * D, rudder: 30 * D,
+      lbAileron: 46, lbElevator: 154, floats: 0.72, rate: 4.5,
+      qAileron: 10800, qElevator: 5200, qRudder: 4200 }, /* these three are read only by the first version in the browser (core/flightmodel.js) */
     engine: {
       source: 'report', name: 'Packard Merlin V-1650-7', gear: 0.479, idleRpm: 700, maxRpm: 3000,
       milMap: 61, wepMap: 67,
