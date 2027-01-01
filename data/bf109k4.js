@@ -12,7 +12,7 @@
     mass: { source: 'Messerschmitt A/IV/294/44 (3,400 kg); report (400 l of fuel)', gross: 3400, fuel: 296 },
     inertia: { source: 'estimate, scaled from the P-51; lighter in roll, for guns and fuel sit in the body', xx: 4400, yy: 7900, zz: 11500, xz: 150 },
     wing: { source: 'K-4 handbook part 5 (incidence 1 deg 42 min, slats ribs 8 to 13, ailerons ribs 9 to 13, flaps ribs 4 to 8); report (span, area, dihedral, 2R1 section 14.2 to 11.35%); A.I.2(g) 2G/GA 113/P (mean chord 5.7 ft, which with the area gives the chords); estimate (foil); measured in the wing drawing of the G parts list, page 208 (where slats, ailerons and flaps begin and end)',
-      span: 9.924, area: 16.05, rootChord: 2.34, tipChord: 0.895, x: 0.06, z: 0.42, dihedral: 6.53 * D, incRoot: 1.7 * D, incTip: 1.7 * D, sections: 7, oswald: 0.80,
+      span: 9.924, area: 16.05, rootChord: 2.34, tipChord: 0.895, x: 0.00, z: 0.42, dihedral: 6.53 * D, incRoot: 1.7 * D, incTip: 1.7 * D, sections: 7, oswald: 0.80,
       foil: { a0: 5.85, alpha0: -1.6 * D, clmax: 1.56, clmin: -0.95, cd0: 0.0078, k: 0.0090, clD: 0.20, cm0: -0.030, leftStall: 0.985, soft: 1.3 * D },
       aileron: { from: 0.584, to: 0.89, eff: 0.33, qRev: 62000, m0: 0.72, m1: 0.79 }, flap: { from: 0.13, to: 0.59, eff: 0.48, dClmax: 0.95, dCd: 0.100, max: 40 * D } },
     htail: { source: 'A.I.2(g) 2G/GA 113/P (span 9.8 ft, tailplane 15.7 and elevator 9.25 sq ft); parts list p.340 (place); handbook (travel of the tailplane)', span: 2.99, area: 2.318, x: -5.20, z: -0.55, inc: -1.1 * D,
