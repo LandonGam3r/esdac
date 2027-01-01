@@ -41,3 +41,6 @@ A tool that puts our P-51D, and later others, next to other data in the same gra
 - Rain, ice and passing fronts.
 - Sound: outside fitted to recordings in 0.21.0; the cockpit has no recording to compare with yet.
 - Another engine such as Unreal stays possible: the core does not depend on Godot.
+
+## Sound from simulated flow (Landon's idea, 2027-01-01; waits until the engine is complete)
+Not while flying, but once, beforehand: 1. gas in cylinders, ports and exhaust stubs along their length, which gives the true pulse at each engine speed and load; 2. the jet of one stub in three dimensions, offline, with the sound far away calculated from a surface round it; 3. the results fitted into the synthesis as tables. Check: the same comparison with recordings as in 0.21.0 (native/tools/soundpass.cpp). Needs first: port and valve shapes, valve timing, exhaust stub geometry.
