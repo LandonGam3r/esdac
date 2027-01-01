@@ -220,7 +220,11 @@ def build():
             for c in np.r_[CS(0, .9, 12), .97, 1.0]:
                 a, b = wing_pt(wing(s, .128), np.array(c), up), wing_pt(wing(s, .088), np.array(c), up); k = (.16 if up > 0 else .10) * (.35 + .65 * np.sin(np.pi * min(1, .15 + c * .8))); y = b[1] + up * k; q = np.array([s * fus_x(b[2], y), y, b[2] + (.10 if c > .9 else 0)]); t = np.linspace(0, 1, 6)[:, None]; F.append((1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * q)
             F = np.array(F); M.grid('body', 'fus', F, fu(F), flip=(s * up > 0))
-        for e in GUNS: w = wing(s, e); p = wing_pt(w, np.array(.02), 0.); M.tube(f'wing{N}2' if e < 3 / 7 else f'wing{N}3', 'gun', [p + [0, .01, -.075], p + [0, .01, .06]], .021, 12); M.tube(f'wing{N}2' if e < 3 / 7 else f'wing{N}3', 'dark', [p + [0, .01, -.078], p + [0, .01, -.04]], .012, 8)
+        for k, e in enumerate(GUNS): # the two outer barrels stick out; the inner gun sits back in a wide blast tube that ends 5/16 in before the skin. That tube and the muzzles make the whistle
+            w = wing(s, e); p = wing_pt(w, np.array(.0), 0.) + [0, .01, 0]; q = f'wing{N}2' if e < 3 / 7 else f'wing{N}3'; z0, r = (-.008, .0285) if k == 0 else (-.078, .0205)
+            M.tube(q, 'gun', [p + [0, 0, z0], p + [0, 0, .07]], r, 16); M.tube(q, 'dark', [p + [0, 0, z0 - .0015], p + [0, 0, .02]], r - .0035 if k == 0 else .0085, 14)
+            if k == 0: M.tube(q, 'gun', [p + [0, 0, z0 - .0010], p + [0, 0, .03]], .0125, 12); M.tube(q, 'dark', [p + [0, 0, z0 - .0020], p + [0, 0, .0]], .0066, 8)
+            else: M.tube(q, 'gun', [p + [0, 0, -.010], p + [0, 0, .05]], .027, 16)
     w = wing(1, .80); p = wing_pt(w, np.array(.25), -1); M.tube('wingR5', 'steel', [p, p + [0, -.17, .0], p + [0, -.17, -.42]], .013, 8); M.tube('wingR5', 'steel', [p + [0, -.17, -.40], p + [0, -.17, -.62]], .008, 6)
     # ---- tail
     for s, N in ((1, 'R'), (-1, 'L')):

@@ -92,6 +92,10 @@
 | FR-76 | The overlay's sums agree with the flight: spare power is what the energy height gains | Must | game/tools/test_arena.gd |
 | FR-77 | Clips show every F4 layer and the map | Should | pictures |
 | FR-78 | The game can be downloaded from the project's GitHub page; no file above 100 MB | Should | docs/MAINTENANCE.md |
+| FR-79 | Full stick at up to 500 km/h does not break a sound aircraft; the wing fails near 89,600 lb in flight too | Must | native/tests (violent, metal) |
+| FR-80 | The gyro sight covers a turning target with its dot, up to 100 mils of lead | Must | native/tests (gyro) |
+| FR-81 | The gun ports whistle with angle of attack and speed, and not in level flight | Must | native/tests (whistle) |
+| FR-82 | What breaks in flight is written in the log with speed and load | Should | flight-log.txt |
 | NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground |
 | NFR-5 | All physics under 1 ms a frame with ten aircraft | Must | measured 0.34 ms on the build machine |
 | UP-4 | Old settings files are migrated, newer ones still load, the old file is backed up | Must | game/tools/test_settings.gd |

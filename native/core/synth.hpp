@@ -12,14 +12,14 @@ class EngineSynth {
   static constexpr int N = 2048; // room for the delays, 46 ms
   double ph = 0, prop = 0, bl = 0, bl2 = 0, rpmS = 0, mapS = 10; Rng rng; double cyl[12], stub[12], amp[12], res1[12], res2[12], was[12], jet1[12], jet2[12]; int last = -1; float ring[2][N] = {}, cab[2][N] = {}; int at = 0;
   double w1 = 0, w2 = 0, w3 = 0, b1 = 0, b2 = 0, lpL[3] = {}, lpR[3] = {}, hpL = 0, hpR = 0, hxL = 0, hxR = 0, m1[4] = {}, m2[4] = {}, i1 = 0, i2 = 0, wob = 0, wobT = 0, wobN = 0, cs = 0, sd = 0, dl = 0, far1L = 0, far1R = 0, valve = 0, v1 = 0, v2 = 0, chop1 = 0, chop2 = 0, back[2] = {}, eL = 0, eR = 0;
-  bool known = false, cranking = false, wasIn = false; double gearWas = 0, flapWas = 0, rollWas = 0, clunk = 0, chirp = 0, hyd = 0, stS = 0, stN = 0, sp = 0, pp = 0, hp1 = 0, h1 = 0, h2 = 0, c1 = 0, c2 = 0, q1 = 0, q2 = 0, t1 = 0, t2 = 0;
+  bool known = false, cranking = false, wasIn = false; double gearWas = 0, flapWas = 0, rollWas = 0, clunk = 0, chirp = 0, hyd = 0, stS = 0, stN = 0, sp = 0, pp = 0, hp1 = 0, h1 = 0, h2 = 0, c1 = 0, c2 = 0, q1 = 0, q2 = 0, t1 = 0, t2 = 0, sing = 0, breath = 0, tube[6] = {}, wand[6] = {}, creak = 0, cf = 200, g1 = 0, g2 = 0, u1 = 0, u2 = 0;
   static double flow(double d, double hard, double push, double base) { if (d < 0 || d > 235) return 0; const double w = 25 - 8 * hard, x = d / w; return x * std::exp(1 - x) * (base + 0.95 * hard) + push * std::pow(std::sin(PI * d / 235), 2); } // d: degrees since the valve opened
   static double tap(const float *r, double p) { p = p < 0 ? p + N : p; const int i = int(p); const double f = p - i; return r[i & (N - 1)] * (1 - f) + r[(i + 1) & (N - 1)] * f; }
 public:
   explicit EngineSynth(int seed) { rng.s = 0xABCDEFull * (seed + 1) + 3; for (int k = 0; k < 12; k++) { cyl[k] = 0.80 + 0.40 * rng.u(); stub[k] = 410 + 190 * rng.u(); amp[k] = res1[k] = res2[k] = was[k] = jet1[k] = jet2[k] = 0; } }
   // everything about the aircraft that can be heard. ahead: 1 when the ear is in front of the nose, -1 behind the tail; side: -1 left, 1 right of it;
   // pan: where the ear hears it, -1 left to 1 right; dist: metres; echo: how much later the ground sends it back, seconds
-  struct Hear { double rpm = 0, map = 10, ias = 0, buffet = 0, gear = 0, flap = 0, health = 1; const float *bang = nullptr; bool inside = false; double roll = 0, lit = 1; const float *fired = nullptr; double starter = 0, volts = 28, tip = 0; bool pump = false, horn = false; double ahead = -0.3, side = 0, pan = 0, dist = 20, echo = 0, slip = 0; bool high = false; };
+  struct Hear { double rpm = 0, map = 10, ias = 0, buffet = 0, gear = 0, flap = 0, health = 1; const float *bang = nullptr; bool inside = false; double roll = 0, lit = 1; const float *fired = nullptr; double starter = 0, volts = 28, tip = 0; bool pump = false, horn = false; double ahead = -0.3, side = 0, pan = 0, dist = 20, echo = 0, slip = 0, alpha = 0, strain = 0; bool high = false; };
   void render(float *o, int n, double rate, double rpm, double map, double ias, double buffet, double gear, double flap, double health, const float *bang, bool inside, double roll) { Hear h; h.rpm = rpm; h.map = map; h.ias = ias; h.buffet = buffet; h.gear = gear; h.flap = flap; h.health = health; h.bang = bang; h.inside = inside; h.roll = roll; render(o, n, rate, h); }
   void render(float *o, int n, double rate, const Hear &H) {
     const double rpm = H.rpm, map = H.map, ias = H.ias, buffet = H.buffet, gear = H.gear, flap = H.flap, health = H.health, roll = H.roll; const float *bang = H.bang; const bool inside = H.inside;
@@ -57,8 +57,17 @@ public:
       if (clunk > 0.001) { clunk *= std::exp(-dt * 22); c1 += tau * 74 * (nz * clunk * 2.2 - c2 - 0.35 * c1); c2 += tau * 74 * c1; more += c1 * (inside ? 0.55 : 0.2); }
       if (chirp > 0.001) { chirp *= std::exp(-dt * 7); q1 += tau * 1150 * (nz * chirp * 1.4 - q2 - 0.12 * q1); q2 += tau * 1150 * q1; more += q1 * (inside ? 0.05 : 0.14); } // tyres
       if (H.horn && inside && H.volts > 12) { hp1 += 415 * dt; hp1 -= std::floor(hp1); more += 0.11 * std::tanh(4 * std::sin(2 * PI * hp1) + 1.5 * std::sin(2 * PI * hp1 * 2.01)); } // wheels-up horn
-      // the Mustang's howl: air across the open gun ports and ducts, a note that climbs with the speed
-      const double hw = clampd((ias - 118) / 75, 0, 1); if (hw > 0) { const double f = 2.55 * ias; t1 += tau * f * (nz * 0.55 - t2 - 0.045 * t1); t2 += tau * f * t1; more += t1 * hw * hw * (inside ? 0.018 : 0.085); }
+      // the Mustang's whistle: air across the gun muzzles, like breath across a bottle. In level flight it passes along the tubes and they are nearly silent; when the
+      // nose comes up it crosses them and they sing. Two notes: the four barrels that stick out, and a lower one from the two inner blast tubes, where the gun sits
+      // further back. Each tube a little different, so that they beat. Pitches are an estimate until recordings are measured
+      { const double a_ = std::fabs(H.alpha) * 57.29578, up = clampd((a_ - 2.5) / 6.5, 0, 1), go = clampd((ias - 38) / 60, 0, 1); sing += (up * up * (3 - 2 * up) * go * std::min(1.9, std::pow(ias / 130, 1.5)) - sing) * dt * 9;
+        if (sing > 0.002) { static const double NOTE[6] = {1171, 1186, 742, 755, 1163, 1192}; double y = 0; if ((i & 63) == 0) for (int k = 0; k < 6; k++) wand[k] += (rng.n() * 0.006 - wand[k]) * 0.06; const double pull = 0.93 + 0.07 * clampd(ias / 130, 0, 1.6); breath += (nz - breath) * k1(2200);
+          for (int k = 0; k < 6; k++) { tube[k] += NOTE[k] * pull * (1 + wand[k]) * dt; tube[k] -= std::floor(tube[k]); const double s = std::sin(2 * PI * tube[k]); y += (k == 2 || k == 3 ? 1.5 : 0.95) * (s + 0.16 * std::sin(4 * PI * tube[k] + 1) ) * (1 + 14 * wand[k]); } y += breath * 0.9; more += y * sing * (inside ? 0.0085 : 0.042); } }
+      // ducts and gaps: a broad howl that climbs with the speed
+      const double hw = clampd((ias - 118) / 75, 0, 1); if (hw > 0) { const double f = 2.55 * ias; t1 += tau * f * (nz * 0.55 - t2 - 0.045 * t1); t2 += tau * f * t1; more += t1 * hw * hw * (inside ? 0.012 : 0.045); }
+      // metal under load: it groans when a part carries more than about 60% of what it can, and cracks near the end
+      if (H.strain > 0.58 && inside) { const double st = clampd((H.strain - 0.58) / 0.42, 0, 1.3); if (rng.u() < dt * (4 + 60 * st * st)) { creak = (0.4 + 0.6 * rng.u()) * st; cf = 150 + 260 * rng.u(); } }
+      if (creak > 0.001) { creak *= std::exp(-dt * 26); g1 += tau * cf * (nz * creak * 1.6 - g2 - 0.07 * g1); g2 += tau * cf * g1; u1 += tau * cf * 3.7 * (nz * creak - u2 - 0.05 * u1); u2 += tau * cf * 3.7 * u1; more += g1 * 0.55 + u1 * 0.14; }
       if (inside) { // through the skin: low notes pass, the airframe hums along, the cabin answers
         const double body = (L + R) * 0.5; double hum = 0; for (int k = 0; k < 4; k++) { m1[k] += mk[k] * (body - m2[k] - MQ[k] * m1[k]); m2[k] += mk[k] * m1[k]; hum += m1[k] * (0.30 - 0.05 * k); }
         lpL[0] += (L - lpL[0]) * wall1; lpL[1] += (lpL[0] - lpL[1]) * wall2; lpR[0] += (R - lpR[0]) * wall1; lpR[1] += (lpR[0] - lpR[1]) * wall2; L = lpL[1] * 1.75 + L * 0.085 + hum * 0.42 + wind * 0.62; R = lpR[1] * 1.75 + R * 0.085 + hum * 0.42 + wind * 0.56;

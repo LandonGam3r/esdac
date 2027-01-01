@@ -28,7 +28,8 @@ func _draw() -> void:
 	if game.tempo < 1.0: st.append("Time 1/%d" % roundi(1.0 / game.tempo))
 	if game.flap > 0.01: st.append("Flaps %d°" % roundi(game.flap * 47))
 	var sy: Dictionary = game.sim.systems(game.own); var mine: bool = game.mode != "arena"
-	if sy.horn: st.append("WHEELS ARE UP")
+	if mine and sy.g_worst > 0.8 and not game.r.on_ground: st.append("THE AIRFRAME IS NEAR ITS LIMIT")
+	if mine and sy.horn: st.append("WHEELS ARE UP")
 	if sy.torn: st.append("NO ENGINE")
 	elif sy.loose > 0.3: st.append("ENGINE LOOSE: fly gently")
 	if mine and game.controls.brake > 0.1 or game.parked: st.append("Brakes")

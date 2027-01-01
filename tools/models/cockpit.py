@@ -92,10 +92,23 @@ an = np.linspace(0, 6.283, 17); R = np.array([[at(-.045 + k * np.sin(a), -.002 -
 for n, x, y, w, h_ in (('gyro_h', .060, .100, .043, .043), ('gyro_d', -.045, .100, .036, .012)): M.quad('dials', n, at(x - w, y - h_, .001), at(x + w, y - h_, .001), at(x + w, y + h_, .001), at(x - w, y + h_, .001))
 # coaming with a padded edge
 ex = lambda a: (.375 * np.cos(a), .555 + .165 * np.sin(a) ** .62); an = np.linspace(.0, np.pi, 25); R = np.array([[(ex(a)[0] * k, ex(a)[1] + dy, z) for a in an] for z, k, dy in ((-.52, .90, -.045), (-.40, .94, -.02), (-.24, 1., .0), (-.03, 1.0, .004), (-.012, .985, -.006), (-.02, .96, -.016), (-.10, .95, -.018))]); grid('shell', 'black', R, np.stack(np.broadcast_arrays(an / 3.2, np.linspace(0, .9, 7)[:, None]), -1), flip=True)
-# gunsight: body, lamp housing, angled glass
-box('shell', 'black', (-.052, 0.752, -.150), (.052, 0.814, -.020)); box('shell', 'black', (-.038, 0.814, -.140), (.038, 0.834, -.050)); tube('shell', 'black', [(0, 0.827, -.095), (0, 0.854, -.095)], .031, 20); box('shell', 'black', (-.045, 0.767, -.022), (.045, 0.804, .004)); tube('shell', 'black', [(-.060, 0.782, -.08), (-.052, 0.782, -.08)], .016, 14); tube('shell', 'black', [(.052, 0.782, -.06), (.066, 0.782, -.06)], .014, 14)
-for s in (-1, 1): tube('shell', 'black', [(s * .040, 0.834, -.125), (s * .040, 0.930, -.066)], .0032, 6)
-M.quad('sightglass', 'sightglass', (-.037, 0.838, -.122), (.037, 0.838, -.122), (.037, 0.930, -.066), (-.037, 0.930, -.066)); box('shell', 'black', (-.05, .676, -.03), (.05, .757, -.022))
+# K-14 gyro sight after figure 98 of the parts catalogue: keyhole mount, body, motor drum on the left, the gyro's round house with its toothed rim on the right, two lenses,
+# span dial with the range pulley behind it towards the pilot, glass plate on a hinged frame, selector and dimmer below on the right. Shapes from the figure, sizes by eye
+def drum(t, c, ax, r, L, seg=22, part='shell'): c = np.array(c, float); ax = np.array(ax, float); tube(part, t, [c, c + ax * L], r, seg)
+box('shell', 'black', (-.052, .748, -.185), (.052, .757, -.045)); drum('black', (.020, .748, -.050), (0, 1, 0), .046, .009, 26) # mount
+for s in (-1, 1): drum('steel', (s * .040, .757, -.165), (0, 1, 0), .005, .006, 8); drum('steel', (s * .034, .757, -.060), (0, 1, 0), .005, .006, 8)
+box('shell', 'black', (-.070, .757, -.165), (.046, .816, -.050)); box('shell', 'black', (-.062, .816, -.155), (.056, .827, -.060)) # body, top plate
+drum('black', (-.070, .788, -.128), (-1, 0, 0), .030, .052); drum('steel', (-.122, .788, -.128), (-1, 0, 0), .022, .004); [drum('black', (-.078 - k * .008, .788, -.128), (-1, 0, 0), .0315, .003) for k in range(5)] # gyro motor with cooling ribs
+th = np.linspace(0, 2 * np.pi, 25); ph = np.linspace(-np.pi / 2, np.pi / 2, 11); R = np.array([[(.066 + .040 * np.cos(p) * np.cos(t), .792 + .040 * np.sin(p), -.098 + .058 * np.cos(p) * np.sin(t)) for t in th] for p in ph]); grid('shell', 'black', R, np.stack(np.broadcast_arrays(th / 7, np.linspace(0, .9, 11)[:, None]), -1), flip=True)
+for t in np.linspace(0, 2 * np.pi, 40, endpoint=False): c = np.array((.066 + .0405 * np.cos(t), .797, -.098 + .0585 * np.sin(t))); box('shell', 'steel', c - .0017, c + .0017)
+for x in (-.032, .030): drum('steel', (x, .825, -.102), (0, 1, 0), .029, .0055, 28); drum('black', (x, .8300, -.102), (0, 1, 0), .0255, .0012, 28) # lenses
+drum('black', (-.034, .783, -.050), (0, 0, 1), .031, .016, 30); drum('steel', (-.034, .783, -.034), (0, 0, 1), .0275, .003, 30); drum('black', (-.034, .783, -.031), (0, 0, 1), .024, .002, 30) # range pulley and span dial
+for t in np.linspace(0, 2 * np.pi, 6, endpoint=False): tube('shell', 'steel', [(-.034 + .007 * np.cos(t), .783 + .007 * np.sin(t), -.028), (-.034 + .022 * np.cos(t), .783 + .022 * np.sin(t), -.028)], .0016, 5)
+drum('steel', (-.034, .783, -.029), (0, 0, 1), .007, .005, 12); tube('shell', 'black', [(-.064, .775, -.040), (-.10, .765, -.03), (-.16, .735, -.06), (-.26, .62, -.10)], .0035, 7) # cable to the throttle
+for s in (-1, 1): tube('shell', 'black', [(s * .068, .826, -.130), (s * .068, .932, -.0655)], .0030, 6); tube('shell', 'black', [(s * .062, .822, -.120), (s * .070, .834, -.126)], .005, 8)
+tube('shell', 'black', [(-.068, .838, -.1235), (.068, .838, -.1235)], .0030, 6)
+M.quad('sightglass', 'sightglass', (-.066, 0.838, -.122), (.066, 0.838, -.122), (.066, 0.932, -.0655), (-.066, 0.932, -.0655)); box('shell', 'black', (-.045, .676, -.03), (.045, .748, -.022))
+box('shell', 'black', (.078, .700, -.030), (.128, .742, .004)); [drum('steel', (x, .721, .004), (0, 0, 1), r, .008, 14) for x, r in ((.092, .009), (.114, .007))]; box('shell', 'steel', (.0905, .721, .012), (.0935, .733, .015)) # selector and dimmer
 # side walls, ribs, stringers
 zs = np.linspace(-.42, 1.18, 9)
 for s in (1, -1):

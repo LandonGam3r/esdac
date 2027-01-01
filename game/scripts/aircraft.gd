@@ -72,10 +72,13 @@ func _cockpit() -> void:
 				for i in m.mesh.get_surface_count(): var g := ShaderMaterial.new(); g.shader = load("res://shaders/gyro.gdshader"); g.set_shader_parameter("mode", 0 if m.mesh.surface_get_name(i) == "gyro_h" else 1); m.set_surface_override_material(i, g); gyro_mats.append(g)
 			if p in ["dialglass", "sightglass"]: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# the sight picture floats far ahead, seen only through the glass
-	sight = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.074, 0.108); sight.mesh = q; var sm := ShaderMaterial.new(); sm.shader = Shader.new(); sm.render_priority = 30
-	sm.shader.code = "shader_type spatial; render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled; uniform vec2 lead = vec2(0.0); varying mat3 b; void vertex(){ b = mat3(MODELVIEW_MATRIX); } void fragment(){ vec3 d = normalize(-VIEW); vec3 f = normalize(mat3(VIEW_MATRIX) * (MODEL_MATRIX * vec4(0.0,-0.51503807,-0.85716730,0.0)).xyz); vec3 r = normalize(b[0]); vec3 u = cross(r, f); vec2 p = vec2(dot(d, r), dot(d, u)) / max(dot(d, f), 0.01); vec2 q = p - lead; float px = fwidth(p.x) + 1e-5; float R = length(q) / 0.035; float w = px / 0.035; float a = 0.0; float ds = max(0.05, w * 1.7); a += 1.0 - smoothstep(ds, ds + w, R); float an = atan(q.y, q.x); float seg = step(0.32, abs(fract(an / 1.0472) - 0.5) + 0.0); for (int i = 0; i < 6; i++) { float t = float(i) * 1.0472 + 0.5236; vec2 c = vec2(cos(t), sin(t)); vec2 e = q / 0.035 - c; float k = abs(e.x * c.x + e.y * c.y) + abs(e.x * -c.y + e.y * c.x); a += 1.0 - smoothstep(ds * 1.3, ds * 1.3 + w * 1.4, k); } float fx = max(abs(abs(length(p) / 0.035 - 2.0)) - 0.02, 0.0); a += (1.0 - smoothstep(0.0, w * 1.2, fx)) * step(0.4, abs(sin(atan(p.y, p.x) * 2.0))) * 0.45; ALBEDO = vec3(1.0, 0.22, 0.01) * 1.5; ALPHA = clamp(a, 0.0, 1.0) * 0.92; }"
+	sight = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.128, 0.104); sight.mesh = q; var sm := ShaderMaterial.new(); sm.render_priority = 30
+	sm.shader = load("res://shaders/gunsight.gdshader")
 	sight.material_override = sm; sight.position = Vector3(0, 0.884, -0.0935); sight.rotation.x = deg_to_rad(31.0); cockpit.add_child(sight); cockpit.visible = false
 	for k in _ck: if k.begins_with("n_"): needles[k.trim_prefix("n_")] = _ck[k]
+
+## the dot of the gyro sight (radians), the ring of diamonds (radians from the dot to their points), 0 fixed, 1 both, 2 gyro alone
+func aim(lead: Vector2, ring: float, mode: int) -> void: var m: ShaderMaterial = sight.material_override; m.set_shader_parameter("lead", lead); m.set_shader_parameter("ring", ring); m.set_shader_parameter("mode", mode)
 
 func set_inside(on: bool) -> void:
 	inside = on; if cockpit: cockpit.visible = on

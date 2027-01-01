@@ -5,8 +5,10 @@
 ## Next
 | What | Waiting for |
 |---|---|
-| Internet multiplayer: relay, encryption, invites that work everywhere, bans | LandonGam3r trying out Practice |
-| Rest of the cockpit: floor, side consoles, canopy crank, K-14 sight after the catalogue. The seat is done | Test flights of this version |
+| Recordings of a real P-51: measure the whistle, then use them for engine and fly-by | Downloads by LandonGam3r |
+| Bf 109 K-4 ([10-bf109.md](10-bf109.md)) | LandonGam3r choosing the version |
+| Internet multiplayer: relay, encryption, invites that work everywhere, bans | Paused on 1 January 2027; Practice has been tried |
+| Rest of the cockpit: floor, side consoles, canopy crank. Seat and K-14 sight are done | Test flights of this version |
 | Pilot out of the aircraft: canopy, bailing out, parachute, on foot | The body model proving itself |
 | Objectives on the map | Something to do on the ground |
 | Leaderboard for all players | Internet multiplayer. Only names and figures that a player chooses to send |

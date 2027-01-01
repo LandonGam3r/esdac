@@ -78,3 +78,9 @@ game/scripts: main ─ world, scenery, aircraft, effects, sound, hud, menu, cont
 **Flight help (0.19.0).** `Assist::follow` (full) turns the stick into a wanted turn; `Assist::light` passes it on. `Aircraft::hold` says what share of the travel the pilot can hold at this speed; for the rudder it follows from R&M 2317, table 5.1, with a push of 180 lb.
 
 **Two data files (0.19.0).** boot.gd runs before everything else and loads ESDAC-land.pck (heights, cover, lines). Without it the game says so and stops.
+
+**Muscles and load (0.20.0).** `Aircraft::step` moves a surface at a speed that falls with the force (Hill's curve, a / F0 = 0.25); letting go is quick. `structure()` gives the wing half of the strips' own lift and half of an ellipse (Schrenk), because the strips know nothing of the flow round the tip. `Airframe::spread` has the same shape, so that bench and flight agree.
+
+**Gyro sight (0.20.0).** sight.hpp: the dot goes to turning rate times time of flight, with a delay of one time of flight (estimate). It only draws and never steers, so replays need not store it.
+
+**Whistle (0.20.0).** synth.hpp: six tubes, loudness from angle of attack and speed. Pitches (about 750 and 1,170 Hz) are an estimate until recordings are measured.

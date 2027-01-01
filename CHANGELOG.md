@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.20.0 (2027-01-01)
+- **Breaking by violent stick use** was too easy, for three reasons, now fixed:
+  - The pilot's arm moved at full speed whatever the air pushed back. It now slows down as it nears what it can hold, as a muscle does.
+  - Lift sat too far out on the wing near the stall, which bent it too much. It is now spread by Schrenk's method (NACA TM 948), and the wing breaks near 90,000 lb in flight as well as on the test bench.
+  - What is left is real: 6.6 g is allowed at our weight, and the wing breaks near 9 g. Below about 500 km/h, full stick in any direction no longer breaks anything; full stick to and fro at 600 km/h still costs the tail.
+- **K-14 gyro sight**, after figure 98 of the parts catalogue, in place of the earlier simple sight. The dot moves with the real gyro rule and shows the lead; six diamonds frame the enemy's span. F8: gyro, both or fixed. Page Up and Page Down turn the range grip, or leave it to the help (Settings). Checked on turning targets: within 8 mils up to its limit of about 100.
+- **The Mustang's whistle:** two notes from the gun muzzles and the blast tubes, when the nose comes up at speed. Silent in level flight. The gun ports on the model are right now: the inner gun sits back in its tube.
+- The airframe groans in the cockpit when a part is heavily loaded, and a warning shows above 80%.
+- The flight log notes what broke, at which speed and load.
+- New intro and logo.
+- Research: [which Bf 109](docs/10-bf109.md).
+
 ## 0.19.0 (2026-12-31)
 - **AI battle** (menu): computer pilots of the squadron fight each other, 1 to 4 on each side, and you look on. Follow anybody from the cockpit, chase, fly-by or target camera, or let the director choose. Replay, slow motion, halting time and every F4 layer work for whoever you follow. Ratings do not change here.
 - **Free camera** (5), in AI battles and in every replay: right mouse turns, W A S D move, Q and E go down and up, Shift is faster, F3 makes it stand still or travel along. It also moves while time is halted.

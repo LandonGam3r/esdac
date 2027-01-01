@@ -1,4 +1,4 @@
-E.S.D.A.C. AI RESEARCH APPLICATION 0.19.0
+E.S.D.A.C. AI RESEARCH APPLICATION 0.20.0
 
 START
 Unzip the whole folder and run ESDAC.exe. Keep ESDAC.pck and ESDAC-land.pck beside it.
@@ -16,6 +16,14 @@ F1 in flight shows them all. Change them in the menu under Keys. F4 looks inside
 FLIGHT HELP
 Settings > Flight help. Full: your stick asks for a turn, and the help moves the elevator as far as that needs, at speed only a few degrees. Light: your stick moves elevator and ailerons directly, and the help only does the feet. Off: the bare aircraft.
 At speed nobody can push the controls all the way: the air is too strong. F7 shows how much is possible now. The hangar can show your joystick one to one.
+
+GUN SIGHT (K-14)
+The cross shows where the guns point. The dot with six diamonds is moved by a gyro and shows where to aim at a turning enemy: put the dot on him, hold it steady for a second, fire.
+The diamonds should just enclose his wings: that is the range. The help turns the range grip for you (Settings), or use Page Up and Page Down. F8 changes the picture.
+Under 600 feet ignore the diamonds. If the dot is far from the cross, you are too far away for such a hard turn.
+
+WHAT YOUR AIRCRAFT CAN TAKE
+At our weight 6.6 g is allowed and the wing breaks near 9 g. Above about 300 mph do not throw the stick to and fro: the tail goes first. You can hear the metal groan before it gives way.
 
 AI BATTLE
 Menu > AI battle. Computer pilots fight and you look on. Click a name, or press N, to follow somebody. 1 to 5 choose the camera; "Director" lets it choose by itself.
