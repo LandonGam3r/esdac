@@ -17,20 +17,22 @@ func tick(dt: float) -> void:
 func t(p: Vector2, s: String, size := 20, c := Color(1, 1, 1, 0.94), al := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0) -> void:
 	draw_string_outline(font, p, s, al, w, size, 5, Color(0, 0, 0, 0.45)); draw_string(font, p, s, al, w, size, c)
 
+func sy_(_r: Dictionary) -> bool: return not game.planes.is_empty() and game.planes[game.own].model.kind == 1
 func _draw() -> void:
 	if game == null or not game.flying or not game.r.has("ias"): return
 	var r: Dictionary = game.r; var met: bool = game.cfg.d.units == "metric"; var y := size.y - 30.0
 	if game.view != 0 or show_help:
 		var sp := "%d km/h" % roundi(r.ias * 3.6) if met else "%d mph" % roundi(r.ias / 0.44704); var al := "%d m" % roundi(r.alt) if met else "%d ft" % (roundi(r.alt / 3.048) * 10)
 		var hd := roundi(fposmod(rad_to_deg(r.heading), 360)) % 360; var x := 34.0
-		for q in [["Speed", sp], ["Altitude", al], ["Heading", "%03d°" % hd], ["Power", "%d%%%s" % [roundi(r.throttle * 100), " WEP" if r.wep else ""]], ["Engine", "%d rpm" % (roundi(r.rpm / 10.0) * 10)], ["Manifold", "%d inHg" % roundi(r.map)], ["Load", "%.1f g" % r.g], ["Rounds", str(game.sim.ammo(game.own))]]: t(Vector2(x, y - 26), q[0], 15, Color(1, 1, 1, 0.72)); t(Vector2(x, y), q[1], 24); x += 148
+		for q in [["Speed", sp], ["Altitude", al], ["Heading", "%03d°" % hd], ["Power", "%d%%%s" % [roundi(r.throttle * 100), " WEP" if r.wep else ""]], ["Engine", "%d rpm" % (roundi(r.rpm / 10.0) * 10)], ["Manifold", "%.2f ata" % (r.map * 0.03453) if sy_(r) else "%d inHg" % roundi(r.map)], ["Load", "%.1f g" % r.g], ["Rounds", str(game.sim.ammo(game.own))]]: t(Vector2(x, y - 26), q[0], 15, Color(1, 1, 1, 0.72)); t(Vector2(x, y), q[1], 24); x += 148
 	var st := []; if game.gear: st.append("Gear down")
 	if game.tempo < 1.0: st.append("Time 1/%d" % roundi(1.0 / game.tempo))
-	if game.flap > 0.01: st.append("Flaps %d°" % roundi(game.flap * 47))
+	if game.flap > 0.01: st.append("Flaps %d°" % roundi(game.flap * (40 if sy_(r) else 47)))
 	var sy: Dictionary = game.sim.systems(game.own); var mine: bool = game.mode != "arena"
 	if mine and sy.heavy > 0 and not game.r.on_ground: st.append("Stick at his limit, %d lb" % roundi(sy.heavy))
 	if mine and sy.g_worst > 0.8 and not game.r.on_ground: st.append("THE AIRFRAME IS NEAR ITS LIMIT")
 	if mine and sy.horn: st.append("WHEELS ARE UP")
+	if sy.mw >= 0 and r.wep: st.append("MW 50: %d l" % roundi(sy.mw) if sy.mw > 0.5 else "MW 50 EMPTY: throttle back")
 	if sy.torn: st.append("NO ENGINE")
 	elif sy.loose > 0.3: st.append("ENGINE LOOSE: fly gently")
 	if mine and game.controls.brake > 0.1 or game.parked: st.append("Brakes")
@@ -63,7 +65,7 @@ func _draw() -> void:
 	if game.cutaway == 1:
 		var y0 := 520.0 if mine else 130.0; var x0 := 34.0 if mine else 640.0; t(Vector2(x0, y0), "Damage", 22, Color(1, 0.85, 0.5)); var any := false; var h: PackedFloat32Array = game.dmg.parts
 		for i in h.size():
-			if h[i] < 0.98: any = true; y0 += 26; t(Vector2(x0, y0), "%s: %s" % [AircraftModel.part_name(i), "failed" if h[i] <= 0 else "%d%%" % roundi(h[i] * 100)], 18, Color(1, 0.45, 0.35) if h[i] <= 0 else Color(1, 0.9, 0.75))
+			if h[i] < 0.98: any = true; y0 += 26; t(Vector2(x0, y0), "%s: %s" % [game.planes[game.own].model.name_of(i), "failed" if h[i] <= 0 else "%d%%" % roundi(h[i] * 100)], 18, Color(1, 0.45, 0.35) if h[i] <= 0 else Color(1, 0.9, 0.75))
 		if not any: t(Vector2(x0, y0 + 28), "Everything works", 18)
 	if show_help:
 		var L := []; for q in Controls.ACTIONS: L.append([game.controls.names_for(q[1]), q[2]])
@@ -99,7 +101,7 @@ func _inside(met: bool) -> void:
 	var r: Dictionary = game.r; var L := []; var bar := func(psi: float) -> String: return "%.1f bar" % (psi * 0.0689476) if met else "%.0f lb/sq in" % psi
 	var w: Inside = game.planes[game.own].model.works
 	match game.cutaway:
-		1: L = [["Coolant", "%.0f °C in, %.0f °C out" % [s.cool_in_c, s.cool_c]], ["", "%s, boils at %.0f °C" % [bar.call(s.cool_psi), s.boil_c]], ["", "%.0f gal/min, tank %d%%" % [s.cool_flow, roundi(s.cool_level * 100)]], ["Aftercooler", "%.0f °C, mixture %.0f to %.0f °C" % [s.after_c, s.air_c[2], s.air_c[3]]], ["Oil", "%s, %.0f °C" % [bar.call(s.oil_psi), s.oil_c]], ["", "%.0f gal/min, tank %d%%" % [s.oil_flow, roundi(s.oil_level * 100)]], ["Fuel", "%s, %.0f gal/hour" % [bar.call(s.fuel_psi), s.fuel_flow]], ["Hydraulics", "%s, fluid %d%%" % [bar.call(s.hyd_psi), roundi(s.hyd_level * 100)]], ["Oxygen", bar.call(s.o2_psi)], ["Electricity", "%.1f V, generator %.0f A, battery %d%%" % [s.volts, s.amps, roundi(s.batt * 100)]], ["Propeller", "blades at %.0f°, between 23° and 65°" % s.blade]]
+		1: L = [["Coolant", "%.0f °C in, %.0f °C out" % [s.cool_in_c, s.cool_c]], ["", "%s, boils at %.0f °C" % [bar.call(s.cool_psi), s.boil_c]], ["", "%.0f gal/min, tank %d%%" % [s.cool_flow, roundi(s.cool_level * 100)]], (["MW 50", "%d l left%s" % [roundi(s.mw), ", spraying" if s.spray else ""]] if s.mw >= 0 else ["Aftercooler", "%.0f °C, mixture %.0f to %.0f °C" % [s.after_c, s.air_c[2], s.air_c[3]]]), ["Oil", "%s, %.0f °C" % [bar.call(s.oil_psi), s.oil_c]], ["", "%.0f gal/min, tank %d%%" % [s.oil_flow, roundi(s.oil_level * 100)]], ["Fuel", "%s, %.0f gal/hour" % [bar.call(s.fuel_psi), s.fuel_flow]], ["Hydraulics", "%s, fluid %d%%" % [bar.call(s.hyd_psi), roundi(s.hyd_level * 100)]], ["Oxygen", bar.call(s.o2_psi)], ["Electricity", "%.1f V, generator %.0f A, battery %d%%" % [s.volts, s.amps, roundi(s.batt * 100)]], ["Propeller", "blades at %.0f°, between 23° and 65°" % s.blade]]
 		2: L = [["Load", "%.1f g" % r.g], ["Hardest worked", _element(s.worst_at)], ["", "%d%% of its strength" % roundi(s.g_worst * 100)]]
 		3: L = [["Speed", "%.0f rpm, %s" % [r.rpm, "real speed. - slows time down" if game.tempo == 1.0 else "time 1/%d" % roundi(1.0 / game.tempo)]], ["Power", "%.0f hp from the gas, %.0f hp at the shaft" % [s.indicated_hp, s.brake_hp]], ["Peak pressure", bar.call(s.peak_psi)], ["Air", "%.2f kg a second" % s.air_flow], ["Manifold", "%.1f inHg, %.0f °C" % [r.map, s.air_c[3]]], ["Blower", "%.0f, then %.0f inHg, %s gear" % [s.air_inhg[1], s.air_inhg[2], "high" if r.blower else "low"]], ["Cylinder heads", "%.0f °C" % s.head_c], ["Bearings", "%.0f °C, %d%% sound" % [s.bearing_c, roundi(s.bearing * 100)]]]
 		4:

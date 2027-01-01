@@ -197,8 +197,14 @@ func apply() -> void: ## put the settings into effect
 	if DisplayServer.get_name() != "headless": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if cfg.d.fullscreen else DisplayServer.WINDOW_MODE_MAXIMIZED if test.is_empty() else DisplayServer.WINDOW_MODE_WINDOWED)
 	cfg.save_file(); if test.is_empty(): presence.apply(cfg)
 
+## which aircraft somebody flies: 0 P-51D, 1 Bf 109 K-4. Online it is still the P-51D for everybody. The learning pilots train in the P-51, but what they learned also helps them in the K-4 (15 against 5 won from the written rules)
+func type_of(team: int, player: bool) -> int:
+	if mode in ["demo", "online"] or others.on: return 1 if mode == "demo" and team == 1 else 0
+	if mode == "arena": return clampi(cfg.d.arena_a if team == 0 else cfg.d.arena_b, 0, 1)
+	if player: return clampi(cfg.d.plane, 0, 1)
+	return clampi(cfg.d.plane if team == 0 else cfg.d.foe, 0, 1)
 func add(team: int, player: bool, x: float, alt: float, z: float, tas: float, hdg: float, ai: float) -> void:
-	var id := sim.add_plane(team); sim.place(id, x, alt, z, tas, hdg, 0.0, false); sim.settle(id, 4.0); var m := AircraftModel.new(); add_child(m); m.setup(player, Color(1, 1, 1) if team == 0 else Color(0.62, 0.05, 0.03)); Clips.mark(m, Clips.NOW); if ai >= 0: sim.set_ai(id, true, ai)
+	var type := type_of(team, player); var id := sim.add_plane_of(team, type); sim.place(id, x, alt, z, tas, hdg, 0.0, false); sim.settle(id, 4.0); var m := AircraftModel.new(); add_child(m); m.setup(player, Color(1, 1, 1) if team == 0 else Color(0.62, 0.05, 0.03), type); Clips.mark(m, Clips.NOW); if ai >= 0: sim.set_ai(id, true, ai)
 	if ai >= 0 and has_squad and (mode == "fight" and cfg.d.pilots == 1 or mode == "arena"):
 		var who: int = roster.pop_front() if roster else squad.pick(PackedInt32Array(crew.values().map(func(c: Dictionary) -> int: return c.who.id))); var b := squad.decide(who)
 		if sim.set_flyer(id, squad, who, b): crew[id] = {"who": squad.pilot(who), "bold": b, "team": team, "told": false}
@@ -213,8 +219,9 @@ func setup_scene(m: String) -> void:
 	var g: float = world.places.field_h
 	match m:
 		"runway", "cold":
-			var id := sim.add_plane(0); sim.place(id, 0, g + 1.40, 860, 0, 0, 0.237, true); var a := AircraftModel.new(); add_child(a); a.setup(true); Clips.mark(a, Clips.NOW); planes.append({"id": id, "team": 0, "model": a, "dead": false, "gone": false, "t": {}, "burn": 0.0, "wreck": false}); gear = true; flap = 0.3; controls.reset(0.0)
+			var type := type_of(0, true) if m == "runway" else 0; var id := sim.add_plane_of(0, type); sim.place(id, 0, g + (1.63 if type else 1.40), 860, 0, 0, 0.2 if type else 0.237, true); var a := AircraftModel.new(); add_child(a); a.setup(true, Color(1, 1, 1), type); Clips.mark(a, Clips.NOW); planes.append({"id": id, "team": 0, "model": a, "dead": false, "gone": false, "t": {}, "burn": 0.0, "wreck": false}); gear = true; flap = 0.3; controls.reset(0.0)
 			if m == "cold": sim.cold(id, 15.0); flap = 0; panel.visible = true; panel.shown = -1; hud.say("The engine is cold. Press %s to start it, or use the switches yourself." % controls.names_for("engine"), 14)
+			elif type == 1: hud.say("Runway 36. Full throttle slowly, hold it straight with right rudder, let the tail come up, lift off near 180 km/h (110 mph).", 10)
 			else: hud.say("Runway 36. Full throttle, a little right rudder, let the tail come up, lift off near 110 mph.", 10)
 		"free": add(0, true, -3000, 1981, 5000, 150, 0.6, -1); controls.reset(0.75)
 		"online":
@@ -340,7 +347,7 @@ func act(n: String) -> void:
 			if view == 4: var p := sim.position(own); arena.toggle_along(Vector3(p[0], p[1], p[2]))
 			else: cfg.d.lead = not cfg.d.lead; cfg.save_file()
 		"cutaway":
-			set_layer((cutaway + 1) % 6)
+			set_layer((cutaway + (3 if cutaway == 1 and planes[own].model.kind == 1 else 1)) % 6) # stress and engine are only drawn for the P-51 so far
 			if sim.replay_on(): own_layer = true
 			else:
 				seen.append([r.get("time", 0.0), cutaway]); if cutaway: clips.event("layer", own, -1, "Inside: " + Inside.NAMES[cutaway]); bar.marks.append([sim.replay_time(), 5])
@@ -429,7 +436,7 @@ func cough() -> void:
 		for i in mini(n - pops, 3): var sd := 1.0 if rng.randf() < 0.5 else -1.0; var at := Vector3(p[0], p[1], p[2]) + b * Vector3(0.50 * sd, 0.42, rng.randf_range(-2.35, -1.25)); fx.puff(at, sim.velocity(own) + b * Vector3(2.4 * sd, 0.6, 2.2) + fx.rv(0.5), 0.10, 1.1 + rng.randf() * 0.7, 1.7, Color(0.62, 0.64, 0.68, 0.42), 0.0, 0.5)
 	pops = n; if mode == "arena": return
 	var w := sim.engine_says()
-	if w != said and w == "" and s.lit > 0.9 and r.on_ground: hud.say("The Merlin runs. Warm it up at about 1300 rpm, then take off." if s.oil_c < 40 else "The Merlin runs.", 6)
+	if w != said and w == "" and s.lit > 0.9 and r.on_ground: hud.say("The engine runs. Warm it up at about 1300 rpm, then take off." if s.oil_c < 40 else "The engine runs.", 6)
 	elif w != said and w == "" and s.lit < 0.1 and r.rpm > 30 and said.begins_with("Ignition"): hud.say("It won't catch. Wait a moment and try again.", 5)
 	said = w
 
@@ -481,12 +488,12 @@ func camera(dt: float) -> void:
 			var tgt := controls.look
 			if controls.target and target_id >= 0: var l := b.inverse() * tv.normalized(); tgt = Vector2(clampf(atan2(-l.x, -l.z), -2.6, 2.6), clampf(asin(clampf(l.y, -1, 1)), -0.9, 1.4))
 			eyes = eyes.lerp(tgt, 1.0 - exp(-9.0 * dt)); var g: float = clampf(r.g, -3, 8); head = head.lerp(Vector3(clampf(-r.gside * 0.012, -0.03, 0.03), -(g - 1) * 0.0045, 0), 1.0 - exp(-7.0 * dt)); var sh: float = r.buffet * 0.0035 + (0.0016 if r.firing else 0.0) + (0.0008 if r.on_ground and r.tas > 5 else 0.0); var look := Basis(Vector3.UP, eyes.x) * Basis(Vector3.RIGHT, eyes.y)
-			var eye := AircraftModel.CG + AircraftModel.COCKPIT + Vector3(0, 0.888, 0.56) + head * (1.0 if absf(eyes.x) < 0.3 else 0.5) + Vector3(-sin(eyes.x) * 0.09 - signf(eyes.x) * 0.10 * smoothstep(1.7, 2.5, absf(eyes.x)), 0.02 * absf(eyes.x), -0.05 * (1.0 - cos(eyes.x))) + Vector3(rng.randfn(), rng.randfn(), 0) * sh; cam.global_basis = b * look * Basis(Vector3.RIGHT, rng.randfn() * sh * 0.6); var o := b * eye; cx += o.x; cy += o.y; cz += o.z
+			var eye: Vector3 = planes[own].model.eye() + head * (1.0 if absf(eyes.x) < 0.3 else 0.5) + Vector3(-sin(eyes.x) * 0.09 - signf(eyes.x) * 0.10 * smoothstep(1.7, 2.5, absf(eyes.x)), 0.02 * absf(eyes.x), -0.05 * (1.0 - cos(eyes.x))) + Vector3(rng.randfn(), rng.randfn(), 0) * sh; cam.global_basis = b * look * Basis(Vector3.RIGHT, rng.randfn() * sh * 0.6); var o := b * eye; cx += o.x; cy += o.y; cz += o.z
 			if controls.zoom: want = 34
 		1, 3:
 			if dt > 0: chase = Basis(chase.get_rotation_quaternion().slerp(b.get_rotation_quaternion(), 1.0 - exp(-4.5 * dt)))
 			var f := b if cutaway == 3 else chase; if view == 3 and target_id >= 0: f = Basis.looking_at(tv.normalized(), up)
-			f = f * Basis(Vector3.UP, controls.look.x) * Basis(Vector3.RIGHT, controls.look.y - 0.13); var o := f * Vector3(0, 0, chase_d if cutaway != 3 else clampf(chase_d * 0.2, 1.6, 6.0)) + (chase.y * 0.9 if cutaway != 3 else b * (AircraftModel.CG + Vector3(0, 0.10, -1.95))); cx += o.x; cy += o.y; cz += o.z; cam.global_basis = f; want = minf(want, 62)
+			f = f * Basis(Vector3.UP, controls.look.x) * Basis(Vector3.RIGHT, controls.look.y - 0.13); var o: Vector3 = f * Vector3(0, 0, chase_d if cutaway != 3 else clampf(chase_d * 0.2, 1.6, 6.0)) + (chase.y * 0.9 if cutaway != 3 else b * planes[own].model.engine_at()); cx += o.x; cy += o.y; cz += o.z; cam.global_basis = f; want = minf(want, 62)
 		4:
 			var q := arena.fly(dt, Vector3(cx, cy, cz)); cam.global_basis = q.basis; cx = q.origin.x; cy = q.origin.y; cz = q.origin.z
 		2:
@@ -565,8 +572,8 @@ func events() -> void:
 				if kind != 4 or sea: fx.explode(at, sim.velocity(id) * (1.0 if kind in [6, 7] else 0.1), 1.3, sea); snd.bang(dist); a.model.visible = not (sea or kind in [6, 7]); a.gone = sea or kind in [6, 7]; a.wreck = not sea
 				if kind in [6, 7]: for k in 5: fx.throw(a.model.debris(0, 1 if k % 2 else -1, k + 1), a.model.basis, at, sim.velocity(id) * 0.8 + fx.rv(14), true)
 			9:
-				if id == mine: hud.say("Lost: " + AircraftModel.part_name(int(e[i + 2])), 6)
-				elif by == mine and flying and a.team != 0: hud.say("Enemy hit: %s out" % AircraftModel.part_name(int(e[i + 2])).to_lower(), 3)
+				if id == mine: hud.say("Lost: " + a.model.name_of(int(e[i + 2])), 6)
+				elif by == mine and flying and a.team != 0: hud.say("Enemy hit: %s out" % a.model.name_of(int(e[i + 2])).to_lower(), 3)
 			10:
 				var bay := int(e[i + 2]); var pc := AircraftModel.scrap(Vector2(randf_range(0.4, 0.7), randf_range(0.35, 0.6))); fx.throw(pc, a.model.basis, at, sim.velocity(id) * 0.82, false); if id == mine: hud.say("Skin tore off the %s wing!" % ("left" if bay < 100 else "right"), 4)
 			8: if dist < 3500 and rng.randf() < 0.6: fx.strike(at, int(e[i + 2]) == 1)
@@ -643,7 +650,7 @@ func run_test() -> void:
 	get_tree().quit()
 
 func one_test() -> void:
-	for k in ["arena_side", "arena_pick", "assist", "enemies", "allies", "skill", "quality", "clouds", "clips", "weather"]: if test.has(k): cfg.d[k] = int(test[k])
+	for k in ["plane", "foe", "arena_a", "arena_b", "arena_side", "arena_pick", "assist", "enemies", "allies", "skill", "quality", "clouds", "clips", "weather"]: if test.has(k): cfg.d[k] = int(test[k])
 	cfg.d.clip_keep = test.has("clips"); clips.level = int(test.get("clevel", "0"))
 	apply(); fov = float(test.get("fov", "74")); if test.has("scale"): get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; get_viewport().scaling_3d_scale = float(test.scale) # the software renderer cannot run FSR
 	if test.has("fake"): controls.fake = [{"id": "P", "name": "Rudder pedals", "axes": PackedStringArray(["X", "Y", "Rz"]), "values": PackedFloat32Array([-1, -1, 0.3]), "buttons": PackedByteArray(), "hat": Vector2.ZERO}, {"id": "S", "name": "Flight stick", "axes": PackedStringArray(["X", "Y", "Rz", "Slider"]), "values": PackedFloat32Array([0.4, -0.2, 0, -0.6]), "buttons": PackedByteArray([0, 0, 0, 0]), "hat": Vector2.ZERO}]; controls.scan()

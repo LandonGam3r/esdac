@@ -37,13 +37,13 @@ func _main() -> void:
 	head(game.TITLE, 40); note("AI Research Application  ·  combat, physics and engineering simulation  ·  version %s" % ProjectSettings.get_setting("application/config/version")); if warning: note(warning).modulate = Color(1, 0.85, 0.5)
 	gap()
 	if game.flying: btn("Continue", game.resume); (btn("Leave this flight", func() -> void: game.others.leave(); game.flying = false; game.paused = false; game.setup_scene("demo"); open("main")) if game.others.on else btn("Replay of this flight", func() -> void: game.resume(); game.open_replay())); gap(4)
-	btn("Take off from the airfield", game.start.bind("runway")); btn("Start with a cold engine", game.start.bind("cold")); btn("Free flight at 6,500 ft", game.start.bind("free")); btn("Dogfight", open.bind("fight")); btn("AI battle: watch the pilots fight", open.bind("battle")); btn("Hangar: inspect the aircraft", game.enter_hangar); btn("Multiplayer", open.bind("together")); btn("Your record and the leaderboard", open.bind("profile")); gap()
+	pick("Your aircraft", "plane", AircraftModel.NAMES); btn("Take off from the airfield", game.start.bind("runway")); btn("Start with a cold engine (P-51D)", game.start.bind("cold")); btn("Free flight at 6,500 ft", game.start.bind("free")); btn("Dogfight", open.bind("fight")); btn("AI battle: watch the pilots fight", open.bind("battle")); btn("Hangar: inspect the P-51D", game.enter_hangar); btn("Multiplayer", open.bind("together")); btn("Your record and the leaderboard", open.bind("profile")); gap()
 	btn("Joystick and controls", open.bind("sticks")); btn("Settings", open.bind("options")); btn("Discord lab", open.bind("discord")); btn("Keys", open.bind("keys")); gap(); btn("Quit", game.quit); gap()
 	var ds: Array = game.controls.devs; note("Connected: " + ", ".join(ds.map(func(d: Dictionary) -> String: return d.name)) + ". Check them under Joystick and controls before your first flight." if ds else "No joystick found. Plug it in and it appears by itself.")
 
 func _together() -> void: game.others.page(self)
 func _fight() -> void:
-	head("Dogfight"); note("Everyone flies a P-51D and obeys the same physics as you.")
+	head("Dogfight"); note("Everyone obeys the same physics as you."); pick("You and your friends fly", "plane", AircraftModel.NAMES); pick("The enemy flies", "foe", AircraftModel.NAMES)
 	if game.has_squad: pick("Pilots", "pilots", ["Written rules", "Learning pilots"], [], true)
 	if cfg.d.pilots == 1 and game.has_squad: note("Each fight picks pilots at random from the squadron. They have a name, a record and a skill of their own, and choose for themselves how hard to fly."); btn("Look at the squadron", open.bind("squadron"))
 	else: pick("Skill", "skill", ["Rookie", "Regular", "Veteran", "Ace"]); note("These pilots decide by rules that don't change.")
@@ -52,7 +52,7 @@ func _fight() -> void:
 func _battle() -> void:
 	head("AI battle"); note("Computer pilots fight each other and you look over their shoulders: follow anybody, free camera, slow motion, replay, every layer inside, and the sums behind it.")
 	if game.has_squad: var s: Dictionary = game.squad.stats(); note("They fly with everything learned up to this moment: %s training fights, %d lessons kept. Their ratings don't change here." % [Presence.commas(int(s.fights)), s.kept]); pick("Pilots", "arena_pick", ["Anybody", "The best rated"])
-	pick("On each side", "arena_side", ["1", "2", "3", "4"], [1, 2, 3, 4]); pick("Height", "arena_height", ["2,000 ft", "5,000 ft", "10,000 ft", "20,000 ft"]); pick("Weather", "weather", ["Steady", "Calm morning", "Summer afternoon", "Fresh wind", "Rough front"]); check("Start the next battle by itself", "arena_loop"); gap(); btn("Start", game.start.bind("arena")); if game.has_squad: btn("Look at the squadron", open.bind("squadron"))
+	pick("White team flies", "arena_a", AircraftModel.NAMES); pick("Red team flies", "arena_b", AircraftModel.NAMES); pick("On each side", "arena_side", ["1", "2", "3", "4"], [1, 2, 3, 4]); pick("Height", "arena_height", ["2,000 ft", "5,000 ft", "10,000 ft", "20,000 ft"]); pick("Weather", "weather", ["Steady", "Calm morning", "Summer afternoon", "Fresh wind", "Rough front"]); check("Start the next battle by itself", "arena_loop"); gap(); btn("Start", game.start.bind("arena")); if game.has_squad: btn("Look at the squadron", open.bind("squadron"))
 	btn("Back", open.bind("main"))
 
 ## the player's own page: what he flew and how he stands among the pilots of the squadron

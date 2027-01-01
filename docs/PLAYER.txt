@@ -1,4 +1,4 @@
-E.S.D.A.C. AI RESEARCH APPLICATION 0.21.0
+E.S.D.A.C. AI RESEARCH APPLICATION 0.22.0
 
 START
 Unzip the whole folder and run ESDAC.exe. Keep ESDAC.pck and ESDAC-land.pck beside it.
@@ -16,6 +16,13 @@ F1 in flight shows them all. Change them in the menu under Keys. F4 looks inside
 FLIGHT HELP
 Settings > Flight help. Full: your stick asks for a turn, and the help moves the elevator as far as that needs, at speed only a few degrees. Light: your stick moves elevator and ailerons directly, and the help only does the feet. Off: the bare aircraft.
 At speed nobody can push the controls all the way: the air is too strong. F7 shows how much is possible now. The hangar can show your joystick one to one.
+
+BF 109 K-4
+Choose it in the menu under "Your aircraft", or under Dogfight for you and the enemy. Cold start, hangar and multiplayer have the P-51D only.
+One lever sets boost and propeller. Take off with little throttle first and hold right rudder: it swings to the left. Lift off near 180 km/h.
+Emergency power sprays water-methanol into the engine: ten minutes at a time, then five of rest. When the tank is empty, throttle back at once or the engine dies.
+Trigger: one 30 mm cannon with 65 shells and two machine guns with 300 rounds each. The cannon's shells are slow, so get close. The ring of the Revi sight is as wide as a fighter at 100 metres.
+The elevator grows heavy with speed: do not dive after somebody and expect to pull out late.
 
 GUN SIGHT (K-14)
 The cross shows where the guns point. The dot with six diamonds is moved by a gyro and shows where to aim at a turning enemy: put the dot on him, hold it steady for a second, fire.

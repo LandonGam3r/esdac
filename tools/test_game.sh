@@ -14,6 +14,8 @@ out=$($G --headless --path game --fixed-fps 60 -- "seq=mode=menu page=main frame
 echo "$out" | grep -E "TEST|SCRIPT|at: .*gd|^ERROR" | uniq -c
 echo "$out" | grep -qE "SCRIPT ERROR|^ERROR" && bad=1; [ "$(echo "$out" | grep -c TEST)" = 20 ] || bad=1
 echo "$out" | grep "mode=runway" | grep -q "crashed=0" || bad=1; echo "$out" | grep "mode=free" | tail -1 | grep -q "crashed=[1-9]" || bad=1
+# the Bf 109 K-4 in every kind of flight, whole, shot up, torn and looked into
+out=$($G --headless --path game --fixed-fps 60 -- "seq=mode=runway plane=1 throttle=1 frames=1500 / mode=free plane=1 view=0 fire=1 frames=600 / mode=free plane=1 cut=1 frames=60 / mode=free plane=1 cut=2 frames=60 / mode=free plane=1 cut=3 frames=60 / mode=free plane=1 hurt=12 tear=58,59,76 frames=300 / mode=free plane=1 break=0,0,1,2 frames=300 / mode=fight plane=1 foe=0 auto=0.9 enemies=3 allies=2 skill=2 frames=3600 / mode=fight plane=0 foe=1 auto=0.9 enemies=3 allies=2 skill=2 frames=3600 / mode=arena arena_a=0 arena_b=1 arena_side=3 frames=3600 / mode=fight plane=1 foe=1 auto=0.9 frames=900 do=replay" 2>&1); echo "$out" | grep -E "TEST|SCRIPT|at: .*gd|^ERROR" | uniq -c; echo "$out" | grep -qE "SCRIPT ERROR|^ERROR" && bad=1; [ "$(echo "$out" | grep -c TEST)" = 11 ] || bad=1; echo "$out" | grep "mode=runway" | grep -q "crashed=0" || bad=1
 # a normal start, as a player does it: once clean and once after a failed start. Uses a throw-away home folder
 export HOME=$(mktemp -d) XDG_DATA_HOME= XDG_CONFIG_HOME=; U="$HOME/.local/share/Godot/app_userdata/WW2 Flight Test Bed"; mkdir -p "$U"
 for k in clean after-crash; do

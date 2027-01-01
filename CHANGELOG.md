@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.22.0 (2027-01-01)
+- **The Bf 109 K-4 flies.** Choose it in the menu for a take-off, free flight or a dogfight, for you and for the enemy; in the AI battle each team has its own choice.
+- **Shape:** flaps, ailerons, elevators, rudder, radiator flaps, slats that come out by themselves near the stall, and wheels that fold outwards with the wheel flat in the wing. Paint in RLM 74, 75 and 76, worked out by the graphics card. Every wing section can be holed, stripped or shot off, as on the P-51.
+- **Cockpit** after figure 1 of its handbook, part 9A: fifteen gauges at their measured places with German scales, Revi 16B sight, cover of the 30 mm cannon between your legs, hand wheels for flaps and tailplane.
+- **Engine:** one lever for boost and propeller. War emergency power injects water-methanol: 75 litres, ten minutes at a time. Without it, full boost destroys the engine; the display warns.
+- **Computer pilots** know its guns, their fall of shot and its engine. What they learned in the P-51 helps them in the K-4 too (15 against 5 won from the written rules).
+- **First sound of the DB 605:** its own propeller, gear and blower, no gun whistle. Not yet compared with a recording.
+- Fixed in the K-4 before anybody flew it: it idled at 1,650 rpm, pulled up by itself, and its tail wheel stood 70 cm too far forward.
+- Not for the K-4 yet: cold start, hangar, multiplayer, F4 layers for stress and engine. Its systems show as simple blocks.
+- Plan: [following a round from the belt to the target](docs/11-ballistics.md).
+- The P-51 flies exactly as before, proven bit for bit.
+
 ## 0.21.0 (2027-01-01)
 - **The stick stops where your arm would.** An average pilot pulls 91 lb with one hand with the stick in the middle and less with it near his body, pushes 76 and moves it 35 sideways (NACA measurements of 1936). Up to that force the stick in the aircraft goes exactly where your joystick is; past it, it goes no further. The screen says "Stick at his limit" with the pounds, and F7 shows them for stick and pedals at any moment.
 - **Engine sound outside fitted to recordings.** Fly-pasts of the synthesis are compared in numbers with recordings of real Mustangs. The mean error over the thirds of an octave went from about 8 to 6 dB. No two combustions are alike any more, so that the higher tones dissolve in noise as in reality; the fuselage hides the far row of exhausts; much less hiss.

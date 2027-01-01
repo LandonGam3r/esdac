@@ -14,7 +14,8 @@ func run() -> void:
 	await frames(2); var fine := true
 	for id in 4: g.follow(id); for v in [0, 1, 2, 3, 4]: g.set_view(v); await frames(2); var c: Vector3 = g.cam.global_position; fine = fine and c.is_finite() and g.own == id and (v == 4 or v == 2 or c.distance_to(g.planes[id].model.global_position) < 60)
 	ok(fine, "every pilot, from every camera"); ok(g.planes.all(func(p: Dictionary) -> bool: return p.model.cockpit != null), "each has a cockpit by now")
-	g.follow(2); for i in 6: g.act("cutaway"); await frames(2)
+	g.follow(3); for i in 6: g.act("cutaway"); await frames(2)
+	ok(g.cutaway == 0 and g.planes[3].model.kind == 0, "six layers in the P-51"); g.follow(2); for i in 4: g.act("cutaway"); await frames(2)
 	ok(g.cutaway == 0 and g.own == 2, "every layer inside opens on the followed aircraft")
 	# the camera moves while time stands still
 	g.act("view5"); g.arena.along = true; g.arena.at = Vector3(0, 4, 16); g.act("pause"); await frames(2); var t0: float = g.sim.readings(0).time; var at: Vector3 = g.arena.at; var e := InputEventKey.new(); e.physical_keycode = KEY_W; e.keycode = KEY_W; e.pressed = true; Input.parse_input_event(e); await frames(20); e = e.duplicate(); e.pressed = false; Input.parse_input_event(e); await frames(2)

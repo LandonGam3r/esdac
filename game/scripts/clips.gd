@@ -190,8 +190,8 @@ func _aim(s: Dictionary) -> void:
 		"wing": at = p + b * Vector3(5.0 * shot.side, 1.15, 2.6); see = p + b * Vector3(-0.6 * shot.side, 0.35, -1.6); up = b.y; f = 68
 		"tail": at = p + b * Vector3(0.9 * shot.side, 2.3, 8.6); see = p + b * Vector3(0, 0.6, -6); up = b.y; f = 58
 		"inside": var w: float = shot.turn + age * 0.16 * shot.side; at = p + b * Vector3(cos(w) * 10.5, 3.6, sin(w) * 10.5); up = b.y; f = 52
-		"pilot": var w: float = shot.turn + age * 0.14 * shot.side; see = p + b * (AircraftModel.CG + AircraftModel.COCKPIT + Vector3(0, 0.62, 0.45)); at = see + b * Vector3(cos(w) * 3.0, 0.9, sin(w) * 3.0); up = b.y; f = 46
-		"engine": var w: float = shot.turn + age * 0.14 * shot.side; see = p + b * (AircraftModel.CG + Vector3(0, 0.08, -2.05)); at = see + b * Vector3(cos(w) * 2.5, 0.75, sin(w) * 2.5); up = b.y; f = 56
+		"pilot": var w: float = shot.turn + age * 0.14 * shot.side; see = p + b * (g.planes[shot.who].model.eye() - Vector3(0, 0.27, 0.11)); at = see + b * Vector3(cos(w) * 3.0, 0.9, sin(w) * 3.0); up = b.y; f = 46
+		"engine": var w: float = shot.turn + age * 0.14 * shot.side; see = p + b * g.planes[shot.who].model.engine_at(); at = see + b * Vector3(cos(w) * 2.5, 0.75, sin(w) * 2.5); up = b.y; f = 56
 		"hunter", "hunted":
 			var h: Vector3 = s.p[shot.other][0]; var to := (p - h).normalized(); if shot.kind == "hunted": to = -to
 			var from := h if shot.kind == "hunter" else p; var sd := to.cross(Vector3.UP).normalized(); at = from - to * 21.0 + Vector3.UP * 4.2 + sd * 4.0 * shot.side; see = from + to * maxf(18.0, h.distance_to(p) * 0.55); f = 46
@@ -205,7 +205,7 @@ func _aim(s: Dictionary) -> void:
 ## put the aircraft, smoke and wreckage of that moment in the world
 func _place(s: Dictionary) -> void:
 	while ghosts.size() < s.p.size():
-		var m := AircraftModel.new(); add_child(m); m.setup(false, Color(1, 1, 1) if g.planes[ghosts.size()].team == 0 else Color(0.62, 0.05, 0.03)); mark(m, THEN); m.set_meta("sc", PackedFloat32Array()); ghosts.append(m)
+		var m := AircraftModel.new(); add_child(m); m.setup(false, Color(1, 1, 1) if g.planes[ghosts.size()].team == 0 else Color(0.62, 0.05, 0.03), g.planes[ghosts.size()].model.kind); mark(m, THEN); m.set_meta("sc", PackedFloat32Array()); ghosts.append(m)
 	for i in s.p.size():
 		var a: Array = s.p[i]; var m: AircraftModel = ghosts[i]; m.visible = not a[8]
 		if s.jump: m.restore(); m.set_meta("sc", PackedFloat32Array()); m.set_meta("layer", -1)
@@ -214,7 +214,7 @@ func _place(s: Dictionary) -> void:
 		if i == s.own or m.get_meta("layer", 0) > 0:
 			var lay := _layer(s) if i == s.own else 0; if m.get_meta("layer", 0) != lay: m.set_meta("layer", lay); m.cutaway(lay); mark(m, THEN)
 			if lay == Inside.ENGINE: m.parts["disc"].visible = false # it would cut through a picture this close
-			if lay in [1, 2, 3]: m.show_parts(s.layer[3]); m.works.apply(s.layer[1], s.layer[2], s.dt, s.tempo / 60.0)
+			if lay in [1, 2, 3]: m.show_parts(s.layer[3]); if m.works: m.works.apply(s.layer[1], s.layer[2], s.dt, s.tempo / 60.0)
 		if a[5] != m.torn: m.tear(a[5]); mark(m, THEN)
 		if a[4] and a[4] != m.get_meta("sc"): m.set_meta("sc", a[4]); m.damage(a[4], clampf(a[7] * 0.6, 0, 1)); m.parts["body"].set_instance_shader_parameter("hurt", clampf(a[6] * 0.012, 0, 0.5))
 	puffs.set_shader_parameter("now", s.now); puffs.set_shader_parameter("world_origin", g.world.origin); var here := {}

@@ -1,0 +1,9 @@
+shader_type spatial;
+// Turn and horizon indicator of the K-4, drawn from the attitude: the bar stands for the horizon, below it a turn pointer and a ball (layout e)
+uniform float pitch = 0.0; uniform float roll = 0.0; uniform float turn = 0.0; uniform float slip = 0.0;
+float ln(float d, float w) { float f = fwidth(d); return 1.0 - smoothstep(w - f, w + f, abs(d)); }
+void fragment() { vec2 p = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y * 2.0); vec3 c = vec3(0.006), ink = vec3(0.72, 0.70, 0.58); float cs = cos(roll), sn = sin(roll); vec2 q = vec2(p.x * cs - p.y * sn, p.x * sn + p.y * cs); float hy = q.y + clamp(pitch, -0.6, 0.6) * 1.1;
+	c = mix(c, vec3(0.030, 0.034, 0.038), step(0.0, hy) * step(length(p), 0.80)); c = mix(c, ink, ln(hy, 0.022) * step(length(p), 0.80)); for (int i = -2; i <= 2; i++) { float a = float(i) * 0.5236; vec2 t = vec2(sin(a), cos(a)); c = mix(c, ink, step(0.84, dot(p, t)) * step(abs(p.x * t.y - p.y * t.x), 0.018)); } vec2 up = vec2(-sn, cs); c = mix(c, vec3(0.8, 0.5, 0.05), step(0.70, dot(p, vec2(sn, cs))) * step(dot(p, vec2(sn, cs)), 0.82) * step(abs(p.x * cs - p.y * sn), 0.04));
+	c = mix(c, vec3(0.85), max(ln(p.y, 0.020) * step(0.16, abs(p.x)) * step(abs(p.x), 0.46), ln(length(p), 0.04))); // the aircraft
+	c = mix(c, vec3(0.012), step(p.y, -0.48)); float a = clamp(turn, -1.0, 1.0) * 0.6; vec2 e = p - vec2(0.0, -0.86); vec2 t = vec2(sin(a), cos(a)); c = mix(c, ink, step(0.0, dot(e, t)) * step(dot(e, t), 0.33) * step(abs(e.x * t.y - e.y * t.x), 0.03)); for (int i = -1; i <= 1; i++) c = mix(c, ink, step(abs(p.x - float(i) * 0.22), 0.012) * step(-0.56, p.y) * step(p.y, -0.50));
+	c = mix(c, vec3(0.9), 1.0 - smoothstep(0.045, 0.055, length(p - vec2(clamp(slip, -1.0, 1.0) * 0.24, -0.74 + 0.03 * slip * slip)))); ALBEDO = c; ROUGHNESS = 0.35; EMISSION = c * 0.03; }

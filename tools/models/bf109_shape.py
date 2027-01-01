@@ -1,8 +1,8 @@
 """Bf 109 K-4 shape in metres, first stage: outside only, wheels up. X right, Y up, Z back; origin at the centre of gravity, 2.60 m behind the tip of the spinner.
-Side view: traced from the factory drawing in the parts list BF 109 G, page 308 (scan 340), scale from the length 8.85 m. Wing: parts list page 208 and data/bf109k4.js.
+Side view: traced from the factory drawing in the parts list BF 109 G, page 308 (scan 340), scale from the length 8.94 m (Messerschmitt IV/43/42). Wing: parts list page 208 and data/bf109k4.js.
 K-4 against that G-2: no mast, wider bulges, clear hood with one frame, taller tail, retracted tail wheel. Estimates (e): widths, section shapes, tall tail, hood."""
 import sys, json, numpy as np
-S = .00521; PX = lambda x: (x - 100) * S - 2.60; PY = lambda y: (301 - y) * S
+S = .005265; PX = lambda x: (x - 100) * S - 2.60; PY = lambda y: (301 - y) * S
 # along the body, in pixels of the straightened drawing: x, top, bottom | half width in metres (e), squareness above and below (e)
 BODY = [(197, 218, 374, .405, 2.0, 2.0), (250, 203, 388, .412, 2.05, 2.1), (300, 193, 398, .418, 2.1, 2.2), (348, 187, 408, .42, 2.15, 2.3), (420, 178, 416, .42, 2.2, 2.4), (500, 173, 419, .42, 2.3, 2.5), (578, 171, 420, .42, 2.4, 2.5), (670, 171, 419, .42, 2.5, 2.5),
         (735, 200, 416, .42, 2.6, 2.5), (800, 200, 413, .418, 2.6, 2.5), (880, 200, 409, .41, 2.5, 2.5), (925, 176, 405, .40, 2.2, 2.45), (966, 149, 402, .385, 2.0, 2.4), (1050, 152, 394, .35, 2.0, 2.3), (1150, 158, 381, .30, 2.0, 2.2), (1250, 168, 366, .245, 2.0, 2.1), (1350, 179, 349, .19, 2.0, 2.0), (1430, 190, 333, .15, 2.0, 2.0), (1500, 199, 318, .115, 2.0, 2.0), (1600, 205, 297, .072, 2.0, 2.0), (1700, 212, 276, .04, 2.0, 2.0), (1775, 218, 256, .018, 2.0, 2.0)]

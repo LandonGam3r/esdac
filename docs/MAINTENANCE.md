@@ -1,5 +1,7 @@
 # Phase 7: Maintenance
 
+**A second aircraft:** every change to the model script, the display or the clips must work for both types. `tools/test_game.sh` flies the K-4 in eleven scenes. Shape of the K-4: `python3 tools/models/bf109_mesh.py`, then build_meshes.gd and an import. `native/tools/fingerprint.cpp` proves that the P-51 did not change.
+
 **Before every release**
 1. `node --test tests/*.test.js` is green.
 2. `node tools/bench.js --write` has refreshed the flight-test table.

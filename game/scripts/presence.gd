@@ -5,7 +5,7 @@ const TITLE := "E.S.D.A.C." ## the short name, shown in Discord
 const FULL := "E.S.D.A.C. AI Research Application"
 const REPO := "https://github.com/LandonGam3r/esdac" ## opened by a click on either picture
 const TECH := REPO + "/blob/main/docs/TECHNICAL.md"
-const VERSION := "0.21.0"
+const VERSION := "0.22.0"
 const APP_ID := "1586740208001482879" ## built-in Discord application ID; the one in the settings goes first
 const PICTURE := ["", "loop", "immelmann", "split_s", "aileron_roll", "barrel_roll", "break_turn", "sustained_turn", "zoom_climb", "steep_dive", "dive_pullout", "stall"]
 const MEDIA := "https://raw.githubusercontent.com/LandonGam3r/esdac/main/media/" ## pictures on the project's GitHub page, used once they can be reached
@@ -69,7 +69,7 @@ static func attitude(r: Dictionary) -> String: return "live/b%02d_p%d" % [posmod
 
 ## the state of the game as plain values, so the pages can be tested without a flight
 static func facts(g: Node) -> Dictionary:
-	var f := {"flying": g.flying, "mode": g.mode, "metric": g.cfg.d.units == "metric", "kills": g.kills, "left": g.enemies_left, "dead": g.planes[g.own if g.get("own") else 0].dead, "tempo": g.tempo, "replay": g.sim.replay_on(), "at": 0.0, "of": 0.0, "enemies": 0, "hits": g.my_hits, "shots": g.my_shots, "others": g.others.st.get("planes", 1) - 1 if g.get("others") and g.others.on and not g.others.st.get("practice", false) else -1, "hangar": g.get("hangar") != null, "part": g.hangar.subject() if g.get("hangar") else ""}
+	var f := {"plane": AircraftModel.NAMES[g.sim.kind_of(g.own if g.get("own") else 0)] if g.sim.has_method("kind_of") else "P-51D", "flying": g.flying, "mode": g.mode, "metric": g.cfg.d.units == "metric", "kills": g.kills, "left": g.enemies_left, "dead": g.planes[g.own if g.get("own") else 0].dead, "tempo": g.tempo, "replay": g.sim.replay_on(), "at": 0.0, "of": 0.0, "enemies": 0, "hits": g.my_hits, "shots": g.my_shots, "others": g.others.st.get("planes", 1) - 1 if g.get("others") and g.others.on and not g.others.st.get("practice", false) else -1, "hangar": g.get("hangar") != null, "part": g.hangar.subject() if g.get("hangar") else ""}
 	f.r = g.r; f.s = g.sim.systems(g.own if g.get("own") else 0) if g.flying else {}; f.m = g.sim.moves() if g.flying else {}; f.enemies = g.planes.filter(func(p: Dictionary) -> bool: return p.team != 0).size() if g.mode == "fight" else 0
 	f.body = g.body if g.flying and g.get("body") else {}; f.sky = g.sim.sky() if g.flying else {}; if f.sky.get("on", false): var pw: PackedFloat64Array = g.sim.position(0); f.sky.here = g.sim.wind_at(pw[0], pw[1], pw[2])
 	f.code = g.others.code if g.get("others") and g.cfg.d.net_invite else ""; f.party = [g.others.st.get("players", 1), 8] if g.get("others") and g.others.on and g.others.st.get("hosting", false) and not g.others.st.get("practice", false) else []; f.book = g.book.d if g.get("book") else {}; f.host = g.cfg.d.presence_url; f.door = g.cfg.d.presence_url if g.cfg.d.presence_url else g.cfg.d.clip_host; f.foe = {}; f.duel = g.duel; f.squad = {}
@@ -95,7 +95,7 @@ static func pages(f: Variant) -> Array:
 		var z: Array = f.arena.sides; o = [{"id": "arena", "details": "Watching an AI battle", "state": "%d against %d still flying" % [z[0], z[1]], "pic": "fight"}]
 		if not f.dead: o.append({"id": "arena_who", "details": ("Following %s" % f.arena.who).left(120), "state": "%s, %s, %.1f g" % [f.arena.does.capitalize(), speed(f.r.ias, M), f.r.g], "pic": attitude(f.r)})
 		return o
-	if f.dead: return [{"id": "down", "details": "Shot down" if f.mode == "fight" else "Down", "state": "%d shot down first" % f.kills if f.mode == "fight" and f.kills else "P-51D Mustang", "pic": "logo"}]
+	if f.dead: return [{"id": "down", "details": "Shot down" if f.mode == "fight" else "Down", "state": "%d shot down first" % f.kills if f.mode == "fight" and f.kills else f.get("plane", "P-51D"), "pic": "logo"}]
 	var r: Dictionary = f.r; var s: Dictionary = f.s
 	if r.get("on_ground", false): o.append({"id": "ground", "details": "On the runway", "state": "%d rpm" % roundi(r.rpm), "pic": "logo"})
 	else: o.append({"id": "flight", "details": "%s, %s" % [height(r.alt, M), speed(r.ias, M)], "state": "Heading %s, %.1f g" % [compass(r.heading), r.g], "pic": attitude(r)})
