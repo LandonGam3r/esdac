@@ -15,6 +15,7 @@ struct PropData { double diameter, inertia, profile, tipM0, tipLoss, cpFine, jWi
 struct Wheel { double x, y, z, k, c, air, stroke, room; bool brake, tail; }; // z of the tyre's lowest point with the strut out; k tyre, c oil, air spring: first load, travel, length of the air space
 // What differs from one type to the next beyond size. The values given here are those of the P-51, so its own data file need not name them
 struct TypeData {
+  int frame = 0;                                      // whose structure and parts (airframe.hpp)
   double ratedRpm = 3000, inertia = 24.8;             // crank speed the power figures belong to; crank, blower and propeller at crank speed, kg m2
   bool coupled = false; double drop = 0;              // one blower driven through a fluid coupling (DB 605): no gears to change, power falls evenly by this share up to the full pressure height
   bool lever = false; double cruiseRpm = 2400;        // one lever sets boost and propeller speed together

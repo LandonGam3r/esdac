@@ -6,7 +6,7 @@
 namespace ww2 {
 struct Db605 {
   static constexpr double WATER = 0.36, OIL = 0.085, MWTANK = 75, LPERHP = 0.3343, GEAR = 10.07;
-  double mw = MWTANK, flapW = 0.3, flapO = 0.3, share = 0.7 /* of the full blower speed that the coupling passes on */, hard = 0 /* seconds at emergency power */, blowerRpm = 0, heatW = 0, heatO = 0; bool spray = false;
+  double mw = MWTANK, flapW = 0.3, flapO = 0.3, share = 0.7 /* of the full blower speed that the coupling passes on */, hard = 0 /* seconds at emergency power */, blowerRpm = 0, heatW = 0, heatO = 0; bool spray = false; double hole = 0; /* in its tank, m2 */
   double power(bool wep, double map) const { return wep && map > 46 && !spray ? 0.973 : 1; } // card 9-605 DC: 1,800 PS without the spray, 1,850 with it
   double drag() const { return WATER * (0.06 + 0.62 * flapW * flapW) + OIL * (0.06 + 0.62 * flapO * flapO); } // added to the body, m2 (e)
   static double through(double front, double flap, double rho, double V, double warm) { const double v = std::max(4.0, (0.045 + 0.255 * flap) * V), m = rho * front * v; return m * 1005 * (1 - std::exp(-1.25 * std::pow(18 / v, 0.4))) * std::max(0.0, warm) / 1000; } // kW (e)
@@ -16,7 +16,7 @@ struct Db605 {
     const double h = (1 - std::pow(clampd(q.pAir / 101325, 0.05, 1.1), 0.1903)) * 44331; share += (lerpd(0.72, 0.98, clampd((h - 2100) / 3900, 0, 1)) - share) * std::min(1.0, dt * 2); blowerRpm = q.rpm * GEAR * share;
     const double air = 0.00094 * std::max(q.hp, 60.0), lift = 118 * n * n * share * share, shaft = air * 1.005 * lift, slip = q.run ? shaft * (1 - share) / share : 0;
     // ---- water-methanol, pressed in by the boost. Without it, B4 fuel at 1.8 ata knocks the engine to pieces
-    spray = q.run && wep && map > 44 && mw > 0; if (spray) mw = std::max(0.0, mw - 180.0 / 3600 * dt);
+    spray = q.run && wep && map > 44 && mw > 0; if (spray) mw = std::max(0.0, mw - 180.0 / 3600 * dt); if (hole > 0) mw = std::max(0.0, mw - jet(hole, 12000, 900) * dt); // the tank is under boost pressure (e)
     if (q.run && map > 47.5 && !spray) for (auto &c : s.cyl) c.seal = std::max(0.0, c.seal - 0.022 * (map - 47.5) / 4.6 * dt);
     hard = clampd(hard + (q.run && map > 46 ? dt : -2 * dt), 0, 900); if (hard > 600) for (auto &c : s.cyl) c.seal = std::max(0.0, c.seal - 0.0006 * dt); // ten minutes, then five of rest
     // ---- water

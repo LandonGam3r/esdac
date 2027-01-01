@@ -4,7 +4,7 @@
 #include <array>
 #include "human.hpp"
 #include "weather.hpp"
-#include "p51d_parts.hpp"
+#include "bf109k4_parts.hpp"
 #include "start.hpp"
 #include "db605.hpp"
 #include "airframe.hpp"
@@ -30,7 +30,7 @@ struct Damage {
   double engine = 1, coolant = 1, oil = 1, coolantLeak = 0, oilLeak = 0, fuelLeak[2] = {0, 0}, pilot = 1, aileron = 1, elevator = 1, rudder = 1, fire = 0; int hits = 0;
   bool engineDead = false;
   // What is left of each internal part (1 = whole, 0 = failed), in the order of PARTS
-  std::array<float, NPARTS> part; double seal[2] = {0, 0}; bool gearStuck = false; int longerons = 0;
+  std::array<float, MAXPARTS> part; double seal[2] = {0, 0}; bool gearStuck = false; int longerons = 0;
   // cables that are shot through: 0 1 pull the elevator up, 2 3 down, 4 5 the left and right pedal, 6 7 the loop to each aileron, 8 9 10 the trim tabs of elevator, rudder and left aileron
   bool cut[11] = {}; double held[3] = {0, 0, 0}; // a trim tab without its cable stays where it was
   void snap(int i, double tab) { if (cut[i]) return; cut[i] = true; if (i >= 8) held[i - 8] = tab; elevator = (elevator_(true) + elevator_(false)) / 2; rudder = (2 - cut[4] - cut[5]) / 2.0; aileron = (2 - cut[6] - cut[7]) / 2.0; }
@@ -50,7 +50,7 @@ public:
   Db605 db; Motor mot; Electric el; Plant sys; Airframe frame; bool torn = false; double duct = 1; int tick = 0; // duct: how much of the ram pressure still reaches the carburettor // what flows, and what carries the load
   struct Lost { int kind, side, from; }; std::vector<Lost> lost; std::vector<Airframe::Off> peeled; // parts that broke off this step
 
-  explicit Aircraft(const AircraftData &d) : data(d) { build(); mass = d.gross; fuel[0] = fuel[1] = d.fuel / 2; }
+  explicit Aircraft(const AircraftData &d) : data(d) { frame.type = d.type.frame; build(); mass = d.gross; fuel[0] = fuel[1] = d.fuel / 2; }
   Aircraft(const Aircraft &o) = default; Aircraft &operator=(const Aircraft &) = delete;
   std::unique_ptr<Aircraft> copy() const { auto p = std::make_unique<Aircraft>(*this); for (auto &s : p->sec) s.foil = s.kind == Section::Wing ? &p->data.wing.foil : s.kind == Section::HTail ? &p->data.htail.foil : &p->data.vtail.foil; return p; } // for replays and looking ahead
 
@@ -196,17 +196,17 @@ private:
   // The airframe feels its loads 120 times a second; what gives way comes off.
   void structure(double qbar) {
     const int n = data.wing.sections; const double dt = 1.0 / 120; if (tick & 1) { frame.offs = 0; frame.worst *= 0.97; }
-    if (tick & 1) for (int s = 0; s < 2; s++) { double L[Airframe::WB], m[Airframe::WB]; for (int b = 0; b < Airframe::WB; b++) { const double y = (Airframe::rib(b) + Airframe::rib(b + 1)) / 2; const Section &c = sec[s * n + std::min(n - 1, int(y / (data.wing.span / 2) * n))]; L[b] = c.gone ? 0 : c.lift / (2 * c.halfSpan); m[b] = c.gone ? 0 : c.mom; }
+    if (tick & 1) for (int s = 0; s < 2; s++) { double L[Airframe::WB], m[Airframe::WB]; for (int b = 0; b < Airframe::WB; b++) { const double y = (frame.rib(b) + frame.rib(b + 1)) / 2; const Section &c = sec[s * n + std::min(n - 1, int(y / (data.wing.span / 2) * n))]; L[b] = c.gone ? 0 : c.lift / (2 * c.halfSpan); m[b] = c.gone ? 0 : c.mom; }
       // the strips above know nothing of the air that slips round the tip. Schrenk (NACA TM 948): the real load lies halfway between the strips and an ellipse
-      { double all = 0; bool whole = true; for (int i = 0; i < n; i++) whole = whole && !sec[s * n + i].gone; for (int b = 0; b < Airframe::WB; b++) all += L[b] * (Airframe::rib(b + 1) - Airframe::rib(b)); if (whole) for (int b = 0; b < Airframe::WB; b++) { const double y = (Airframe::rib(b) + Airframe::rib(b + 1)) / 2 / Airframe::HALF; L[b] = 0.5 * L[b] + 0.5 * all / Airframe::HALF * 4 / PI * std::sqrt(1 - y * y); } }
-      frame.stepWing(s, dt, L, m, fuel[s], 100, out.gLoad); if (frame.collapse[s] >= 0) { const int at = std::min(n - 1, int(Airframe::rib(frame.collapse[s]) / (data.wing.span / 2) * n + 0.15)); if (!sec[s * n + at].gone) breakOff(Section::Wing, s ? 1 : -1, at); }
-      for (int i = 0; i < n; i++) { Section &c = sec[s * n + i]; if (c.gone) continue; double on = 1, cap = 1; for (int b = 0; b < Airframe::WB; b++) if (Airframe::rib(b) < (i + 1) * data.wing.span / 2 / n - 0.01 && Airframe::rib(b + 1) > i * data.wing.span / 2 / n + 0.01) { on = std::min(on, frame.skinArea[s][b]); cap = std::min(cap, frame.wingLeft(s, b)); } c.skin = std::min(c.skin, 0.15 + 0.85 * on); c.spar = cap; } }
+      { double all = 0; bool whole = true; for (int i = 0; i < n; i++) whole = whole && !sec[s * n + i].gone; for (int b = 0; b < Airframe::WB; b++) all += L[b] * (frame.rib(b + 1) - frame.rib(b)); if (whole) for (int b = 0; b < Airframe::WB; b++) { const double y = (frame.rib(b) + frame.rib(b + 1)) / 2 / frame.half(); L[b] = 0.5 * L[b] + 0.5 * all / frame.half() * 4 / PI * std::sqrt(1 - y * y); } }
+      frame.stepWing(s, dt, L, m, fuel[s], 100, out.gLoad); if (frame.collapse[s] >= 0) { const int at = std::min(n - 1, int(frame.rib(frame.collapse[s]) / (data.wing.span / 2) * n + 0.15)); if (!sec[s * n + at].gone) breakOff(Section::Wing, s ? 1 : -1, at); }
+      for (int i = 0; i < n; i++) { Section &c = sec[s * n + i]; if (c.gone) continue; double on = 1, cap = 1; for (int b = 0; b < Airframe::WB; b++) if (frame.rib(b) < (i + 1) * data.wing.span / 2 / n - 0.01 && frame.rib(b + 1) > i * data.wing.span / 2 / n + 0.01) { on = std::min(on, frame.skinArea[s][b]); cap = std::min(cap, frame.wingLeft(s, b)); } c.skin = std::min(c.skin, 0.15 + 0.85 * on); c.spar = cap; } }
     if (tick & 1 && !torn) { frame.stepMount(dt, out.gLoad, out.gSide, turning, gyro); if (frame.engineOff) { torn = true; mass -= GONE; rpm = 0; sys.dead = true; sys.fuelHole += 40 * HOLE50; sys.coolHole += 200 * HOLE50; sys.oilLineHole += 100 * HOLE50; lost.push_back({3, 0, 0}); } }
     if (tick & 1) { double fz = 0, fy = 0, mx = 0; for (auto &c : sec) { if (c.gone) continue; if (c.kind == Section::HTail) { fz += c.lift; mx += c.lift * c.r.y; } else if (c.kind == Section::VTail) { fy += c.lift; mx += c.lift * 0.9; } } frame.stepBody(dt, fz, fy, mx, out.gLoad, out.gSide);
-      if (frame.tail) { breakOff(Section::HTail, -1, 0); breakOff(Section::HTail, 1, 0); breakOff(Section::VTail, 1, 0); } for (int i = 0; i < frame.offs; i++) { const auto &o = frame.off[i]; if (!sec[o.side * n + std::min(n - 1, int(Airframe::rib(o.bay) / (data.wing.span / 2) * n))].gone) peeled.push_back(o); } }
+      if (frame.tail) { breakOff(Section::HTail, -1, 0); breakOff(Section::HTail, 1, 0); breakOff(Section::VTail, 1, 0); } for (int i = 0; i < frame.offs; i++) { const auto &o = frame.off[i]; if (!sec[o.side * n + std::min(n - 1, int(frame.rib(o.bay) / (data.wing.span / 2) * n))].gone) peeled.push_back(o); } }
     if (tick & 1) for (int s = 0; s < 3; s++) { // the tail. A stalled wing shakes it: peaks of 0.376 times pressure and area on the whole tailplane (NACA TN 1719)
       const Section *in = nullptr, *tip = nullptr; for (auto &c : sec) if (c.kind == (s < 2 ? Section::HTail : Section::VTail) && (s == 2 || (c.side > 0) == (s == 1))) (c.index ? tip : in) = &c; if (in->gone) continue;
-      if (s == 0) shake[3] += (rng.n() * 1.6 - shake[3]) * 0.45; shake[s] += (rng.n() * 1.6 - shake[s]) * 0.45; const double sh = out.buffet * qbar * 0.125 * (s < 2 ? 0.8 * shake[3] + 0.6 * shake[s] : 0.5 * shake[s]); const int B = Airframe::bays(s); double L[8]; for (int b = 0; b < B; b++) { const double st = (Airframe::tailRib(s, b) + Airframe::tailRib(s, b + 1)) / 2; const Section &c = b < B / 2 ? *in : *tip; L[b] = (c.gone ? 0 : c.lift / (2 * c.halfSpan)) + sh * Airframe::tailChord(s, st); }
+      if (s == 0) shake[3] += (rng.n() * 1.6 - shake[3]) * 0.45; shake[s] += (rng.n() * 1.6 - shake[s]) * 0.45; const double sh = out.buffet * qbar * 0.125 * (s < 2 ? 0.8 * shake[3] + 0.6 * shake[s] : 0.5 * shake[s]); const int B = Airframe::bays(s); double L[8]; for (int b = 0; b < B; b++) { const double st = (frame.tailRib(s, b) + frame.tailRib(s, b + 1)) / 2; const Section &c = b < B / 2 ? *in : *tip; L[b] = (c.gone ? 0 : c.lift / (2 * c.halfSpan)) + sh * frame.tailChord(s, st); }
       frame.stepTail(s, dt, L, qbar, s < 2 ? defl[1] * (defl[1] > 0 ? data.ctl.elevUp : data.ctl.elevDown) : defl[2] * data.ctl.rudder); if (frame.tailOff[s] >= 0) { const int at = frame.tailOff[s] < B / 2 ? 0 : 1; if (!(at ? tip : in)->gone) breakOff(s < 2 ? Section::HTail : Section::VTail, s == 1 ? 1 : -1, at); } }
     if (out.ias > data.vne * 1.16 && rng.u() < (out.ias / data.vne - 1.16) * 0.05) breakOff(rng.u() < 0.6 ? Section::HTail : Section::Wing, rng.u() < 0.5 ? -1 : 1, 0); (void)qbar;
   }

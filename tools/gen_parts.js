@@ -1,7 +1,7 @@
 /* data/p51d_parts.js -> native/core/p51d_parts.hpp (hit model) and game/models/p51_parts.json (cutaway view), in metres. */
 'use strict';
 const fs = require('fs'), path = require('path'), { parts, schema } = require('../data/p51d_parts.js'), d = require('../data/p51d.js');
-const IN = 0.0254, K = -d.cgBelow, ids = new Set(), sys = [...new Set(parts.map(p => p.sys))], f = v => (+v.toFixed(5)).toString().replace(/^(-?\d+)$/, '$1.0');
+const IN = 0.0254, K = -d.cgBelow, ids = new Set(), sys = [...new Set(parts.map(p => p.sys)), 'mw', 'ammo30'], f = v => (+v.toFixed(5)).toString().replace(/^(-?\d+)$/, '$1.0');
 const X = fs_ => -(fs_ - 99) * IN + 0.09, Z = wl => -wl * IN + K;                       // body axes: forward, right, down, from the centre of gravity
 /* the same wing as tools/models/p51_shape.py */
 const H = 217.2 * IN, thick = c => c < .39 ? Math.pow(Math.sqrt(Math.max(0, 1 - ((.39 - c) / .39) ** 2)), 1.08) / 2 : (1 - ((c - .39) / .61) ** 1.72 * .988) / 2;

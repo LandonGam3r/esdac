@@ -2,7 +2,7 @@
 #pragma once
 #include "vec.hpp"
 namespace ww2 {
-enum class Sys { armour, glass, gear, block, bank, blower, carb, mount, duct, leg, tyre, coolant, oil, fuel, fuel_empty, fuel_line, pilot, panel, sight, elevator, rudder, aileron, gun, ammo, spar, spar2, longeron, hydraulic, radio, battery, oxygen };
+enum class Sys { armour, glass, gear, block, bank, blower, carb, mount, duct, leg, tyre, coolant, oil, fuel, fuel_empty, fuel_line, pilot, panel, sight, elevator, rudder, aileron, gun, ammo, spar, spar2, longeron, hydraulic, radio, battery, oxygen, mw, ammo30 };
 struct Part { const char *id, *name; Sys sys; double stop, hp, leak; int side, n; };
 // box: middle, half size, lean (x per y, x per z upward, z per y). line: from, to, radius in lean.x
 struct Cell { int part; bool line; V3 a, b, lean; int sec; };
