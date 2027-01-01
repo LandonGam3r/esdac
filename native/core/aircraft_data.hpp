@@ -21,6 +21,8 @@ struct TypeData {
   double bite = 1, thrustTop = 21500, propX = 2.97, exhaustX = 2.6; // how much power the blades take at the same angle; greatest pull standing still, N; places
   double slatFrom = 2, slatTo = 2, slatLift = 0, slatOut = 0.14;    // slats: share of the half span; lift gained; angle of attack at which they come out by themselves
   double tailUp = 0, tailDown = 0;                    // tailplane set by a wheel in place of a trim tab: most nose-up and nose-down setting, radians
+  double ailUp = 1, ailDown = 1;                      // ailerons that go further up than down, against the middle value
+  double slow = 0;                                    // what heavily loaded blades lose at low speed
   double lbRudder = 0;                                // pounds on the pedal for full rudder at 10 kPa; 0: the table measured on the Mustang
   double clUse = 1.38, alphaUse = 14.2, gUse = 6.5;   // what the flight help dares to ask
 };

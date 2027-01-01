@@ -6,6 +6,7 @@
 #include "weather.hpp"
 #include "p51d_parts.hpp"
 #include "start.hpp"
+#include "db605.hpp"
 #include "airframe.hpp"
 #include <functional>
 #include <memory>
@@ -46,7 +47,7 @@ public:
   V3 pos{0, 0, -1000}, vel{100, 0, 0}, w; double q[4] = {1, 0, 0, 0};
   double mass, fuel[2], time = 0, rpm = 2700, gear = 0, flap = 0, defl[3] = {0, 0, 0}, alphaI = 0, coolantT = 100, oilT = 75; int blower = 0;
   bool burnFuel = true, heat = true, onGround = false, breakable = true; Crash crashed = Crash::None; GroundFn ground = [](double, double) { return 0.0; }; Weather wx; Rng rng;
-  Motor mot; Electric el; Plant sys; Airframe frame; bool torn = false; double duct = 1; int tick = 0; // duct: how much of the ram pressure still reaches the carburettor // what flows, and what carries the load
+  Db605 db; Motor mot; Electric el; Plant sys; Airframe frame; bool torn = false; double duct = 1; int tick = 0; // duct: how much of the ram pressure still reaches the carburettor // what flows, and what carries the load
   struct Lost { int kind, side, from; }; std::vector<Lost> lost; std::vector<Airframe::Off> peeled; // parts that broke off this step
 
   explicit Aircraft(const AircraftData &d) : data(d) { build(); mass = d.gross; fuel[0] = fuel[1] = d.fuel / 2; }
@@ -77,7 +78,7 @@ public:
   // pounds on the stick and pedals at this moment, and the most he can give with the stick where it is now
   void force(int i, double &now, double &most) const { const double d = defl[i]; most = i == 0 ? SIDE : i == 2 ? 180 : d >= 0 ? PULL - 45 * d : PUSH + 20 * -d; most *= i == 2 ? grip[d > 0 ? 2 : 1] : grip[0]; now = hold[i] > 1e-3 && out.valid ? most * std::min(1.0, std::fabs(d) / hold[i]) * (hold[i] < 1 ? 1 : std::min(1.0, 0.5 * out.rho * out.V * out.V / 1e4 * (i == 0 ? data.ctl.lbAileron : i == 1 ? data.ctl.lbElevator : 300) / std::max(1.0, most))) : 0; }
   double hold[3] = {1, 1, 1}; // share of the full travel that the pilot can hold at this moment
-  void repair() { const bool easy = man.tough; man = Human(); man.tough = easy; awake = true; grip[0] = grip[1] = grip[2] = 1; dmg = Damage(); torn = false; duct = 1; for (bool &f : flat) f = false; for (auto &s : sec) { s.skin = s.spar = 1; s.gone = false; } fuel[0] = fuel[1] = data.fuel / 2; mass = data.gross; coolantT = 100; oilT = 75; sys.reset(); mot = Motor(); el = Electric(); frame.reset(); lost.clear(); peeled.clear(); crashed = Crash::None; }
+  void repair() { const bool easy = man.tough; man = Human(); man.tough = easy; awake = true; grip[0] = grip[1] = grip[2] = 1; dmg = Damage(); torn = false; duct = 1; for (bool &f : flat) f = false; for (auto &s : sec) { s.skin = s.spar = 1; s.gone = false; } fuel[0] = fuel[1] = data.fuel / 2; mass = data.gross; coolantT = 100; oilT = 75; sys.reset(); db = Db605(); mot = Motor(); el = Electric(); frame.reset(); lost.clear(); peeled.clear(); crashed = Crash::None; }
   double fuelTotal() const { return fuel[0] + fuel[1]; }
 
   void step(double dt) {
@@ -114,13 +115,13 @@ public:
       if (s.kind == Section::Wing) wingArea += s.area; if (s.gone) { s.cl = s.lift = 0; continue; }
       const double wash = s.wash * vi * (s.kind == Section::Wing ? 1.3 : 1.7), u = vb.x + qq * s.r.z - r * s.r.y + wash, v = vb.y + r * s.r.x - pa * s.r.z, ww = vb.z + pa * s.r.y - qq * s.r.x;
       if (s.kind == Section::Wing) {
-        const double dl = dmg.cut[s.side > 0 ? 7 : 6] ? 0 : s.ail * -s.side * dA, d = dl * ailEff + s.flap * W.flapEff * std::sin(std::min(fl, 0.55)) * 0.95;
+        const double dl = dmg.cut[s.side > 0 ? 7 : 6] ? 0 : s.ail * -s.side * dA * (-s.side * dA > 0 ? data.type.ailDown : data.type.ailUp), d = dl * ailEff + s.flap * W.flapEff * std::sin(std::min(fl, 0.55)) * 0.95;
         lift += surface(s, u, v * s.down.y + ww * s.down.z, d, s.flap * W.flapClmax * std::min(1.0, sf / 0.72), s.flap * W.flapCd * sf * sf + s.ail * 0.012 * std::fabs(dl), aI, Mach, dt); minAtt = std::min(minAtt, s.att);
       } else if (s.kind == Section::HTail) { if (data.type.tailUp > 0) s.inc = data.htail.inc - (tabE > 0 ? tabE * data.type.tailUp : tabE * data.type.tailDown); surface(s, u, ww, -dE * data.htail.eff * frame.ctl[s.side > 0][s.index], 0.25 * std::fabs(dE), 0.01 * dE * dE, 1.62 * aI * ge + own(s, data.htail.ar), Mach, dt); }
       else { const double hinged = frame.ctl[2][s.index]; /* a hinged rudder turns the flow less per degree beyond about 15, and lets the fin carry more before it stalls */ surface(s, u, v - swirl * s.wash, dR * data.vtail.eff * (1 - 0.30 * std::pow(std::fabs(dR) / 0.5236, 3)) * hinged, 1.0 * std::fabs(dR) * hinged, 0.02 * dR * dR, own(s, data.vtail.ar), Mach, dt); }
     }
     const double CL = lift / std::max(1.0, qbar * wingArea), aiT = clampd(CL, -2.5, 2.5) / (PI * W.span * W.span / wingArea * W.oswald) * ge; alphaI += (aiT - alphaI) * std::min(1.0, dt * 25);
-    const auto &B = data.body; const double qs = 0.5 * air.rho * V, cda = B.cdA * (1 + waveDrag(Mach) / 0.012) + B.gearCdA * gear * (3 - frame.legOff[0] - frame.legOff[1] - frame.legOff[2]) / 3.0 + (torn ? 0.55 : 0);
+    const auto &B = data.body; const double qs = 0.5 * air.rho * V, cda = B.cdA * (1 + waveDrag(Mach) / 0.012) + B.gearCdA * gear * (3 - frame.legOff[0] - frame.legOff[1] - frame.legOff[2]) / 3.0 + (torn ? 0.55 : 0) + (data.type.coupled ? db.drag() : 0);
     push({-qs * vb.x * cda, 0, 0}, {0, 0, 0.1 + 0.9 * gear * B.gearCdA / cda});
     push({0, -0.5 * air.rho * std::fabs(vb.y) * vb.y * B.sideArea * B.sideCd - qbar * 0.55 * (V > 1 ? vb.y / V : 0), -0.5 * air.rho * std::fabs(vb.z) * vb.z * 3.2}, {B.sideX, 0, 0});
     if (V > 1) { M.y += qbar * B.munkPitch * vb.z * vb.x / (V * V); M.z -= qbar * B.munkYaw * vb.y * vb.x / (V * V) + qbar * B.yawDamp * r / std::max(V, 20.0); }
@@ -158,7 +159,7 @@ private:
   }
   double engine(double dt, double V, double Mach) {
     const auto &E = data.engine; const double intake = air.p + E.ram * duct * impactP(air.p, Mach), rr = rpm / data.type.ratedRpm, want = ctl.throttle <= 0 ? 9 : (ctl.wep ? E.wepMap : lerpd(12, E.milMap, ctl.throttle));
-    struct Gp { double map, hp; }; auto gp = [&](const Blower &b) { Gp g; g.map = std::max(8.0, std::min(want, std::max(28 * intake / 101325, E.wepMap * intake / b.pCrit * std::pow(rr, 1.6)))); g.hp = b.k * (g.map - b.m0) * (data.type.coupled ? 1 - data.type.drop * clampd((101325 - intake) / (101325 - b.pCrit), 0, 1) : 1) * (1 - E.altLoss * clampd((intake - b.pCrit) / 30000, 0, 1)) * rr; return g; };
+    struct Gp { double map, hp; }; auto gp = [&](const Blower &b) { Gp g; g.map = std::max(8.0, std::min(want, std::max(28 * intake / 101325, E.wepMap * intake / b.pCrit * std::pow(rr, 1.6)))); g.hp = b.k * (g.map - b.m0) * (data.type.coupled ? 1 - data.type.drop * clampd((101325 - intake) / (101325 - b.pCrit), 0, 1) : 1) * (1 - E.altLoss * clampd((intake - b.pCrit) / 30000, 0, 1)) * rr; if (data.type.coupled) g.hp *= db.power(ctl.wep, g.map); return g; };
     const Gp lo = gp(E.low), hi = gp(E.high); if (data.type.coupled) blower = 0; else if (!blower && hi.hp > lo.hp + E.switchUpHp && el.bus > 17) blower = 1; else if (blower && (lo.hp > hi.hp || el.bus < 14)) blower = 0; /* a solenoid shifts the blower: no current, no high gear */ const Gp g = blower ? hi : lo;
     double hp = g.hp - E.frictionHp * (1 - clampd((g.map - 9) / 12, 0, 1)) * (0.3 + rr * rr); const double all = cylinders(dt, g.map); const int plugs = !!(ctl.sw & MAGL) + !!(ctl.sw & MAGR); if (hp > 0) hp *= std::max(0.0, all) * (plugs == 1 ? 0.93 : 1) * ((ctl.sw & MIXRICH) ? 0.97 : 1);
     // ---- the shaft: what the engine gives, the starter adds, the oil holds back and the propeller takes
@@ -170,11 +171,11 @@ private:
     if (mot.beta < 0) { mot.was = rpm; mot.beta = Motor::angleFor(rpm > 300 ? hp * HP / (air.rho * n * n * n * D5 * data.type.bite) : 0, J); }
     mot.govern(dt, rpm, data.type.lever ? (ctl.wep ? E.maxRpm : lerpd(1600, data.type.cruiseRpm, clampd(ctl.throttle * 1.4, 0, 1))) : clampd(ctl.rpm, 1200, E.maxRpm), sys.oilP); const double take = Motor::cp(mot.beta, J) * data.type.bite * air.rho * n * n * D5 / (2 * PI) * E.gear; double dw = (tq - take) / data.type.inertia; if (om <= 0.4 && dw < drag / data.type.inertia && el.starterA == 0 && mot.lit < 0.05) dw = -om / dt; /* standing still: compression holds it */
     rpm = clampd(rpm + dw * dt * 60 / (2 * PI), 0, 4200); if (rpm > 3400 && breakable) sys.bearing = std::max(0.0, sys.bearing - (rpm - 3400) / 400 * 0.03 * dt); /* 3,240 is the limit in a dive */
-    if (burnFuel && !dmg.engineDead && mot.lit > 0.5) { double f = std::max(hp, 60.0) * 0.62 * LB / 3600 * dt; int t = fuel[0] >= fuel[1] ? 0 : 1; f = std::min(f, fuel[t]); fuel[t] -= f; mass -= f; if (sys.fuelHole > 0) { const double l = std::min(fuel[t], std::max(0.0, 0.36 - sys.fuelFlow) * 0.72 * dt); fuel[t] -= l; mass -= l; } }
+    if (burnFuel && !dmg.engineDead && mot.lit > 0.5) { double f = (data.type.coupled ? std::max(hp, 50.0) * Db605::LPERHP * 0.74 : std::max(hp, 60.0) * 0.62 * LB) / 3600 * dt; int t = fuel[0] >= fuel[1] ? 0 : 1; f = std::min(f, fuel[t]); fuel[t] -= f; mass -= f; if (sys.fuelHole > 0) { const double l = std::min(fuel[t], std::max(0.0, 0.36 - sys.fuelFlow) * 0.72 * dt); fuel[t] -= l; mass -= l; } }
     const double still = 29.92 * air.p / 101325; out.map = lerpd(still, g.map, dmg.engineDead ? 0 : clampd(rpm / 550, 0, 1)); out.hp = hp; return take * om / HP; // the propeller pulls with what it takes, not with what the engine gives
   }
   double propeller(double hp, double V, double dens) {
-    const auto &P = data.prop; const double n = rpm * data.engine.gear / 60, tip = std::hypot(PI * n * P.diameter, V) / air.a, eff = P.profile * (1 - P.tipLoss * std::pow(std::max(0.0, tip - P.tipM0), 1.5)), A = PI * P.diameter * P.diameter / 4; double T = 0, vi = 0;
+    const auto &P = data.prop; const double n = rpm * data.engine.gear / 60, tip = std::hypot(PI * n * P.diameter, V) / air.a, eff = P.profile * (1 - P.tipLoss * std::pow(std::max(0.0, tip - P.tipM0), 1.5)) * (data.type.slow > 0 ? 1 - data.type.slow * clampd((1.7 - V / std::max(1.0, n * P.diameter)) / 1.0, 0, 1) : 1), A = PI * P.diameter * P.diameter / 4; double T = 0, vi = 0;
     if (hp > 0) { const double pw = hp * HP * eff, k = 2 * dens * A; vi = std::cbrt(pw / k); if (V > 5) vi = std::min(vi, pw / (k * V * V)); for (int i = 0; i < 12; i++) { const double a = V + vi, d = (k * vi * a * a - pw) / (k * (a * a + 2 * vi * a)); vi -= d; if (std::fabs(d) < 1e-5) break; } T = k * vi * (V + vi); const double ts = data.type.thrustTop * std::pow(dens / 1.225, 0.4); T /= std::pow(1 + std::pow(T / ts, 6), 1.0 / 6); }
     else T = 1.25 * hp * HP / std::max(V, 25.0);
     out.thrust = T; out.vi = vi; out.propEff = hp > 1 ? T * V / (hp * HP) : 0; return T;
@@ -215,7 +216,7 @@ public:
 private:
   // Fluids, heat, leaks and fire. Normal coolant 100-110 C, limit 121 C; oil 70-80 C, limit 90 C.
   void systems(double dt) {
-    if (tick % 4 == 0) { el.step(dt * 4, ctl.sw, rpm, (sys.flapMoves ? 5 : 0) + (ctl.fire ? 12 : 0)); Plant::In q{rpm, out.hp, out.map * 3386.39, out.rho, out.V, air.T, air.p, out.gLoad, fuelTotal(), blower == 1, onGround, !dmg.engineDead && fuelTotal() > 0 && mot.lit > 0.3, ctl.sw, el.bus}; sys.step(dt * 4, q); gauges(); }
+    if (tick % 4 == 0) { el.step(dt * 4, ctl.sw, rpm, (sys.flapMoves ? 5 : 0) + (ctl.fire ? 12 : 0)); Plant::In q{rpm, out.hp, out.map * 3386.39, out.rho, out.V, air.T, air.p, out.gLoad, fuelTotal(), blower == 1, onGround, !dmg.engineDead && fuelTotal() > 0 && mot.lit > 0.3, ctl.sw, el.bus}; if (data.type.coupled) db.step(dt * 4, q, sys, ctl.wep); else sys.step(dt * 4, q); gauges(); }
     for (int i = 0; i < 2; i++) dmg.fuelLeak[i] += (dmg.seal[i] - dmg.fuelLeak[i]) * std::min(1.0, dt / 5); // self-sealing rubber swells shut in a few seconds; both are counted in clean bullet holes
     for (int i = 0; i < 2; i++) if (dmg.fuelLeak[i] > 0 && fuel[i] > 0) { const double lv = fuel[i] / (data.fuel / 2), l = std::min(fuel[i], 0.72 * jet(dmg.fuelLeak[i] * HOLE50, 720 * G0 * 0.30 * lv * std::max(0.1, out.gLoad) + 700, 720) * dt); fuel[i] -= l; mass -= l; }
     if (dmg.fire > 0) { dmg.fire = std::min(1.0, dmg.fire + dt * 0.05); for (int w = 0; w < 2; w++) for (int b = 0; b < 4; b++) for (int k = 0; k < 2; k++) frame.hurt(Airframe::wing(w, b, k), dt * 0.010 * dmg.fire); /* fire eats the spar */ if (out.V > 185 && rng.u() < dt * 0.10) dmg.fire = 0; else if (fuelTotal() > 5 && rng.u() < dt * 0.014 * dmg.fire) crashed = Crash::Exploded; }
