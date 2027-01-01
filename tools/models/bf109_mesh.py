@@ -140,11 +140,12 @@ for s in (-1, 1):
     # the plate under the windscreen (Geraeteabdeckung) closes the gap down to the sill
     put('body', 'paint109', [[a0, a4], [[s * .36, sill, HX(199)], [s * .36, sill, HX(297)]]], D(s, .4, 0))
 bars += [[flip_(A1, -1), A1], [flip_(A2, -1), A2]]
+for u in (0, 1): M.tube('frames', 'frame109', [flip_(hood(u, .975), -1), hood(u, 1), hood(u, .975)], .0083, 7) # the two halves of each hoop meet here
 for b_ in bars: M.tube('frames', 'frame109', b_, .0095, 7)
 # ---- cockpit: built round the old place of the eye and moved to the handbook's at the end
 COCK = len(M.p) if hasattr(M, 'p') and isinstance(M.p, list) else None; true_sill = sill; SH = np.array([0, -.033, -.14]); sill = true_sill + .033
 # Places of the gauges: measured in the picture of the handbook part 9A, figure 1, at 1.05 mm to the dot (its big gauges are 80 mm wide). Scales: ranges from its text, divisions (e)
-ck = 'ck'; eye = [.045, .665, 1.17]; zb = .62; BX = lambda q: (q - 572) * .00105; BY = lambda q: .500 - (q - 320) * .00105
+ck = 'ck'; eye = [.065, .665, 1.17]; zb = .62; BX = lambda q: (q - 572) * .00105; BY = lambda q: .500 - (q - 320) * .00105
 def plate(pts, z, mat='rlm66'): c = np.mean(pts, 0); [M.tri(ck, mat, (c[0], c[1], z), (pts[k][0], pts[k][1], z), (pts[k - 1][0], pts[k - 1][1], z), ((0, 0),) * 3) for k in range(len(pts))]
 plate([(BX(a_), BY(b_)) for a_, b_ in ((398, 320), (768, 320), (834, 400), (834, 582), (655, 582), (655, 540), (390, 540), (310, 582), (310, 400))], zb); plate([(BX(a_), BY(b_)) for a_, b_ in ((428, 326), (640, 326), (661, 342), (650, 526), (432, 526), (414, 342))], zb + .006, 'rlm66b')
 put(ck, 'rlm66', [[[BX(572) + .19 * np.cos(t) * r, .495 + .065 * np.sin(t) * r, zb - .03] for t in np.linspace(0, np.pi, 21)] for r in (1, .001)], D(0, 0, 1)); put(ck, 'rlm66', [[[BX(572) + .19 * np.cos(t), .495 + .065 * np.sin(t), z] for t in np.linspace(0, np.pi, 21)] for z in (zb - .03, .44)], D(0, 1, 0))

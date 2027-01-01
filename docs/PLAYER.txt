@@ -1,4 +1,4 @@
-E.S.D.A.C. AI RESEARCH APPLICATION 0.23.0
+E.S.D.A.C. AI RESEARCH APPLICATION 0.24.0
 
 START
 Unzip the whole folder and run ESDAC.exe. Keep ESDAC.pck and ESDAC-land.pck beside it.

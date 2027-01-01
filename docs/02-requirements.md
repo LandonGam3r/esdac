@@ -102,7 +102,8 @@
 | FR-86 | The player chooses the aircraft; each type has its own model, cockpit, guns, engine and sound, and computer pilots can fly it | Must | tools/test_game.sh, test `kurt` |
 | FR-87 | From every cockpit the pilot sees over the nose and through his sight | Must | check in tools/models/bf109_mesh.py |
 | FR-88 | A pilot with slow hands can take off in every aircraft by its own handbook method | Must | test `kurt` |
-| NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground |
+| FR-89 | Streak and flash of a shot start at the muzzle in every view and in clips | Must | tools/test_game.sh (play) |
+| NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground. 0.24.0 sends far fewer triangles there; to be measured on his PC |
 | NFR-5 | All physics under 1 ms a frame with ten aircraft | Must | measured 0.34 ms on the build machine |
 | UP-4 | Old settings files are migrated, newer ones still load, the old file is backed up | Must | game/tools/test_settings.gd |
 | UP-5 | Each version runs from its own folder, so going back is running the old one | Must | docs/PLAYER.txt |

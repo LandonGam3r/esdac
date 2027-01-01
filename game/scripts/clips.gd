@@ -200,7 +200,7 @@ func _aim(s: Dictionary) -> void:
 	eye.global_transform = Transform3D(Basis.looking_at(dir, up), g.world.local(at.x, at.y, at.z)); shot["at"] = at; var th := tan(deg_to_rad(f) / 2.0); march.set_shader_parameter("tan_fov", Vector2(th, th)); march.set_shader_parameter("cam", at); march.set_shader_parameter("view", eye.global_basis.orthonormalized()); air.set_shader_parameter("cam_h", maxf(2.0, at.y))
 	var c: float = g.world.cloud_cover; march.set_shader_parameter("cover", c); air.set_shader_parameter("clouds", c > 0.02); march.set_shader_parameter("drift", g.world.march.get_shader_parameter("drift")); march.set_shader_parameter("frame", drawn)
 	var vel: Vector3 = v if shot.kind != "flyby" else Vector3.ZERO; var o: Vector2 = g.world.origin; var n: int = s.b.size() / 3; tracers.visible_instance_count = n
-	for i in n: var q: Vector3 = s.b[i * 3]; tracers.set_instance_transform(i, Transform3D(Basis(s.b[i * 3 + 1] - vel, Vector3(s.b[i * 3 + 2].x, 0, 0), Vector3.ZERO), Vector3(q.x - o.x, q.y, q.z - o.y)))
+	for i in n: var q: Vector3 = s.b[i * 3]; var t_: Vector3 = s.b[i * 3 + 2]; tracers.set_instance_transform(i, Transform3D(Basis(s.b[i * 3 + 1] - vel, Vector3(t_.x, Effects.streak(s.b[i * 3 + 1], v, vel, t_.x), 0), Vector3.ZERO), Vector3(q.x - o.x, q.y, q.z - o.y)))
 
 ## put the aircraft, smoke and wreckage of that moment in the world
 func _place(s: Dictionary) -> void:

@@ -17,7 +17,7 @@ void fragment() {
 	vec2 n = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y * 2.0); vec3 d = normalize(view * vec3(n * tan_fov, -1.0)); vec4 o = vec4(0.0, 0.0, 1.0, 0.0);
 	float a = (base_h - cam.y) / d.y, b = (top_h - cam.y) / d.y; if (abs(d.y) < 1e-4) { a = cam.y > base_h && cam.y < top_h ? 0.0 : -1.0; b = 30000.0; } float t0 = max(0.0, min(a, b)), t1 = max(a, b); if (cam.y > base_h && cam.y < top_h) { t0 = 0.0; } t1 = min(t1, 46000.0);
 	if (t1 > t0 && t0 < 46000.0) {
-		float j = fract(sin(dot(FRAGCOORD.xy + float(frame % 16) * 3.17, vec2(12.9898, 78.233))) * 43758.5453);
+		ivec2 g4 = ivec2(FRAGCOORD.xy) % 4; int bx = g4.x ^ g4.y; float j = (float(((bx & 1) << 3) | ((g4.y & 1) << 2) | (bx & 2) | (g4.y >> 1)) + 0.5) / 16.0; // sixteen starting points in squares of 4 x 4, which air.gdshader averages away exactly
 		float st = 72.0 / float(steps), t = t0 + st * (22.0 + t0 * 0.016) * j, T = 1.0, sl = 0.0, am = 0.0, wd = 0.0, ww = 0.0; float m = dot(d, sun_dir), ph = mix(hg(m, 0.80), hg(m, -0.18), 0.42) + 0.035 , ph2 = hg(m, 0.35);
 		for (int i = 0; i < steps * 2 && t < t1 && T > 0.012; i++) {
 			vec3 p = cam + d * t; float q = dens(p, t < 14000.0), sz = st * (22.0 + t * 0.016);

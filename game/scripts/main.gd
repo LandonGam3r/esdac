@@ -192,7 +192,7 @@ func see_sky() -> void:
 func apply() -> void: ## put the settings into effect
 	links()
 	var q: int = 0 if safe else clampi(cfg.d.quality, 0, 3); var vp := get_viewport(); vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q < 2 else Viewport.SCREEN_SPACE_AA_DISABLED; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; scale3d = [0.77, 1.0, 1.0, 1.0][q]; vp.scaling_3d_scale = scale3d; relief = 0
-	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true); world.sun.directional_shadow_max_distance = [140.0, 220.0, 380.0, 600.0][q]; world.sun.shadow_blur = 0.7; world.cloud_scale = [0.25, 0.34, 0.5, 0.6][q]; world.march.set_shader_parameter("steps", [30, 40, 56, 72][q]); scenery.tree_range = [2600.0, 3800.0, 5200.0, 7500.0][q]; scenery.layers[1].r = scenery.tree_range
+	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true); world.sun.directional_shadow_max_distance = [140.0, 220.0, 380.0, 600.0][q]; world.sun.shadow_blur = 0.7; world.cloud_scale = [0.25, 0.34, 0.5, 0.6][q]; world.march.set_shader_parameter("steps", [30, 40, 56, 72][q]); scenery.set_range([2600.0, 3800.0, 5200.0, 7500.0][q])
 	weather(); dress(); sim.set_unlimited_ammo(cfg.d.unlimited and not others.on); others.line(); snd.master(cfg.d.volume)
 	if DisplayServer.get_name() != "headless": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if cfg.d.fullscreen else DisplayServer.WINDOW_MODE_MAXIMIZED if test.is_empty() else DisplayServer.WINDOW_MODE_WINDOWED)
 	cfg.save_file(); if test.is_empty(): presence.apply(cfg)
@@ -381,6 +381,7 @@ func resync() -> void:
 		var dm := sim.damage(a.id); a.model.damage(sim.sections(a.id), clampf(dm.fire * 0.6, 0, 1)); a.model.tear(sim.torn(a.id)); a.model.parts["body"].set_instance_shader_parameter("hurt", clampf(dm.hits * 0.012, 0, 0.5))
 	chase = sim.basis(own); over = 0.01 if planes[0].dead else 0.0; arena.over = 0
 
+var frame_dt := 0.0 ## how much flight time this picture adds
 func _process(dt: float) -> void:
 	var real := dt; dt = minf(dt, 0.1); var again := sim.replay_on(); var run := (not paused or others.on) and not (again and halted) and not (mode == "arena" and arena.still and not again); var world_dt := dt * tempo
 	if again and not paused:
@@ -396,6 +397,7 @@ func _process(dt: float) -> void:
 		if parked and (c.throttle > 0.22 or not r.get("on_ground", true)): parked = false; hud.say("Brakes off", 2)
 		sim.set_levers(0, c.throttle, wep, flap, gear, 1.0 if parked else c.brake, c.fire, 3000.0 if wep and not c.own_prop else c.rpm); sim.set_brakes(0, 1.0 if parked else c.brake, 0.0 if parked else c.skew); if not autopilot: sim.set_trim(0, c.trim.x, c.trim.y, c.trim.z)
 		if autopilot and (absf(c.roll) > 0.3 or absf(c.pitch) > 0.3): act("autopilot")
+	frame_dt = world_dt if run else 0.0
 	if run: sim.advance(world_dt)
 	others.tick(dt)
 	r = sim.readings(own); if again and not own_layer and layer_at(r.time) != cutaway: set_layer(layer_at(r.time))
@@ -502,7 +504,7 @@ func camera(dt: float) -> void:
 			fly_at.y = maxf(fly_at.y, sim.ground(fly_at.x, fly_at.z) + 1.7); var d := me - fly_at; cx = fly_at.x; cy = fly_at.y; cz = fly_at.z
 			if d.length() > 0.5: cam.global_basis = Basis.looking_at(d.normalized(), up)
 			want = clampf(rad_to_deg(2 * atan(13.0 / maxf(d.length(), 10))), 9, 62)
-	cy = maxf(cy, sim.ground(cx, cz) + 0.8); cam.fov = lerpf(cam.fov, want, 1.0 - exp(-8.0 * dt)) if view != 2 else want; var moved := world.follow(cam, cx, cy, cz, dt); cam.global_position = world.local(cx, cy, cz); scenery.follow(cx, cz, moved, 3)
+	cy = maxf(cy, sim.ground(cx, cz) + 0.8); cam.fov = lerpf(cam.fov, want, 1.0 - exp(-8.0 * dt)) if view != 2 else want; var moved := world.follow(cam, cx, cy, cz, dt); cam.global_position = world.local(cx, cy, cz); scenery.follow(cx, cy, cz, moved, 3)
 
 func draw_planes(dt: float) -> void:
 	for a in planes:
@@ -550,7 +552,7 @@ func events() -> void:
 		match int(e[i]):
 			0:
 				var four: bool = sim.kind_of(id) == 1; var inside_ := id == own and view == 0 # the guns of the K-4 sit in front of its windscreen: their smoke would drift through the pilot
-				if dist < 2500: fx.flash(at, sim.velocity(id), inside_ and four)
+				if dist < 2500: fx.flash(sim.muzzle(id, int(e[i + 2])), sim.velocity(id), inside_ and four, 1.7 if four and int(e[i + 2]) == 0 else 1.0, frame_dt)
 				if id == own and four: snd.own_gun4(view == 0, int(e[i + 2]) == 0)
 				elif id == own and int(e[i + 2]) % 2 == 0: snd.own_gun(view == 0)
 				elif id != own and dist < 1200 and int(e[i + 2]) == 0: snd.other_gun(dist, four)
@@ -610,12 +612,12 @@ func performance(real: float) -> void:
 	elif fast > 25 and s < scale3d: vp.scaling_3d_scale = minf(scale3d, s + 0.07); fast = 0
 
 func cut_back() -> void:
-	var k: float = [1.0, 0.7, 0.5, 0.35][relief]; var q: int = clampi(cfg.d.quality, 0, 3); scenery.tree_range = maxf(1800, [2600.0, 3800.0, 5200.0, 7500.0][q] * k); scenery.layers[1].r = scenery.tree_range; world.ease = [1.0, 0.9, 0.8, 0.7][relief]; world.march.set_shader_parameter("steps", maxi(20, int([30, 40, 56, 72][q] * k)))
+	var k: float = [1.0, 0.7, 0.5, 0.35][relief]; var q: int = clampi(cfg.d.quality, 0, 3); scenery.set_range(maxf(1800, [2600.0, 3800.0, 5200.0, 7500.0][q] * k)); world.ease = [1.0, 0.9, 0.8, 0.7][relief]; world.march.set_shader_parameter("steps", maxi(20, int([30, 40, 56, 72][q] * k)))
 
 func write_log() -> void:
 	if frames.size() < 30: return
 	var a := frames.duplicate(); a.sort(); var sum := 0.0; for x in a: sum += x
-	note("%s view %d quality %d relief %d scale %.2f window %s | average %.1f ms, middle %.1f, slowest 1%% %.1f, worst %.1f | height %d m, aircraft %d, sound gaps %d, graphics memory %d MB, usual: picture %.1f ms, clouds %.1f ms, rudder help %s, slowest: card %.1f ms, processor %.1f ms, clips %d at %.1f ms" % [mode, view, cfg.d.quality, relief, get_viewport().scaling_3d_scale, get_window().size, sum / a.size(), a[a.size() / 2], a[int(a.size() * 0.99)], a[-1], roundi(r.agl), planes.size(), snd.starved, vram(), card_ms, clouds_ms, cfg.d.assist, gpu, cpu, clips.made, clips.cost]); frames.clear(); log_t = 0
+	note("%s view %d quality %d relief %d scale %.2f window %s | average %.1f ms, middle %.1f, slowest 1%% %.1f, worst %.1f | height %d m, aircraft %d, sound gaps %d, graphics memory %d MB, usual: picture %.1f ms, clouds %.1f ms, rudder help %s, slowest: card %.1f ms, processor %.1f ms, clips %d at %.1f ms, triangles %.1f + %.1f million in the shadows" % [mode, view, cfg.d.quality, relief, get_viewport().scaling_3d_scale, get_window().size, sum / a.size(), a[a.size() / 2], a[int(a.size() * 0.99)], a[-1], roundi(r.agl), planes.size(), snd.starved, vram(), card_ms, clouds_ms, cfg.d.assist, gpu, cpu, clips.made, clips.cost, tri_(Viewport.RENDER_INFO_TYPE_VISIBLE), tri_(Viewport.RENDER_INFO_TYPE_SHADOW)]); frames.clear(); log_t = 0
 
 func vram() -> int: return int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576)
 
@@ -693,6 +695,11 @@ func one_test() -> void:
 	if draw: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg(test.shot, 0.93)
 	if test.has("clipshot"): clips.vp.get_texture().get_image().save_png(test.clipshot)
 	for i in (120 if test.has("clips") and not test.has("clipshot") else 0): await get_tree().process_frame
+	if test.has("count"): # how much the picture asks of the graphics card: triangles, separate things, draw calls; seen and in the shadow map
+		var o := []; for t_ in [Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_TYPE_SHADOW]: for i_ in [Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME, Viewport.RENDER_INFO_OBJECTS_IN_FRAME, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME]: o.append(get_viewport().get_render_info(t_, i_))
+		print("TEST count triangles %d objects %d calls %d | shadow triangles %d objects %d calls %d" % o)
 	print("TEST mode=%s alt=%.0f agl=%.1f ias=%.1f g=%.2f crashed=%d kills=%d hits=%d/%d left=%d planes=%d wreck=%d" % [mode, r.alt, r.agl, r.ias, r.g, r.crashed, kills, my_hits, my_shots, enemies_left, planes.size(), fx.wreck.size()])
 
 func _key(k: Key, on: bool) -> InputEventKey: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = on; return e
+
+func tri_(t: int) -> float: return get_viewport().get_render_info(t, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME) / 1e6 ## millions of triangles in the last picture

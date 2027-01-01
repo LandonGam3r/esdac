@@ -26,6 +26,7 @@ func run() -> void:
 	g.act("replay"); ok(g.sim.replay_on() and g.bar.visible, "replay of %.0f s" % n); g.follow(1); g.replay_to(n * 0.3); await frames(4); g.halted = true; g.replay_to(n); var far := 0.0
 	for i in 4: var p: PackedFloat64Array = g.sim.position(i); for k in 3: far = maxf(far, absf(p[k] - end[i][k]))
 	ok(far < 1e-4, "at its end everybody is where he was (%.6f m)" % far); g.act("replay"); ok(not g.sim.replay_on() and g.own == 1, "closed again")
+	g.sim.place(1, 9000, 4000, 9000, 150, 0, 0, false) # whole and away from the others: in some fights he lay on the ground by now, and a wreck has no track and no spare power
 	g.map.toggle(); for i in 100: g.sim.advance(0.1); await process_frame
 	ok(g.map.trail.size() > 10 and g.map.track().size() == g.map.trail.size() + 1, "the track on the map is one line: %d points, and the aircraft once" % g.map.trail.size()); g.map.toggle()
 	# the sums

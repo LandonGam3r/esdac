@@ -24,4 +24,10 @@ func _initialize() -> void:
 	g.start("fight"); g.sim.set_ai(0, true, 0.9); g.planes[0]["auto"] = 1; ok(g.crew.size() == 3, "every pilot in the fight comes from the squadron: %s" % g.introduce(g.crew.values()[-1])); for i in 60 * 150: await process_frame
 	var e: Dictionary = g.presence.errs; print("     " + g.presence.report()); ok(e.ahead[2] >= 1 and e.ahead[1] < e.plain[1] * 1.2, "looking ahead is checked and useful"); ok(g.presence.shown.has("details"), "a page is ready: %s / %s" % [g.presence.shown.get("details"), g.presence.shown.get("state")])
 	await press(KEY_F5); g.replay_to(1.0); await frames(120); ok(g.planes.all(func(p: Dictionary) -> bool: return p.model.visible and not p.dead), "at the start of the replay everyone is alive again"); await press(KEY_ESCAPE); ok(g.menu.visible and not g.sim.replay_on(), "Esc goes to the menu")
+	var v := Vector3(0, 0, -900); var gun := Vector3(0, 0, -160); ok(is_equal_approx(Effects.streak(v, gun, gun, 0.01), 0.01) and is_equal_approx(Effects.streak(v, gun, gun, 1.0), 0.022) and is_equal_approx(Effects.streak(v, gun, Vector3.ZERO, 0.01) * 900.0, 7.4), "a tracer's streak never reaches back past its barrel")
+	var S: Scenery = g.scenery; var big := 0; var small_ := 0; for kind in 2: big += g.sim.scatter(0.0, -15360.0, 1024.0, 8.5, kind).size() / 16
+	for kind in 2: for i in 256: small_ += g.sim.scatter((i % 16) * 64.0, -15360.0 + (i / 16) * 64.0, 64.0, 8.5, kind).size() / 16
+	ok(big > 1000 and big == small_, "every tree stands in one square only, whatever the size of the squares: %d and %d" % [big, small_])
+	var gap := false; for i in range(1, S.layers.size()): if not S.layers[i].has("hedge"): gap = gap or S.layers[i].lo != (S.layers[i - 1].r if not S.layers[i - 1].has("hedge") else S.layers[i - 2].r)
+	ok(not gap, "the bands of distance follow each other without a gap")
 	print("play: %d failed" % bad); quit(1 if bad else 0)

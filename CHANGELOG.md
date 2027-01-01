@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.24.0 (2027-01-01)
+After Landon's second flights in the Bf 109 K-4. The flying of both aircraft is unchanged.
+- **Guns fire from their barrels.** The glowing streak behind a tracer was always 16 m long, also just after the shot, so it ran back through the cockpit. It now never reaches back past the muzzle, in both aircraft and in live clips. The flash sits at the barrel in the picture itself and lasts a little longer; the 30 mm cannon's is larger.
+- **The K-4's sight ring stands over the middle of its glass.** The pilot's eye was 2 cm left of it.
+- **Woods cost a fraction.** Each tree within 1.5 km went to the graphics card in up to three forms and was thrown away there. Each form is now sent only for its own band of distance. Low over a large wood: 31 million triangles a picture became 4 million, with the same view. Very likely the cause of the slow pictures near the ground; to be confirmed with the flight log.
+- **Clouds without the pattern of dots,** and a lighter ground (random numbers looked up instead of worked out).
+- **The K-4's skin has relief:** rivets, joints and slightly uneven plate catch the light, and paint is worn where people walk.
+- No more speckles on the bars of its windscreen, no thin dashed lines on the sea.
+- The flight log now says how many triangles each picture had.
+
 ## 0.23.0 (2027-01-01)
 Everything here is about the Bf 109 K-4, after Landon's first flights in it. The P-51 flies exactly as before, proven bit for bit.
 - **The sight is free.** The side view we had traced is a sketch and makes the body 17% too deep and the hood too flat; the cowl stood 2 cm above the pilot's eye. Body, windscreen, hood, firewall and seat now follow the handbook's own fuselage drawing (part 1, figure 1). The cowl is 12 cm below his eye.

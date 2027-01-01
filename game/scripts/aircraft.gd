@@ -90,6 +90,7 @@ func _setup4(player: bool, nose: Color) -> void:
 	for i in whole.get_surface_count(): if not whole.surface_get_name(i) in ["bay", "dark"]: alone.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, whole.surface_get_arrays(i)); alone.surface_set_name(alone.get_surface_count() - 1, whole.surface_get_name(i)); alone.surface_set_material(alone.get_surface_count() - 1, mats().get(whole.surface_get_name(i)))
 	body_.mesh = alone
 	for p in ["slatL", "slatR"]: parts[p].set_meta("rest", parts[p].position)
+	if parts.has("frames"): parts.frames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # bars of 2 cm are thinner than the shadow map can hold: they only speckle themselves
 	if player: _cockpit()
 
 func _cockpit4() -> void:

@@ -51,7 +51,7 @@ func setup(s: FlightSim) -> void:
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	# land
 	land = ShaderMaterial.new(); land.shader = load("res://shaders/terrain.gdshader")
-	var par := {"height_tex": _tex(Image.create_from_data(N, N, false, Image.FORMAT_RF, hs.to_byte_array()), false), "normal_tex": _tex(Image.create_from_data(N, N, false, Image.FORMAT_RG8, bytes("normal.bin")), true), "cover_tex": _tex(Image.create_from_data(N, N, false, Image.FORMAT_RGBA8, cover), true), "line_tex": _tex(Image.create_from_data(4096, 4096, false, Image.FORMAT_RG8, lines), true), "airfield": load("res://world/airfield.png"), "grass_tex": load("res://textures/ground037_alb_ht.png"), "grass_nrm": load("res://textures/ground037_nrm_rgh.png"), "rock_tex": load("res://textures/rock023_alb_ht.png"), "cloudmap": cm, "half_size": HALF, "map_size": N * CELL, "grid_n": float(GRID), "sun_dir": sun_dir}
+	var par := {"region_tex": _regions(), "noise_tex": _noise(), "height_tex": _tex(Image.create_from_data(N, N, false, Image.FORMAT_RF, hs.to_byte_array()), false), "normal_tex": _tex(Image.create_from_data(N, N, false, Image.FORMAT_RG8, bytes("normal.bin")), true), "cover_tex": _tex(Image.create_from_data(N, N, false, Image.FORMAT_RGBA8, cover), true), "line_tex": _tex(Image.create_from_data(4096, 4096, false, Image.FORMAT_RG8, lines), true), "airfield": load("res://world/airfield.png"), "grass_tex": load("res://textures/ground037_alb_ht.png"), "grass_nrm": load("res://textures/ground037_nrm_rgh.png"), "rock_tex": load("res://textures/rock023_alb_ht.png"), "cloudmap": cm, "half_size": HALF, "map_size": N * CELL, "grid_n": float(GRID), "sun_dir": sun_dir}
 	for k in par: land.set_shader_parameter(k, par[k])
 	var gm := _grid()
 	for l in LEVELS + 1:
@@ -103,3 +103,15 @@ func follow(cam: Camera3D, cx: float, cy: float, cz: float, dt: float) -> bool:
 	air.set_shader_parameter("cam_h", maxf(2.0, cy)); var vs := cam.get_viewport().get_visible_rect().size; var px := Vector2(cam.get_viewport().size) if cam.get_viewport() is SubViewport else Vector2(DisplayServer.window_get_size()); var cs := Vector2i((px * cloud_scale * ease * minf(1.0, cam.get_viewport().scaling_3d_scale * 1.15)).max(Vector2(64, 36))) # no finer than the picture they are laid over; if cloud_vp.size != cs: cloud_vp.size = cs
 	air.set_shader_parameter("cloud_px", Vector2(1.0 / cs.x, 1.0 / cs.y)); var th := tan(deg_to_rad(cam.fov) / 2.0); march.set_shader_parameter("tan_fov", Vector2(th * vs.x / vs.y, th)); march.set_shader_parameter("cam", Vector3(cx, cy, cz)); march.set_shader_parameter("view", cam.global_basis.orthonormalized()); march.set_shader_parameter("drift", drift); march.set_shader_parameter("frame", _frame)
 	return moved
+
+## the same whole-number sums as fhash in native/core/fields.hpp
+static func _fhash(x: int, y: int, k: int) -> int: var h := ((x & 0xffffffff) * 374761393 + (y & 0xffffffff) * 668265263 + k * 1274126177) & 0xffffffff; h = ((h ^ (h >> 13)) * 1103515245) & 0xffffffff; h = ((h ^ (h >> 15)) * 2246822519) & 0xffffffff; return h ^ (h >> 16)
+static func _f01(x: int, y: int, k: int) -> float: return float(_fhash(x, y, k) >> 8) / 16777216.0
+static func _regions() -> ImageTexture:
+	var d := PackedFloat32Array(); d.resize(64 * 128 * 4)
+	for j in 64:
+		for i in 64: var x := i - 32; var y := j - 32; var o := (j * 64 + i) * 4; var u := ((j + 64) * 64 + i) * 4; var a := _f01(x, y, 3) * 1.5708; d[o] = (x + 0.15 + 0.7 * _f01(x, y, 1)) * 1150.0; d[o + 1] = (y + 0.15 + 0.7 * _f01(x, y, 2)) * 1150.0; d[o + 2] = cos(a); d[o + 3] = sin(a); d[u] = 250.0 + 170.0 * _f01(x, y, 4); d[u + 1] = 170.0 + 120.0 * _f01(x, y, 5)
+	return ImageTexture.create_from_image(Image.create_from_data(64, 128, false, Image.FORMAT_RGBAF, d.to_byte_array()))
+static func _noise() -> ImageTexture:
+	var d := PackedFloat32Array(); d.resize(65536); for i in 65536: d[i] = _f01(i & 255, i >> 8, 9)
+	return ImageTexture.create_from_image(Image.create_from_data(256, 256, false, Image.FORMAT_RF, d.to_byte_array()))

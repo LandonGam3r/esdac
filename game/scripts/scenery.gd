@@ -5,18 +5,25 @@ var layers := [] ## each: size, spacing, radius, meshes, chunks
 var mats := {}
 var tree_range := 5200.0
 var _q := []
-const NEAR := 330.0
-const MID := 1250.0
+## Five forms of the same tree, each for one band of distance from the eye, in metres. A square of land is only given to the card when its band can be in it:
+## throwing trees away in the shader still costs all their triangles, which made woods slow at any resolution (flight log of 0.10 to 0.23).
+const BAND := [150.0, 420.0, 900.0, 1700.0]
+const HEDGE := 420.0
 
 func setup(world: GameWorld) -> void:
-	w = world; var sh: Shader = load("res://shaders/tree.gdshader"); var tx := load("res://textures/leaves.png"); var cm = w.land.get_shader_parameter("cloudmap")
-	for k in [["leaf_near", 0, 0.0, NEAR], ["bark_near", 1, 0.0, NEAR], ["leaf_mid", 0, NEAR, MID], ["bark_mid", 1, NEAR, MID], ["crown", 2, MID, 1e6], ["bush", 0, 0.0, 420.0]]:
-		var m := ShaderMaterial.new(); m.shader = sh; for p in {"leaves": tx, "cloudmap": cm, "kind": k[1], "lo": k[2], "hi": k[3], "sun_dir": w.sun_dir}.keys(): m.set_shader_parameter(p, {"leaves": tx, "cloudmap": cm, "kind": k[1], "lo": k[2], "hi": k[3], "sun_dir": w.sun_dir}[p])
+	w = world; var sh: Shader = load("res://shaders/tree.gdshader"); var cm = w.land.get_shader_parameter("cloudmap")
+	for k in [["leaf_near", 0, 0.0, BAND[0]], ["bark_near", 1, 0.0, BAND[0]], ["leaf_mid", 0, BAND[0], BAND[1]], ["bark_mid", 1, BAND[0], BAND[1]], ["leaf_lite", 0, BAND[1], BAND[2]], ["bark_lite", 1, BAND[1], BAND[2]], ["crown_far", 2, BAND[2], BAND[3]], ["crown_dome", 2, BAND[3], 1e6], ["bush", 0, 0.0, HEDGE]]:
+		var m := ShaderMaterial.new(); m.shader = sh; var v := {"leaves": load("res://textures/leaves.png"), "cloudmap": cm, "kind": k[1], "lo": k[2], "hi": k[3], "sun_dir": w.sun_dir}
+		for p in v: m.set_shader_parameter(p, v[p])
 		mats[k[0]] = m
-	layers = [ {"size": 256.0, "sp": 8.5, "r": MID + 120.0, "m": [[_tree("oak", "near"), _tree("oak", "mid")], [_tree("ash", "near"), _tree("ash", "mid")]], "c": {}, "shadow": true}, {"size": 1024.0, "sp": 11.5, "r": tree_range, "m": [[_tree("oak", "far")], [_tree("ash", "far")]], "c": {}, "shadow": false}, {"size": 128.0, "sp": 0.0, "r": 460.0, "m": [[_bush()]], "c": {}, "shadow": true, "hedge": true} ]
+	var two := func(lod: String) -> Array: return [_tree("oak", lod), _tree("ash", lod)]
+	layers = [ {"size": 64.0, "sp": 8.5, "lo": 0.0, "r": BAND[0], "m": two.call("near"), "c": {}, "shadow": true}, {"size": 64.0, "sp": 0.0, "lo": 0.0, "r": HEDGE, "m": [_bush()], "c": {}, "shadow": true, "hedge": true}, {"size": 128.0, "sp": 8.5, "lo": BAND[0], "r": BAND[1], "m": two.call("mid"), "c": {}, "shadow": true},
+		{"size": 256.0, "sp": 8.5, "lo": BAND[1], "r": BAND[2], "m": [_lite("oak"), _lite("ash")], "c": {}, "shadow": false}, {"size": 512.0, "sp": 11.5, "lo": BAND[2], "r": BAND[3], "m": two.call("far"), "c": {}, "shadow": false}, {"size": 1024.0, "sp": 11.5, "lo": BAND[3], "r": tree_range, "m": [_dome("oak"), _dome("ash")], "c": {}, "shadow": false} ]
 	_villages(); _airfield()
 
-func follow(cx: float, cz: float, moved: bool, budget: int) -> void:
+func set_range(r: float) -> void: tree_range = r; if layers: layers[-1].r = r; layers[-2].r = minf(r, BAND[3])
+
+func follow(cx: float, cy: float, cz: float, moved: bool, budget: int) -> void:
 	for k in mats: var m: ShaderMaterial = mats[k]; m.set_shader_parameter("world_origin", w.origin); m.set_shader_parameter("cloud_drift", w.land.get_shader_parameter("cloud_drift")); m.set_shader_parameter("t_sea", w.time); m.set_shader_parameter("cloud_cover", w.cloud_cover)
 	for L in layers:
 		if moved: for k in L.c: for n in L.c[k]: n.position = w.local(k.x * L.size, 0, k.y * L.size)
@@ -24,19 +31,45 @@ func follow(cx: float, cz: float, moved: bool, budget: int) -> void:
 		for k in L.c.keys():
 			var d := _dist(k, L.size, cx, cz)
 			if d > L.r + L.size: for q in L.c[k]: q.queue_free(); L.c.erase(k)
+		for k in L.c: # a square shows when its nearest and furthest corner say that the band can lie in it
+			for q in L.c[k]: var y0: float = q.get_meta("y0"); var y1: float = q.get_meta("y1"); var up := maxf(0.0, maxf(cy - y1, y0 - cy)); var fu := maxf(absf(cy - y0), absf(cy - y1)); var d := _dist(k, L.size, cx, cz); var e := Vector2(absf(cx - (k.x + 0.5) * L.size) + L.size / 2, absf(cz - (k.y + 0.5) * L.size) + L.size / 2).length(); q.visible = Vector2(d, up).length() < L.r and Vector2(e, fu).length() >= L.lo
 		for rr in n + 1:
 			for j in range(cj - rr, cj + rr + 1):
 				for i in (range(ci - rr, ci + rr + 1) if absi(j - cj) == rr else [ci - rr, ci + rr]):
-					var k := Vector2i(i, j); if L.c.has(k) or _dist(k, L.size, cx, cz) > L.r: continue
+					var k := Vector2i(i, j); if L.c.has(k) or _dist(k, L.size, cx, cz) > L.r + (40.0 if L.size < 200 else 0.0): continue
 					L.c[k] = _chunk(L, k); made += 1; if made >= budget: break
 				if made >= budget: break
 			if made >= budget: break
 
 func _tree(kind: String, lod: String) -> Mesh:
-	var m: Mesh = load("res://models/trees_%s_%s.res" % [kind, lod]).duplicate()
-	for i in m.get_surface_count():
-		var n: String = m.surface_get_name(i); m.surface_set_material(i, mats["crown"] if n == "crown" else mats[n + "_" + lod])
+	var m: Mesh = load("res://models/trees_%s_%s.res" % [kind, lod]).duplicate(); for i in m.get_surface_count(): m.surface_set_material(i, mats[m.surface_get_name(i) + "_" + lod])
 	return m
+
+## for the middle distance: half of the twigs, each larger, on a plain stem of three sides. 46 triangles where the mid form has 248
+func _lite(kind: String) -> Mesh:
+	var src: Mesh = load("res://models/trees_%s_mid.res" % kind); var m := ArrayMesh.new()
+	for i in src.get_surface_count():
+		var a := src.surface_get_arrays(i); var o := []; o.resize(Mesh.ARRAY_MAX); var v := PackedVector3Array(); var nn := PackedVector3Array(); var uv := PackedVector2Array(); var c := PackedColorArray(); var ix := PackedInt32Array(); var leaf: bool = src.surface_get_name(i) == "leaf"
+		if leaf:
+			for q in range(0, a[0].size() / 4, 2):
+				var mid := Vector3.ZERO; for k in 4: mid += a[0][q * 4 + k] * 0.25
+				for k in 4: v.append(mid + (a[0][q * 4 + k] - mid) * 1.42); nn.append(a[Mesh.ARRAY_NORMAL][q * 4 + k]); uv.append(a[Mesh.ARRAY_TEX_UV][q * 4 + k]); c.append(a[Mesh.ARRAY_COLOR][q * 4 + k])
+				var s := v.size() - 4; ix.append_array([s + 2, s + 1, s, s + 3, s + 2, s])
+		else:
+			for k in 6: var t := TAU * (k % 3) / 3.0; var up := k > 2; v.append(Vector3(cos(t), 0, sin(t)) * (0.010 if up else 0.026) + Vector3(0, 0.62 if up else 0.0, 0)); nn.append(Vector3(cos(t), 0, sin(t))); uv.append(Vector2(k % 3, int(up))); c.append(Color(0.8, 0.8, 0.8))
+			for k in 3: var l := (k + 1) % 3; ix.append_array([k, l, k + 3, l, l + 3, k + 3])
+		o[Mesh.ARRAY_VERTEX] = v; o[Mesh.ARRAY_NORMAL] = nn; o[Mesh.ARRAY_TEX_UV] = uv; o[Mesh.ARRAY_COLOR] = c; o[Mesh.ARRAY_INDEX] = ix; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o); m.surface_set_material(m.get_surface_count() - 1, mats["leaf_lite" if leaf else "bark_lite"])
+	return m
+
+## far away a tree is a few dots high: a crown of 15 triangles
+func _dome(kind: String) -> Mesh:
+	var src: Mesh = load("res://models/trees_%s_far.res" % kind); var a := src.surface_get_arrays(0); var box := src.get_aabb(); var mid := box.get_center(); var o := []; o.resize(Mesh.ARRAY_MAX); var v := PackedVector3Array(); var nn := PackedVector3Array(); var uv := PackedVector2Array(); var c := PackedColorArray(); var ix := PackedInt32Array()
+	for k in 11:
+		var t := TAU * (k % 5 + 0.5 * int(k > 4)) / 5.0; var d := Vector3(cos(t) * 0.80, -0.75, sin(t) * 0.80) if k < 5 else Vector3(cos(t), 0.25, sin(t)) if k < 10 else Vector3(0, 1, 0); v.append(mid + d * box.size * 0.5); nn.append(d.normalized()); uv.append(Vector2.ZERO)
+		var best := 0; for q in a[0].size(): if a[0][q].distance_to(v[k]) < a[0][best].distance_to(v[k]): best = q
+		c.append(a[Mesh.ARRAY_COLOR][best])
+	for k in 5: var l := (k + 1) % 5; ix.append_array([k, l, k + 5, l, l + 5, k + 5, k + 5, l + 5, 10])
+	o[Mesh.ARRAY_VERTEX] = v; o[Mesh.ARRAY_NORMAL] = nn; o[Mesh.ARRAY_TEX_UV] = uv; o[Mesh.ARRAY_COLOR] = c; o[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o); m.surface_set_material(0, mats["crown_dome"]); return m
 
 ## a bush is the leafy part of a tree without its trunk, squashed by the hedge transform
 func _bush() -> Mesh:
@@ -56,11 +89,10 @@ func _chunk(L: Dictionary, k: Vector2i) -> Array:
 	for kind in L.m.size():
 		var b := w.sim.hedges(k.x * L.size, k.y * L.size, L.size) if L.has("hedge") else w.sim.scatter(k.x * L.size, k.y * L.size, L.size, L.sp, kind)
 		if b.is_empty(): continue
-		for mi in L.m[kind].size():
-			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = L.m[kind][mi]; mm.instance_count = b.size() / 16; mm.buffer = b
-			var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.position = w.local(k.x * L.size, 0, k.y * L.size); n.custom_aabb = AABB(Vector3(-20, -10, -20), Vector3(L.size + 40, 420, L.size + 40)); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if L.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if L.shadow and not L.has("hedge"): n.visibility_range_begin = 0.0 if mi == 0 else maxf(0.0, NEAR - L.size); n.visibility_range_end = (NEAR + L.size) if mi == 0 else (MID + L.size)
-			add_child(n); out.append(n)
+		var y0 := 1e9; var y1 := -1e9; for i in range(7, b.size(), 16): y0 = minf(y0, b[i]); y1 = maxf(y1, b[i])
+		y0 -= 1.0; y1 += 24.0; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = L.m[kind]; mm.instance_count = b.size() / 16; mm.buffer = b
+		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.position = w.local(k.x * L.size, 0, k.y * L.size); n.custom_aabb = AABB(Vector3(-12, y0, -12), Vector3(L.size + 24, y1 - y0, L.size + 24)); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if L.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.set_meta("y0", y0); n.set_meta("y1", y1); n.visible = false; add_child(n); out.append(n)
 	return out
 
 func build_mat() -> StandardMaterial3D:

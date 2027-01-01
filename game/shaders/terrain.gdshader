@@ -13,11 +13,12 @@ void vertex() {
 	wp = org + g * cell; wh = ht(wp); VERTEX = vec3(wp.x - world_origin.x, max(wh, 0.0), wp.y - world_origin.y);
 }
 const float GM = 0.2600;
-float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); ivec2 c = ivec2(i); return mix(mix(f01(fhash(c.x, c.y, 9u)), f01(fhash(c.x + 1, c.y, 9u)), f.x), mix(f01(fhash(c.x, c.y + 1, 9u)), f01(fhash(c.x + 1, c.y + 1, 9u)), f.x), f.y); }
+uniform sampler2D noise_tex : filter_linear, repeat_enable; // 256 x 256 random numbers: one look-up in place of four sums, the same smooth noise
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); return textureLod(noise_tex, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r; }
 float edge(float d, float w, float px) { return 1.0 - smoothstep(w - px * 0.5, w + px * 0.5, d); }
 float cloud_shadow(vec2 w, float h) { vec2 s = w + sun_dir.xz / max(sun_dir.y, 0.1) * (cloud_base + 250.0 - h); vec4 c = textureLod(cloudmap, (s + cloud_drift) / 26000.0, 1.0); return smoothstep(1.0 - cloud_cover + 0.02, 1.0 - cloud_cover + 0.13, c.r); }
 void fragment() {
-	if (wp.x > hole.x && wp.x < hole.z && wp.y > hole.y && wp.y < hole.w) discard;
+	vec2 lap = min(fwidth(wp) * 1.5, vec2(cell)); if (wp.x > hole.x + lap.x && wp.x < hole.z - lap.x && wp.y > hole.y + lap.y && wp.y < hole.w - lap.y) discard; // the rings of land overlap by a dot, so that no light shows between them
 	vec2 uv = (wp + half_size + 10.0) / map_size; float dist = length(VERTEX); vec2 dx = dFdx(wp), dy = dFdy(wp); float px = clamp(sqrt(abs(dx.x * dy.y - dx.y * dy.x)) + 0.02, 0.02, 400.0), pm = max(length(dx), length(dy));
 	float sh = cloud_shadow(wp, max(wh, 0.0)), light = mix(1.0, 0.34, sh); vec3 n; vec3 col; float rough = 0.93, spec = 0.25, ao = 1.0;
 	if (wh <= 0.02) { // sea: small waves near, a rougher average far away

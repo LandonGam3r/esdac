@@ -27,9 +27,13 @@ func puff(p: Vector3, v: Vector3, s0: float, s1: float, life: float, c: Color, g
 
 func rv(s: float) -> Vector3: return Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * s
 
-func flash(p: Vector3, v: Vector3, from_inside := false) -> void:
-	if from_inside: puff(p, v, 0.05, 0.13, 0.025, Color(1, 0.8, 0.5, 0.7), 9.0); return
-	puff(p, v, 0.10, 0.28, 0.035, Color(1, 0.8, 0.5, 0.9), 14.0); if rng.randf() < 0.4: puff(p, v * 0.55, 0.12, 0.9, 0.5, Color(0.55, 0.55, 0.55, 0.10))
+## p: the muzzle as it stands in this picture, dt: how long the picture lasts (the puff is born at its end), big: a cannon
+func flash(p: Vector3, v: Vector3, from_inside := false, big := 1.0, dt := 0.0) -> void:
+	if from_inside: puff(p, v, 0.06 * big, 0.17 * big, 0.045, Color(1, 0.8, 0.5, 0.75), 11.0, 0.0, dt); return
+	puff(p, v, 0.10 * big, 0.28 * big, 0.045, Color(1, 0.8, 0.5, 0.9), 14.0, 0.0, dt); if rng.randf() < 0.4: puff(p, v * 0.55, 0.12, 0.9, 0.5, Color(0.55, 0.55, 0.55, 0.10), 0.0, 0.0, dt)
+
+## how long a tracer's streak may be, in seconds: what the eye keeps, but never further back than the barrel that it left
+static func streak(v: Vector3, gun: Vector3, cam_: Vector3, age: float) -> float: return minf(0.022, maxf(age, 0.0) * v.distance_to(gun) / maxf(v.distance_to(cam_), 1.0))
 
 func hit(p: Vector3, v: Vector3) -> void:
 	puff(p, v, 0.12, 0.5, 0.07, Color(1, 0.9, 0.6, 1), 16.0); for i in 2: puff(p, v * 0.7 + rv(5), 0.12, 1.3, 0.8, Color(0.32, 0.32, 0.31, 0.35))
@@ -61,7 +65,7 @@ func throw(n: Node3D, xf: Basis, p: Vector3, v: Vector3, smoking: bool) -> void:
 
 func update(dt: float, cam_vel: Vector3) -> void:
 	now += dt; pm.set_shader_parameter("now", now); pm.set_shader_parameter("world_origin", w.origin); var b := w.sim.bullets(true); var n := mini(b.size() / 3, 600); tracers.visible_instance_count = n
-	for i in n: var p := b[i * 3]; tracers.set_instance_transform(i, Transform3D(Basis(b[i * 3 + 1] - cam_vel, Vector3(b[i * 3 + 2].x, 0, 0), Vector3.ZERO), Vector3(p.x - w.origin.x, p.y, p.z - w.origin.y)))
+	for i in n: var p := b[i * 3]; var q := b[i * 3 + 2]; tracers.set_instance_transform(i, Transform3D(Basis(b[i * 3 + 1] - cam_vel, Vector3(q.x, streak(b[i * 3 + 1], w.sim.velocity(int(q.y)) if q.y >= 0 else Vector3.ZERO, cam_vel, q.x), 0), Vector3.ZERO), Vector3(p.x - w.origin.x, p.y, p.z - w.origin.y)))
 	for k in range(wreck.size() - 1, -1, -1):
 		var o: Array = wreck[k]; var v: Vector3 = o[2]; v.y -= 9.81 * dt; v -= v * minf(0.9, v.length() * 0.0042 * dt); o[2] = v; o[1] += v * dt; o[6] += dt; o[0].rotate(o[3], o[4] * dt); o[0].position = w.local(o[1].x, o[1].y, o[1].z)
 		if o[5] and o[6] < 6: trail(o[7], "s", o[1], v * 0.2, 5.0, func(q: Vector3, u: Vector3) -> void: puff(q, u, 0.4, 3.0, 3.0, Color(0.06, 0.055, 0.05, 0.5), 3.0 if o[6] < 2 else 0.0))
