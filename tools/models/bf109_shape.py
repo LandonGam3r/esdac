@@ -2,10 +2,17 @@
 Side view: traced from the factory drawing in the parts list BF 109 G, page 308 (scan 340), scale from the length 8.94 m (Messerschmitt IV/43/42). Wing: parts list page 208 and data/bf109k4.js.
 K-4 against that G-2: no mast, wider bulges, clear hood with one frame, taller tail, retracted tail wheel. Estimates (e): widths, section shapes, tall tail, hood."""
 import sys, json, numpy as np
-S = .005265; PX = lambda x: (x - 100) * S - 2.60; PY = lambda y: (301 - y) * S
-# along the body, in pixels of the straightened drawing: x, top, bottom | half width in metres (e), squareness above and below (e)
-BODY = [(197, 218, 374, .405, 2.0, 2.0), (250, 203, 388, .412, 2.05, 2.1), (300, 193, 398, .418, 2.1, 2.2), (348, 187, 408, .42, 2.15, 2.3), (420, 178, 416, .42, 2.2, 2.4), (500, 173, 419, .42, 2.3, 2.5), (578, 171, 420, .42, 2.4, 2.5), (670, 171, 419, .42, 2.5, 2.5),
-        (735, 200, 416, .42, 2.6, 2.5), (800, 200, 413, .418, 2.6, 2.5), (880, 200, 409, .41, 2.5, 2.5), (925, 176, 405, .40, 2.2, 2.45), (966, 149, 402, .385, 2.0, 2.4), (1050, 152, 394, .35, 2.0, 2.3), (1150, 158, 381, .30, 2.0, 2.2), (1250, 168, 366, .245, 2.0, 2.1), (1350, 179, 349, .19, 2.0, 2.0), (1430, 190, 333, .15, 2.0, 2.0), (1500, 199, 318, .115, 2.0, 2.0), (1600, 205, 297, .072, 2.0, 2.0), (1700, 212, 276, .04, 2.0, 2.0), (1775, 218, 256, .018, 2.0, 2.0)]
+S = .005265; PX = lambda x: (x - 100) * S - 2.60
+# Heights: that side view is a sketch. Checked against the handbook part 1, figure 1 (page 108, true to scale: its spar lies 0.546 m behind the firewall, ours 0.551) it is 17% too tall, and its hood too flat. So its heights are squeezed about the propeller axis
+PY = lambda y: (301 - y) * S * .855 - .1125
+# the handbook's own drawing, from the firewall back: dots of its picture at 200 dpi
+HX = lambda x: -.083 + (x - 72) * .00374; HY = lambda y: -.621 + (677 - y) * .00374
+px = lambda x: (HX(x) + 2.6) / S + 100; py = lambda y: 301 - (HY(y) + .1125) / (S * .855) # the same places in dots of the sketch
+# along the body, in dots of the sketch: x, top, bottom | half width in metres (e), squareness above and below (e)
+NOSE = [(197, 218, 374, .350, 2.0, 2.0), (250, 200, 388, .378, 2.05, 2.1), (300, 188, 398, .397, 2.1, 2.2), (348, 179, 406, .410, 2.15, 2.3), (420, 170, 411, .42, 2.2, 2.4), (500, 164, 412, .42, 2.3, 2.5)]
+BACK = [(72, 373, 675, .42, 2.4, 2.5), (150, 369, 677, .42, 2.5, 2.5), (199, 367, 677, .42, 2.5, 2.5), (219, 369, 677, .42, 2.5, 2.5), (232, 392, 677, .42, 2.7, 2.5), (297, 408, 676, .42, 3.0, 2.5), (400, 410, 671, .418, 3.0, 2.5), (478, 410, 667, .41, 3.0, 2.5), (500, 404, 665, .408, 2.8, 2.5), (530, 378, 663, .404, 2.5, 2.5), (560, 349, 660, .400, 2.3, 2.45), (585, 326, 657, .394, 2.15, 2.4), (599, 326.5, 655, .390, 2.1, 2.4),
+        (715, 332, 643, .355, 2.0, 2.3), (832, 340, 629, .315, 2.0, 2.2), (949, 348, 611, .27, 2.0, 2.1), (1064, 357, 591, .222, 2.0, 2.0), (1181, 368, 571, .178, 2.0, 2.0), (1296, 381, 550, .142, 2.0, 2.0), (1409, 396, 529, .112, 2.0, 2.0)]
+BODY = NOSE + [(px(x), py(t), py(b), w, e, f) for x, t, b, w, e, f in BACK] + [(1600, 205, 297, .072, 2.0, 2.0), (1700, 212, 276, .04, 2.0, 2.0), (1775, 218, 256, .018, 2.0, 2.0)]
 HALF, ROOT, TIP, INC, DIH = 4.962, 2.34, .895, np.radians(1.7), np.radians(6.53); WY = -.47
 def cubic(R, k):
     from scipy.interpolate import PchipInterpolator as P

@@ -219,9 +219,9 @@ func setup_scene(m: String) -> void:
 	var g: float = world.places.field_h
 	match m:
 		"runway", "cold":
-			var type := type_of(0, true) if m == "runway" else 0; var id := sim.add_plane_of(0, type); sim.place(id, 0, g + (1.63 if type else 1.40), 860, 0, 0, 0.2 if type else 0.237, true); var a := AircraftModel.new(); add_child(a); a.setup(true, Color(1, 1, 1), type); Clips.mark(a, Clips.NOW); planes.append({"id": id, "team": 0, "model": a, "dead": false, "gone": false, "t": {}, "burn": 0.0, "wreck": false}); gear = true; flap = 0.3; controls.reset(0.0)
+			var type := type_of(0, true) if m == "runway" else 0; var id := sim.add_plane_of(0, type); sim.place(id, 0, g + (1.58 if type else 1.40), 860, 0, 0, 0.229 if type else 0.237, true); var a := AircraftModel.new(); add_child(a); a.setup(true, Color(1, 1, 1), type); Clips.mark(a, Clips.NOW); planes.append({"id": id, "team": 0, "model": a, "dead": false, "gone": false, "t": {}, "burn": 0.0, "wreck": false}); gear = true; flap = 0.3; controls.reset(0.0)
 			if m == "cold": sim.cold(id, 15.0); flap = 0; panel.visible = true; panel.shown = -1; hud.say("The engine is cold. Press %s to start it, or use the switches yourself." % controls.names_for("engine"), 14)
-			elif type == 1: hud.say("Runway 36. Full throttle slowly, hold it straight with right rudder, let the tail come up, lift off near 180 km/h (110 mph).", 10)
+			elif type == 1: flap = 0.5; sim.set_flap_now(id, 0.5); hud.say("Flaps 20, tail wheel locked. Throttle slowly, right rudder, stick a little right. Pull at 180 km/h (110 mph).", 16)
 			else: hud.say("Runway 36. Full throttle, a little right rudder, let the tail come up, lift off near 110 mph.", 10)
 		"free": add(0, true, -3000, 1981, 5000, 150, 0.6, -1); controls.reset(0.75)
 		"online":
@@ -549,9 +549,11 @@ func events() -> void:
 		var dist := world.local(at.x, at.y, at.z).distance_to(me); var a := find(id)
 		match int(e[i]):
 			0:
-				if dist < 2500: fx.flash(at, sim.velocity(id))
-				if id == own and int(e[i + 2]) % 2 == 0: snd.own_gun(view == 0)
-				elif id != own and dist < 1200 and int(e[i + 2]) == 0: snd.other_gun(dist)
+				var four: bool = sim.kind_of(id) == 1; var inside_ := id == own and view == 0 # the guns of the K-4 sit in front of its windscreen: their smoke would drift through the pilot
+				if dist < 2500: fx.flash(at, sim.velocity(id), inside_ and four)
+				if id == own and four: snd.own_gun4(view == 0, int(e[i + 2]) == 0)
+				elif id == own and int(e[i + 2]) % 2 == 0: snd.own_gun(view == 0)
+				elif id != own and dist < 1200 and int(e[i + 2]) == 0: snd.other_gun(dist, four)
 			1:
 				hurt_by[id] = by; if id == 0: hunter = by
 				if not again: clips.event("hit", id, by)

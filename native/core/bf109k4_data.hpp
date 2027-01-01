@@ -14,10 +14,10 @@ inline AircraftData bf109k4() {
   d.wave = {0.55, 0.19, 0.71, 4.6};
   d.ctl = {0.29670597283903605, 0.47123889803846897, 0.4188790204786391, 0.5585053606381855, 62.0, 200.0, 0.55, 4.5};
   d.engine = {0.5935, 700.0, 2800.0, 42.0, 52.1, {30.4, -7.9, 47200.0}, {30.4, -7.9, 47200.0}, 1.0, 0.0, 40.0, 95.0, 0.45};
-  d.prop = {3.0, 58.0, 0.865, 0.88, 0.7, 0.045, 1.05, -0.02, 0.0};
+  d.prop = {3.0, 58.0, 0.865, 0.88, 0.7, 0.045, 1.05, 0.09, 0.0};
   d.cgBelow = 0.1;
-d.type.frame = 1.0; d.type.ratedRpm = 2800.0; d.type.inertia = 22.6; d.type.coupled = true; d.type.drop = 0.135; d.type.lever = true; d.type.cruiseRpm = 2600.0; d.type.bite = 1.0; d.type.thrustTop = 17500.0; d.type.propX = 2.35; d.type.exhaustX = 1.9; d.type.slatFrom = 0.512; d.type.slatTo = 0.89; d.type.slatLift = 0.36; d.type.slatOut = 0.2007128639793479; d.type.tailUp = 0.10471975511965978; d.type.tailDown = 0.020420352248333655; d.type.lbRudder = 150.0; d.type.ailUp = 1.333; d.type.ailDown = 0.667; d.type.slow = 0.13; d.type.clUse = 1.33; d.type.alphaUse = 14.6; d.type.gUse = 6.5;  d.gearTime = 8.0;
-  d.wheels = {{0.78, -1.03, 1.72, 520000.0, 4200.0, 5600.0, 0.2, 0.22, true, false}, {0.78, 1.03, 1.72, 520000.0, 4200.0, 5600.0, 0.2, 0.22, true, false}, {-5.27, 0.0, 0.45, 220000.0, 3200.0, 2400.0, 0.14, 0.16, false, true}};
+d.type.frame = 1.0; d.type.ratedRpm = 2800.0; d.type.inertia = 22.6; d.type.coupled = true; d.type.drop = 0.135; d.type.lever = true; d.type.cruiseRpm = 2600.0; d.type.bite = 1.0; d.type.thrustTop = 17500.0; d.type.propX = 2.35; d.type.exhaustX = 1.9; d.type.slatFrom = 0.512; d.type.slatTo = 0.89; d.type.slatLift = 0.5; d.type.slatOut = 0.2007128639793479; d.type.tailUp = 0.10471975511965978; d.type.tailDown = 0.020420352248333655; d.type.lbRudder = 150.0; d.type.ailUp = 1.333; d.type.ailDown = 0.667; d.type.slow = 0.13; d.type.clUse = 1.33; d.type.alphaUse = 14.6; d.type.gUse = 6.5;  d.gearTime = 8.0;
+  d.wheels = {{0.78, -1.03, 1.9, 520000.0, 4200.0, 5600.0, 0.2, 0.22, true, false}, {0.78, 1.03, 1.9, 520000.0, 4200.0, 5600.0, 0.2, 0.22, true, false}, {-5.27, 0.0, 0.47, 220000.0, 3200.0, 2400.0, 0.14, 0.16, false, true}};
   d.hard = {{2.5, 0.0, 0.45}, {-5.4, 0.0, -0.3}, {0.0, -4.9, -0.1}, {0.0, 4.9, -0.1}, {0.5, 0.0, 0.6}, {-1.2, 0.0, 0.55}, {-0.8, 0.0, -1.05}, {-5.6, 0.0, -1.6}};
   d.vne = 236.11111111111111; d.gearSpeed = 97.22222222222221;
   return d;

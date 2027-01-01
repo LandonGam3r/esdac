@@ -10,7 +10,7 @@ const COCKPIT := Vector3(0, -0.21, 0.19) ## same as CKP in tools/models/p51_shap
 static var _mats := {}
 static var _rig := {}
 static var _rig4 := {}
-const SEAT4 := Vector3(0, -0.013, 0.42) ## how far the pilot of the K-4 sits from where he sits in the P-51
+const SEAT4 := Vector3(0, -0.046, 0.28) ## how far the pilot of the K-4 sits from where he sits in the P-51
 static var _ck := {}
 var parts := {}
 var frame := Node3D.new() ## everything that is drawn, moved so that the centre of gravity is at the origin
@@ -86,6 +86,9 @@ func _setup4(player: bool, nose: Color) -> void:
 	for n in ["L", "R"]: var c: Node3D = parts["wheel" + n]; var g: Node3D = parts["gear" + n]; c.get_parent().remove_child(c); c.position = c.get_meta("rest") - g.get_meta("rest"); g.add_child(c)
 	parts["disc"].get_child(0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for p in ["pilot", "head"]: _add(frame, "p51", p, _rig); parts[p].position += SEAT4
+	var body_: MeshInstance3D = parts["pilot"]; var whole: Mesh = body_.mesh; var alone := ArrayMesh.new() # the figure comes from the P-51; the tub round his seat stays there
+	for i in whole.get_surface_count(): if not whole.surface_get_name(i) in ["bay", "dark"]: alone.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, whole.surface_get_arrays(i)); alone.surface_set_name(alone.get_surface_count() - 1, whole.surface_get_name(i)); alone.surface_set_material(alone.get_surface_count() - 1, mats().get(whole.surface_get_name(i)))
+	body_.mesh = alone
 	for p in ["slatL", "slatR"]: parts[p].set_meta("rest", parts[p].position)
 	if player: _cockpit()
 
@@ -102,7 +105,7 @@ func _cockpit4() -> void:
 ## where the pilot's eye is, in the axes of the aircraft
 func eye() -> Vector3: return v3(_rig4.eye) if kind == 1 else CG + COCKPIT + Vector3(0, 0.888, 0.56)
 func centre() -> Vector3: return Vector3(0, 0.05, 0) if kind == 1 else CG ## the middle of the aircraft
-func engine_at() -> Vector3: return Vector3(0, 0.03, -1.25) if kind == 1 else CG + Vector3(0, 0.10, -1.95)
+func engine_at() -> Vector3: return Vector3(0, -0.05, -1.25) if kind == 1 else CG + Vector3(0, 0.10, -1.95)
 func name_of(i: int) -> String: var L: Array = inner_data(kind).parts; return L[i].name if i >= 0 and i < L.size() else ""
 func index_of(id: String) -> int:
 	var L: Array = inner_data(kind).parts
@@ -173,7 +176,7 @@ func _pose4(sf: PackedFloat32Array, dt: float, speed: float) -> void: # travels:
 		var n: String = "gear" + ["L", "R", "T"][i]; var g: Node3D = parts[n]; turn(n, (1.0 - sf[4]) * (_rig4[n].up if i < 2 else -1.25)); g.visible = sf[4] > 0.02 and not broken.has(n) and not (three and sf[9 + i] > 1.5) or i < 2 and not broken.has(n) and not (three and sf[9 + i] > 1.5)
 		var push_: float = (sf[6 + i] if three else 0.05) - 0.05; g.position = g.get_meta("rest") - (v3(_rig4[n].leg) if i < 2 else Vector3.DOWN) * push_ * smoothstep(0.9, 1.0, sf[4])
 		if sf.size() > 15 and is_inside_tree():
-			var w: Node3D = parts["wheel" + ["L", "R"][i]] if i < 2 else g; var hub := w.global_position if i < 2 else g.to_global(Vector3(0, -0.235, 0.15)); var low := hub.y - (0.329 if i < 2 else 0.172) + sf[12 + i] if sf[12 + i] > 0.001 else -1e6
+			var w: Node3D = parts["wheel" + ["L", "R"][i]] if i < 2 else g; var hub := w.global_position if i < 2 else g.to_global(Vector3(0, -0.157, 0.15)); var low := hub.y - (0.329 if i < 2 else 0.172) + sf[12 + i] if sf[12 + i] > 0.001 else -1e6
 			for mi in w.find_children("*", "MeshInstance3D", false, false): (mi as MeshInstance3D).set_instance_shader_parameter("ground", low)
 	if sf.size() > 15: turn("radL", sf[15] * 0.42); turn("radR", sf[15] * 0.42)
 	if sf.size() > 17: for i in 2: var n: String = ["slatL", "slatR"][i]; parts[n].position = parts[n].get_meta("rest") + Vector3(0, -0.045, -0.075) * sf[16 + i]

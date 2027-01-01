@@ -27,7 +27,8 @@ func puff(p: Vector3, v: Vector3, s0: float, s1: float, life: float, c: Color, g
 
 func rv(s: float) -> Vector3: return Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * s
 
-func flash(p: Vector3, v: Vector3) -> void:
+func flash(p: Vector3, v: Vector3, from_inside := false) -> void:
+	if from_inside: puff(p, v, 0.05, 0.13, 0.025, Color(1, 0.8, 0.5, 0.7), 9.0); return
 	puff(p, v, 0.10, 0.28, 0.035, Color(1, 0.8, 0.5, 0.9), 14.0); if rng.randf() < 0.4: puff(p, v * 0.55, 0.12, 0.9, 0.5, Color(0.55, 0.55, 0.55, 0.10))
 
 func hit(p: Vector3, v: Vector3) -> void:

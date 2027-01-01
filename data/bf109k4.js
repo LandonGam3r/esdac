@@ -25,12 +25,12 @@
       aileron: 17 * D, elevUp: 27 * D, elevDown: 24 * D, rudder: 32 * D, lbAileron: 62, lbElevator: 200, floats: 0.55, rate: 4.5 },
     engine: { source: 'engine card 9-605 DB: 1,850 PS at 1.8 ata and 2,800 rpm, 1,600 PS at 6,000 m; 1,430 PS at 1.45 ata and 2,600 rpm, 1,285 PS at 6,800 m', name: 'Daimler-Benz DB 605 DB', gear: 0.5935, idleRpm: 700, maxRpm: 2800, milMap: 42.0, wepMap: 52.1,
       low: { k: 30.4, m0: -7.9, pCrit: 47200 }, high: { k: 30.4, m0: -7.9, pCrit: 47200 }, ram: 1.0, altLoss: 0, switchUpHp: 40, frictionHp: 95, exhaustN: 0.45 },
-    prop: { source: 'report (VDM 9-12159, three blades, 3.0 m); estimate (losses)', diameter: 3.0, z: -0.02, blades: 3, inertia: 58, profile: 0.865, tipM0: 0.88, tipLoss: 0.70, cpFine: 0.045, jWind: 1.05, tilt: 0 },
+    prop: { source: 'report (VDM 9-12159, three blades, 3.0 m); estimate (losses)', diameter: 3.0, z: 0.09, blades: 3, inertia: 58, profile: 0.865, tipM0: 0.88, tipLoss: 0.70, cpFine: 0.045, jWind: 1.05, tilt: 0 },
     gear: { source: 'handbook (660 x 190 main tyres, 350 x 135 tail tyre); estimate (places, springs)', time: 8,
-      wheels: [ { x: 0.78, y: -1.03, z: 1.72, k: 520000, c: 4200, brake: true, air: 5600, stroke: 0.20, room: 0.22 }, { x: 0.78, y: 1.03, z: 1.72, k: 520000, c: 4200, brake: true, air: 5600, stroke: 0.20, room: 0.22 }, { x: -5.27, y: 0, z: 0.45, k: 220000, c: 3200, tail: true, air: 2400, stroke: 0.14, room: 0.16 } ],
+      wheels: [ { x: 0.78, y: -1.03, z: 1.90, k: 520000, c: 4200, brake: true, air: 5600, stroke: 0.20, room: 0.22 }, { x: 0.78, y: 1.03, z: 1.90, k: 520000, c: 4200, brake: true, air: 5600, stroke: 0.20, room: 0.22 }, { x: -5.27, y: 0, z: 0.47, k: 220000, c: 3200, tail: true, air: 2400, stroke: 0.14, room: 0.16 } ],
       hard: [ [2.5, 0, 0.45], [-5.4, 0, -0.30], [0, -4.9, -0.10], [0, 4.9, -0.10], [0.5, 0, 0.60], [-1.2, 0, 0.55], [-0.8, 0, -1.05], [-5.6, 0, -1.60] ] },
     type: { frame: 1, source: 'report (one lever, fluid coupling, slats, trimming tailplane +1 deg 10 min to -6 deg); estimate (the numbers beside them)', ratedRpm: 2800, inertia: 22.6, coupled: true, drop: 0.135, lever: true, cruiseRpm: 2600, bite: 1.0, thrustTop: 17500, propX: 2.35, exhaustX: 1.9,
-      slatFrom: 0.512, slatTo: 0.89, slatLift: 0.36, slatOut: 11.5 * D, tailUp: 6 * D, tailDown: 1.17 * D, lbRudder: 150, ailUp: 1.333, ailDown: 0.667, slow: 0.13, clUse: 1.33, alphaUse: 14.6, gUse: 6.5 },
+      slatFrom: 0.512, slatTo: 0.89, slatLift: 0.50, slatOut: 11.5 * D, tailUp: 6 * D, tailDown: 1.17 * D, lbRudder: 150, ailUp: 1.333, ailDown: 0.667, slow: 0.13, clUse: 1.33, alphaUse: 14.6, gUse: 6.5 },
     limits: { source: 'report', vne: 850 / 3.6, gPos: 6.5, gNeg: -3, flapSpeed: [ [20, 400], [40, 250] ], gearSpeed: 350 / 3.6 }
   };
 });

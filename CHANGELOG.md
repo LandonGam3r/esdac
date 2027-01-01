@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.23.0 (2027-01-01)
+Everything here is about the Bf 109 K-4, after Landon's first flights in it. The P-51 flies exactly as before, proven bit for bit.
+- **The sight is free.** The side view we had traced is a sketch and makes the body 17% too deep and the hood too flat; the cowl stood 2 cm above the pilot's eye. Body, windscreen, hood, firewall and seat now follow the handbook's own fuselage drawing (part 1, figure 1). The cowl is 12 cm below his eye.
+- **Take-off is possible.** Three faults of ours made it far too hard: the wing with flaps stalled while the tail was still down, an aileron that went down helped its wing to stall, and the tail wheel steered with the pedals. The real one is locked by a lever. New is the propeller's wash on the wing, which gives back part of the torque. The legs are 18 cm longer, which gives 13 degrees nose up on the ground. Somebody who reacts a third of a second late now gets off at about 193 km/h with the stick in the middle and half a pull at 180.
+- The flight starts on the runway with 20 degrees of flap.
+- **No more smoke in the cockpit** when the guns fire, and the muzzles sit where they are on the cowl.
+- **Guns of its own by ear:** the MK 108 thumps, the two MG 131 rattle close ahead. Before, the K-4 borrowed the P-51's .50.
+- Removed: a piece of the P-51's cockpit that hung under the belly. New: real wheel wells, bulges over the guns, a better oil cooler bath.
+
 ## 0.22.0 (2027-01-01)
 - **The Bf 109 K-4 flies.** Choose it in the menu for a take-off, free flight or a dogfight, for you and for the enemy; in the AI battle each team has its own choice.
 - **Shape:** flaps, ailerons, elevators, rudder, radiator flaps, slats that come out by themselves near the stall, and wheels that fold outwards with the wheel flat in the wing. Paint in RLM 74, 75 and 76, worked out by the graphics card. Every wing section can be holed, stripped or shot off, as on the P-51.

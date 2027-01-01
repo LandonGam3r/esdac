@@ -16,7 +16,7 @@ struct GunSpec { double muzzle = 875, rate = 800 / 60.0, mass = 0.0429, calibre 
 // 0 stands for the .50 of the world (World::gun). 1: MG 131 with 13 mm armour piercing tracer, slowed a little by the gear that fires it through the propeller. 2: MK 108 with the 30 mm mine shell: thin wall, 85 g of explosive.
 // Muzzle speed, rate and weights are the commonly published ones (e until a handbook is found)
 inline const GunSpec &gunKind(int k) { static const GunSpec G[3] = {{}, {730, 820 / 60.0, 0.0345, 0.0131, 0.0014, 400, 4, 0}, {505, 620 / 60.0, 0.330, 0.030, 0.0017, 300, 4, 0.085}}; return G[k]; }
-inline double sightUp(const Aircraft &a) { return a.data.type.frame ? 0.665 : SIGHT; } // the Revi of the K-4 sits at the pilot's eye: tools/models/bf109_mesh.py
+inline double sightUp(const Aircraft &a) { return a.data.type.frame ? 0.632 : SIGHT; } // the Revi of the K-4 sits at the pilot's eye: tools/models/bf109_mesh.py
 enum class Ev { Shot, Hit, PartLost, Fire, FireOut, EngineDead, PilotHit, Crash, GroundHit, PartOut, PanelOff };
 struct Event { Ev type; int id, a = 0, b = 0; V3 pos; int by = -1; };
 
@@ -38,7 +38,7 @@ public:
   const GunSpec &spec(int kind) const { return kind ? gunKind(kind) : gun; }
   int add(const AircraftData &d, int team) {
     Entry e; e.a = std::make_unique<Aircraft>(d); e.a->ground = ground; e.a->rng.s = 0x1234567ull * (planes.size() + 3) + 77; e.team = team;
-    if (d.type.frame) { auto put = [&](V3 r, int n, int kind) { GunMount g{r, n}; g.kind = kind; g.load = n; e.guns.push_back(g); }; put({2.10, 0, -0.02}, 65, 2); put({0.75, -0.15, -0.49}, 300, 1); put({0.75, 0.15, -0.49}, 300, 1); } else
+    if (d.type.frame) { auto put = [&](V3 r, int n, int kind) { GunMount g{r, n}; g.kind = kind; g.load = n; e.guns.push_back(g); }; put({2.62, 0, 0.09}, 65, 2); put({1.28, -0.15, -0.40}, 300, 1); put({1.28, 0.15, -0.40}, 300, 1); } else
     for (int s : {-1, 1}) for (int i = 0; i < 3; i++) e.guns.push_back({V3{0.95, s * (79.123 + 7.976 * i) * 0.0254, 0.137}, i == 0 ? 400 : 270});
     planes.push_back(std::move(e)); return int(planes.size()) - 1;
   }

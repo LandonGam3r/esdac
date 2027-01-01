@@ -36,6 +36,11 @@ class Mesh:
             for i, sg in ((0, -1), (-1, 1)):
                 t = (pts[1] - pts[0] if i == 0 else pts[-1] - pts[-2]); t = t / np.linalg.norm(t) * sg
                 for k in range(seg): a, b = rows[i][k], rows[i][k + 1]; s.add(part, mat, [pts[i], a, b] if sg > 0 else [pts[i], b, a], [t] * 3, [[.5, .5]] * 3, [0, 1, 2], col)
+    def shift(s, names, by):
+        """moves whole parts"""
+        for (p, m), L in s.parts.items():
+            if p in names:
+                for q in L: q[0][:] = q[0] + np.asarray(by, np.float32)
     def save(s, path):
         head = []; blob = b''
         for (p, m), L in s.parts.items():
