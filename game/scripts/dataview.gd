@@ -66,7 +66,7 @@ func _controls(x: float, y: float) -> void:
 	for i in 3:
 		var yy := y + i * 26; var bx := x + 168; var w := 220.0; h_text(Vector2(x, yy), ["Ailerons", "Elevator", "Rudder"][i], 15, Color(1, 1, 1, 0.65)); draw_rect(Rect2(bx, yy - 11, w, 10), Color(0, 0, 0, 0.5)); var hold := clampf(c[i * 4 + 2], 0, 1); draw_rect(Rect2(bx + w / 2 * (1 - hold), yy - 11, w * hold, 10), Color(1, 1, 1, 0.16)) # the light part: what an arm or leg can hold at this speed
 		var d := clampf(c[i * 4 + 1], -1, 1) * w / 2; draw_rect(Rect2(bx + w / 2 + minf(d, 0), yy - 11, absf(d), 10), Color(0.4, 0.8, 1.0)); if ph.mode != 1: draw_circle(Vector2(bx + w / 2 + clampf(st[i], -1, 1) * w / 2, yy - 6), 4, Color(1, 0.8, 0.25))
-		h_text(Vector2(bx + w + 12, yy), "%+.1f°%s" % [c[i * 4 + 3], (", %d lb" % roundi(ph.pounds[i * 2])) + ("" if hold > 0.99 else " of %d, no further than %d%%" % [roundi(ph.pounds[i * 2 + 1]), roundi(hold * 100)])], 15, Color.WHITE)
+		h_text(Vector2(bx + w + 12, yy), "%+.1f°  %d/%d lb%s" % [c[i * 4 + 3], roundi(ph.pounds[i * 2]), roundi(ph.pounds[i * 2 + 1]), "" if hold > 0.99 else "  max %d%%" % roundi(hold * 100)], 15, Color.WHITE)
 
 ## forces drawn on the aircraft itself
 func _arrows() -> void:
