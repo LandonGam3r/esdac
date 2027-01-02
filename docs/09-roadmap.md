@@ -6,10 +6,9 @@
 | What | Waiting for |
 |---|---|
 | Recordings of a real P-51: measure the whistle, then use them for engine and fly-by | Downloads by LandonGam3r |
-| Bf 109 K-4 ([10-bf109.md](10-bf109.md)): inside, hangar, cold start, two triggers | Test flights of 0.22.0 |
+| Bf 109 K-4 ([10-bf109.md](10-bf109.md)): pipes and tanks inside, hangar | Test flights of 0.22.0 |
 | Following a round from the belt to the target ([11-ballistics.md](11-ballistics.md)) | Both aircraft as far as they can go |
 | Internet multiplayer: relay, encryption, invites that work everywhere, bans | Paused on 1 January 2027; Practice has been tried |
-| Rest of the cockpit: floor, side consoles, canopy crank. Seat and K-14 sight are done | Test flights of this version |
 | Pilot out of the aircraft: canopy, bailing out, parachute, on foot | The body model proving itself |
 | Objectives on the map | Something to do on the ground |
 | Leaderboard for all players | Internet multiplayer. Only names and figures that a player chooses to send |

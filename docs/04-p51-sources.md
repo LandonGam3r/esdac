@@ -78,3 +78,5 @@ Other games: compare behaviour and look, never files, meshes, textures or tables
 - **Manual pages 85 to 88:** fin with front and rear spar, flanged ribs and stringers; fabric on elevators and rudder; elevator hinges at the outer end, the middle and the horn; three rudder hinges.
 - **NACA TN 1719** (F-51D, reinforced tail, 13.18 ft span and 41 sq ft like ours): the standard tailplane yields at 5,570 lb; 8,500 lb is above its failing load; buffeting adds up to 2,500 lb, 0.376 times pressure and area.
 - **Estimates:** place of the spars in the chord, ribs of elevators and rudder, thickness and share of each part, hinge and fabric strength, height reference of the fin stations. The fin's strength is chosen so that a sound one survives a spin at 200 mph.
+
+**Used since 0.29.0:** manual p.109 (pedestal with trim controls), p.327 (throttle box), p.364 (front switch panel and its wiring), p.112 (rudder pedals). Radio, oxygen regulator, canopy crank, floor and hand pump have no figure with sizes: shapes by eye (e).

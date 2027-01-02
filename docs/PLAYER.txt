@@ -1,4 +1,4 @@
-E.S.D.A.C. AI RESEARCH APPLICATION 0.28.0
+E.S.D.A.C. AI RESEARCH APPLICATION 0.29.0
 
 START
 Unzip the whole folder and run ESDAC.exe. Keep ESDAC.pck and ESDAC-land.pck beside it.
@@ -18,10 +18,11 @@ Settings > Flight help. Full: your stick asks for a turn, and the help moves the
 At speed nobody can push the controls all the way: the air is too strong. F7 shows how much is possible now. The hangar can show your joystick one to one.
 
 BF 109 K-4
-Choose it in the menu under "Your aircraft", or under Dogfight for you and the enemy. Cold start, hangar and multiplayer have the P-51D only.
+Choose it in the menu under "Your aircraft", or under Dogfight for you and the enemy. The hangar and multiplayer have the P-51D only.
+A cold start goes like that of the P-51D, but by hand: two men turn a flywheel for five seconds, then it is let in and turns the engine over. What the switches call Mixture is its stop lever.
 One lever sets boost and propeller. Take-off: flaps are at 20 degrees and the tail wheel is locked for you. Open the throttle in about six seconds, hold it straight with right rudder, keep the stick in the middle and a little to the right. At 180 km/h pull half way. Do not hold the stick back from the start: the wing is then close to its stall and the left tip drops.
 Emergency power sprays water-methanol into the engine: ten minutes at a time, then five of rest. When the tank is empty, throttle back at once or the engine dies.
-Trigger: one 30 mm cannon with 65 shells and two machine guns with 300 rounds each. The cannon's shells are slow, so get close. The ring of the Revi sight is as wide as a fighter at 100 metres.
+The trigger fires everything: one 30 mm cannon with 65 shells and two machine guns with 300 rounds each. J fires only the machine guns, Y only the cannon; under Keys you can put them on joystick buttons. The cannon's shells are slow, so get close. The ring of the Revi sight is as wide as a fighter at 100 metres.
 The elevator grows heavy with speed: do not dive after somebody and expect to pull out late.
 
 GUN SIGHT (K-14)

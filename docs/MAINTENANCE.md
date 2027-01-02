@@ -70,7 +70,7 @@
 
 **After a crash:** flight-log.txt says "the last session stopped without closing" with the last mark. Windows keeps a dump in %LOCALAPPDATA%\CrashDumps. 2026-12-27, 0.3.0: device lost in the NVIDIA driver, 20 s into a fight, with the OBS and Bandicam hooks loaded; cause not proven.
 
-**Inside model:** `python3 tools/models/p51_inside.py`, then build_meshes.gd. Close pictures: game/tools/studio.tscn.
+**Inside model:** `python3 tools/models/p51_inside.py`, then build_meshes.gd. Close pictures: game/tools/studio.tscn. For the K-4: `bf109_mesh.py`, `k4_inside.py`, then build_meshes.gd.
 
 **Signals that something is wrong:** the message "The simulation lost its footing", "sound gaps" above 0 or a middle frame time above 17 ms in flight-log.txt, or errors in the logs folder.
 

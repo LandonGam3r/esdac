@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.29.0 (2027-01-02)
+The P-51 flies exactly as before. The K-4 flies as before; its engine can now be started from cold.
+**Bf 109 K-4**
+- **Cockpit after the handbook.** Nearly all of the 72 numbered items of its cockpit drawing are there: power lever box, hand wheels for tailplane and flaps, tail wheel lock, starter and gear switches, circuit breakers, breathing regulator with hose, radio boxes, rudder pedals, stick KG 13 A. Its dark grey (RLM 66) was nearly black by mistake.
+- **F4 shows all layers now:** Stress, with the same elements that the simulation works out (one spar, 13 ribs, eight frames, about 10,000 rivets), and Engine: a DB 605 hanging upside down with every piston moving, its blower on the left side and the cannon through the propeller hub.
+- **Two triggers:** J fires only the machine guns, Y only the cannon; the usual trigger fires everything. Both can go on joystick buttons. Rounds are shown apart.
+- **Cold start:** two men turn the flywheel for five seconds, then it is let in.
+**P-51D**
+- **Cockpit finished:** pedestal with trim wheels and flap handle, throttle box, front and right switch panels, canopy crank, radio, breathing regulator, floor with fuel cock, heel plates and hand pump, new pedals, and small plates that can be read. After the manual's figures.
+**Both**
+- Light inside a cockpit comes from the part of the sky that is seen there, without the blue shine on the floor.
+- **No more dots along shadows.** Their soft edge was made of random dots. The new edge is clean and costs the graphics card less.
+
 ## 0.28.0 (2027-01-02)
 The flying of both aircraft is unchanged. After LandonGam3r's test of 0.27.0.
 - **Discord: every clip has its own moment.** A clip used to go up as soon as it was ready and threw out the one that was still running, in a battle every 2 to 5 seconds. Now each clip shows exactly as long as it lasts, at least 7 seconds, and the film of a flight is shown to its end.
