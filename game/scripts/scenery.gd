@@ -13,17 +13,21 @@ const CLIP_R := 1500.0
 
 func setup(world: GameWorld) -> void:
 	w = world; var sh: Shader = load("res://shaders/tree.gdshader"); var cm = w.land.get_shader_parameter("cloudmap")
-	for k in [["leaf_near", 0, 0.0, BAND[0]], ["bark_near", 1, 0.0, BAND[0]], ["leaf_mid", 0, BAND[0], BAND[1]], ["bark_mid", 1, BAND[0], BAND[1]], ["leaf_lite", 0, BAND[1], BAND[2]], ["bark_lite", 1, BAND[1], BAND[2]], ["crown_far", 2, BAND[2], BAND[3]], ["crown_dome", 2, BAND[3], 1e6], ["bush", 0, 0.0, HEDGE], ["crown_clip", 2, 0.0, CLIP_R]]:
-		var m := ShaderMaterial.new(); m.shader = sh; var v := {"leaves": load("res://textures/leaves.png"), "cloudmap": cm, "kind": k[1], "lo": k[2], "hi": k[3], "sun_dir": w.sun_dir}
+	for k in [["leaf_near", 0, 0.0, BAND[0]], ["bark_near", 1, 0.0, BAND[0]], ["leaf_mid", 0, BAND[0], BAND[1]], ["bark_mid", 1, BAND[0], BAND[1]], ["leaf_lite", 0, BAND[1], BAND[2]], ["bark_lite", 1, BAND[1], BAND[2]], ["crown_far", 2, BAND[2], BAND[3]], ["crown_dome", 2, BAND[3], 1e6], ["bush", 3, 0.0, HEDGE], ["crown_clip", 2, 0.0, CLIP_R], ["crown_shade", 2, 0.0, 1e6]]:
+		var m := ShaderMaterial.new(); m.shader = sh if k[1] in [0, 3] else load("res://shaders/tree_solid.gdshader"); var v := {"leaves": load("res://textures/leaves.png"), "cloudmap": cm, "kind": k[1], "lo": k[2], "hi": k[3], "sun_dir": w.sun_dir}
 		for p in v: m.set_shader_parameter(p, v[p])
 		mats[k[0]] = m
 	var two := func(lod: String) -> Array: return [_tree("oak", lod), _tree("ash", lod)]
 	layers = [ {"size": 64.0, "sp": 8.5, "lo": 0.0, "r": BAND[0], "m": two.call("near"), "c": {}, "shadow": true}, {"size": 64.0, "sp": 0.0, "lo": 0.0, "r": HEDGE, "m": [_bush()], "c": {}, "shadow": true, "hedge": true}, {"size": 128.0, "sp": 8.5, "lo": BAND[0], "r": BAND[1], "m": two.call("mid"), "c": {}, "shadow": true},
 		{"size": 256.0, "sp": 8.5, "lo": BAND[1], "r": BAND[2], "m": [_lite("oak"), _lite("ash")], "c": {}, "shadow": false}, {"size": 512.0, "sp": 11.5, "lo": BAND[2], "r": BAND[3], "m": two.call("far"), "c": {}, "shadow": false}, {"size": 1024.0, "sp": 11.5, "lo": BAND[3], "r": tree_range, "m": [_dome("oak"), _dome("ash")], "c": {}, "shadow": false} ]
+	# Shade comes from a crown of 15 triangles in every tree, a little smaller than the tree and never seen itself. Leaves that throw shadows cost up to 1.7 million triangles, four times over, close to a wood
+	for i in [0, 1, 2]: layers[i].shadow = false
+	var sh_ := [_dome("oak"), _dome("ash")]; for t in sh_: t.surface_set_material(0, mats["crown_shade"])
+	mats["crown_shade"].set_shader_parameter("grow", 1.0); shade_ = {"size": 128.0, "sp": 8.5, "lo": 0.0, "r": 260.0, "m": sh_, "c": {}, "shadow": true, "only": true, "see": Clips.NOW}
 	for i in 5: layers[i]["see"] = Clips.NOW # only for the player's own eye
 	# The camera for Discord gets woods of its own: crowns of 15 triangles without shadows. With the player's trees each of its pictures cost a third of a whole one, twelve times a second, which was the stutter low over woods
 	var m_ := [_dome("oak"), _dome("ash")]; for t in m_: t.surface_set_material(0, mats["crown_clip"])
-	layers.append({"size": 512.0, "sp": 11.5, "lo": 0.0, "r": 0.0, "m": m_, "c": {}, "shadow": false, "see": Clips.THEN, "clip": true})
+	layers.append({"size": 512.0, "sp": 11.5, "lo": 0.0, "r": 0.0, "m": m_, "c": {}, "shadow": false, "see": Clips.THEN, "clip": true}); layers.append(shade_)
 	_villages(); _airfield()
 
 func set_range(r: float) -> void: tree_range = r; if layers: layers[5].r = r; layers[4].r = minf(r, far3)
@@ -31,61 +35,64 @@ func set_range(r: float) -> void: tree_range = r; if layers: layers[5].r = r; la
 func for_clips(on: bool) -> void: if layers: layers[6].r = CLIP_R if on else 0.0
 
 var turn_ := 0
+var shade_ := {}
 var far3: float = BAND[3]
 ## k: how far the finer forms reach, 1 as in BAND. The leaves of near trees lie over each other many times, which costs the most of all close to a wood
 func set_detail(k: float) -> void:
 	if layers.is_empty(): return
 	var b := []; for v in BAND: b.append(v * k)
+	if k < 0.9: b[0] *= 0.62 # the form with 170 twigs only right beside the aircraft
 	if k < 0.9: b[2] = b[1] + 1.0 # below High the form of loose twigs at middle distance is left out: closed crowns cover each other without any work for the card
-	far3 = b[3]; var hedge := HEDGE * k; var at := {"near": [0.0, b[0]], "mid": [b[0], b[1]], "lite": [b[1], b[2]], "far": [b[2], b[3]], "dome": [b[3], 1e6], "bush": [0.0, hedge], "clip": [0.0, CLIP_R]}
+	far3 = b[3]; var hedge := HEDGE * k; var at := {"near": [0.0, b[0]], "mid": [b[0], b[1]], "lite": [b[1], b[2]], "far": [b[2], b[3]], "dome": [b[3], 1e6], "bush": [0.0, hedge], "clip": [0.0, CLIP_R], "shade": [0.0, 1e6]}
 	for n in mats: var r_: Array = at[n.get_slice("_", n.get_slice_count("_") - 1)]; mats[n].set_shader_parameter("lo", r_[0]); mats[n].set_shader_parameter("hi", r_[1])
 	for i in [[0, 0.0, b[0]], [1, 0.0, hedge], [2, b[0], b[1]], [3, b[1], b[2]], [4, b[2], minf(tree_range, b[3])]]: layers[i[0]].lo = i[1]; layers[i[0]].r = i[2]
 	layers[5].lo = b[3]
 
-## Working out where trees stand happens on another processor core; here at most two finished squares a picture are handed to the card, or flying low over woods would stutter
+## Working out where trees stand happens on another processor core; here finished squares are handed to the card for at most 1.2 ms a picture, or flying low over woods would stutter
 var waiting_ := [] ## layer, square, number of the job, room for the answer
 func _ask(L: Dictionary, k: Vector2i) -> void:
 	var o := [L, k, 0, []]; var n: int = L.m.size(); var size_: float = L.size; var sp: float = L.sp; var hedge: bool = L.has("hedge"); var sim = w.sim; var box: Array = o[3]
 	o[2] = WorkerThreadPool.add_task(func() -> void: box.append(_places(sim, k, n, size_, sp, hedge))); waiting_.append(o)
-func _collect(most: int) -> void:
-	var i := 0
-	while i < waiting_.size() and most > 0:
+func _collect(most: int) -> void: ## most: microseconds for this picture
+	var i := 0; var t0 := Time.get_ticks_usec()
+	while i < waiting_.size() and Time.get_ticks_usec() - t0 < most:
 		var o: Array = waiting_[i]; if not WorkerThreadPool.is_task_completed(o[2]): i += 1; continue
 		WorkerThreadPool.wait_for_task_completion(o[2]); waiting_.remove_at(i); if o[0].c.has(o[1]): for q in o[0].c[o[1]]: q.queue_free()
-		if o[0].c.has(o[1]): o[0].c[o[1]] = _plant(o[0], o[1], o[3][0]); most -= 1 if o[0].c[o[1]] else 0
+		if o[0].c.has(o[1]): o[0].c[o[1]] = _plant(o[0], o[1], o[3][0])
 func _exit_tree() -> void:
 	for o in waiting_: WorkerThreadPool.wait_for_task_completion(o[2])
 	waiting_.clear()
 
 func follow(cx: float, cy: float, cz: float, moved: bool, budget: int) -> void:
-	_collect(2 if waiting_.size() < 16 else 6) # more at the start of a flight
+	_collect(1200 if budget < 1000 else 0)
 	for k in mats: var m: ShaderMaterial = mats[k]; m.set_shader_parameter("world_origin", w.origin); m.set_shader_parameter("cloud_drift", w.land.get_shader_parameter("cloud_drift")); m.set_shader_parameter("t_sea", w.time); m.set_shader_parameter("cloud_cover", w.cloud_cover)
 	for L in layers:
 		if moved: for k in L.c: for n in L.c[k]: n.position = w.local(k.x * L.size, 0, k.y * L.size)
 		if L.r <= 0.0 and L.c.is_empty(): continue
+		var early := clampf(L.size * 0.8, 110.0, 400.0) if L.size < 600 else 250.0; var quick_ := budget if budget > 1000 else 24 if L.size < 200 else 5 # land is asked for well before it can be seen
 		turn_ += 1; if budget < 1000 and not moved and turn_ % 5 != 0: continue # each layer once in five pictures is often enough: at 200 m/s that is 17 m
 		if L.r <= 0.0:
 			for k in L.c:
 				for q in L.c[k]: q.queue_free()
 			L.c.clear(); continue
-		var ci := floori(cx / L.size); var cj := floori(cz / L.size); var n := ceili(L.r / L.size) + 1; var made := 0
+		var ci := floori(cx / L.size); var cj := floori(cz / L.size); var n := ceili((L.r + early) / L.size) + 1; var made := 0
 		for k in L.c.keys():
 			var d := _dist(k, L.size, cx, cz)
-			if d > L.r + L.size:
+			if d > L.r + early + L.size * 0.5:
 				for q in L.c[k]: q.queue_free()
 				L.c.erase(k) # on a line of its own: behind the loop it only ran for squares with trees, and empty ones piled up for the whole session (0.24 to 0.26)
 		for k in L.c: # a square shows when its nearest and furthest corner say that the band can lie in it
-			for q in L.c[k]: var y0: float = q.get_meta("y0"); var y1: float = q.get_meta("y1"); var up := maxf(0.0, maxf(cy - y1, y0 - cy)); var fu := maxf(absf(cy - y0), absf(cy - y1)); var d := _dist(k, L.size, cx, cz); var e := Vector2(absf(cx - (k.x + 0.5) * L.size) + L.size / 2, absf(cz - (k.y + 0.5) * L.size) + L.size / 2).length(); q.visible = Vector2(d, up).length() < L.r and Vector2(e, fu).length() >= L.lo
+			for q in L.c[k]: var y0: float = q.get_meta("y0"); var y1: float = q.get_meta("y1"); var up := maxf(0.0, maxf(cy - y1, y0 - cy)); var fu := maxf(absf(cy - y0), absf(cy - y1)); var d := _dist(k, L.size, cx, cz); var e := Vector2(absf(cx - (k.x + 0.5) * L.size) + L.size / 2, absf(cz - (k.y + 0.5) * L.size) + L.size / 2).length(); q.visible = Vector2(d, up).length() < L.r + 30.0 and Vector2(e, fu).length() >= L.lo - 30.0
 		for rr in n + 1:
 			for j in range(cj - rr, cj + rr + 1):
 				for i in (range(ci - rr, ci + rr + 1) if absi(j - cj) == rr else [ci - rr, ci + rr]):
-					var k := Vector2i(i, j); if L.c.has(k) or _dist(k, L.size, cx, cz) > L.r + (40.0 if L.size < 200 else 0.0): continue
+					var k := Vector2i(i, j); if L.c.has(k) or _dist(k, L.size, cx, cz) > L.r + early: continue
 					if budget > 1000: L.c[k] = _chunk(L, k) # everything at once: for pictures
-					elif waiting_.size() < 40: L.c[k] = []; _ask(L, k)
-					else: made = budget
-					made += 1; if made >= budget: break
-				if made >= budget: break
-			if made >= budget: break
+					elif waiting_.size() < 120: L.c[k] = []; _ask(L, k)
+					else: made = quick_
+					made += 1; if made >= quick_: break
+				if made >= quick_: break
+			if made >= quick_: break
 
 func _tree(kind: String, lod: String) -> Mesh:
 	var m: Mesh = load("res://models/trees_%s_%s.res" % [kind, lod]).duplicate(); for i in m.get_surface_count(): m.surface_set_material(i, mats[m.surface_get_name(i) + "_" + lod])
@@ -143,7 +150,7 @@ func _plant(L: Dictionary, k: Vector2i, found: Array) -> Array:
 	for kind in found.size():
 		var b: PackedFloat32Array = found[kind][0]; if b.is_empty(): continue
 		var y0: float = found[kind][1]; var y1: float = found[kind][2]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = L.m[kind]; mm.instance_count = b.size() / 16; mm.buffer = b
-		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.position = w.local(k.x * L.size, 0, k.y * L.size); n.custom_aabb = AABB(Vector3(-12, y0, -12), Vector3(L.size + 24, y1 - y0, L.size + 24)); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if L.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.position = w.local(k.x * L.size, 0, k.y * L.size); n.custom_aabb = AABB(Vector3(-12, y0, -12), Vector3(L.size + 24, y1 - y0, L.size + 24)); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if L.has("only") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON if L.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.layers = L.get("see", 1); n.set_meta("y0", y0); n.set_meta("y1", y1); n.visible = false; add_child(n); out.append(n)
 	return out
 

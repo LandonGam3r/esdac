@@ -5,7 +5,7 @@ const TITLE := "E.S.D.A.C." ## the short name, shown in Discord
 const FULL := "E.S.D.A.C. AI Research Application"
 const REPO := "https://github.com/LandonGam3r/esdac" ## opened by a click on either picture
 const TECH := REPO + "/blob/main/docs/TECHNICAL.md"
-const VERSION := "0.27.0"
+const VERSION := "0.28.0"
 const APP_ID := "1586740208001482879" ## built-in Discord application ID; the one in the settings goes first
 const PICTURE := ["", "loop", "immelmann", "split_s", "aileron_roll", "barrel_roll", "break_turn", "sustained_turn", "zoom_climb", "steep_dive", "dive_pullout", "stall"]
 const MEDIA := "https://raw.githubusercontent.com/LandonGam3r/esdac/main/media/" ## pictures on the project's GitHub page, used once they can be reached
@@ -23,7 +23,9 @@ var peek := 0.0
 var shown := {} ## the page that is on Discord now, for the lab
 const GREET_MS := int(3 * 12670 + 2500) ## three times through media/intro.gif, and a moment for Discord to fetch it
 const CLIP := {"id": "clip", "details": "Moving clip from the game", "state": "A test of one minute", "pic": "clips/sample"} ## 15 seconds, animated WebP
-var film := {} ## the newest live clip: address, text, until when it shows
+var film := {} ## the live clip that is on Discord: address, text, until when it shows
+var reel := [] ## clips that are on the server and wait for their moment
+const LAG := int((Clips.LONGEST + 4.0) * 1000) ## from the first picture of a clip to its turn on Discord, the same for every clip: each then shows exactly as long as it lasts, whatever its length
 var trial := 0 ## until when the test clip shows
 var greet := 0 ## when the intro has to end; 0 before it began, -1 when it is over
 var told := "" ## news already shown
@@ -132,7 +134,13 @@ func welcome(f: Dictionary, now: int) -> bool:
 	if greet == 0: greet = now + GREET_MS
 	return true
 
-## what stays true for a while, without numbers that change: the line under a clip or a moving card
+## the words beside the film. Discord changes words at once but needs a moment to fetch a picture, so they say only what does not change during a flight; everything else is written in the picture
+static func stays(g: Node) -> String:
+	if g.sim.replay_on(): return "Watching a replay"
+	if g.mode == "arena": return "Watching an AI battle"
+	return AircraftModel.NAMES[g.sim.kind_of(g.own)] + (", dogfight" if g.mode == "fight" else ", with others" if g.others.on else ", free flight")
+const BEHIND := "Live film, half a minute behind"
+## how things stand, for the first seconds of a clip: drawn in the picture
 static func under(g: Node) -> String:
 	var plane: String = AircraftModel.NAMES[g.sim.kind_of(g.own)]
 	if g.sim.replay_on(): return "Replay, " + plane
@@ -143,22 +151,33 @@ static func under(g: Node) -> String:
 var air_since := 0
 func filming(g: Node) -> bool:
 	var c: Variant = g.get("clips"); var now := Time.get_ticks_msec()
-	if c == null or not c.live() or not g.flying or g.paused: air_since = 0; return false
+	if c == null or not c.live(): air_since = 0; reel.clear(); return false
+	if reel or film and now < film.end: return true # what was filmed is shown to its end, also after the flight
+	if not g.flying or g.paused: air_since = 0; return false
 	if air_since == 0: air_since = now
-	return now - maxi(air_since, film.get("at", 0)) < 45000
+	return now - maxi(air_since, film.get("at", 0)) < 60000
 
-## a new clip is on the server: show it at once, and keep it a while in case no other follows
-func show_clip(url: String, text: String, seconds: float, under := "", small := "") -> void: film = {"url": url, "text": text, "under": under, "small": small, "at": Time.get_ticks_msec(), "until": Time.get_ticks_msec() + int(maxf(30.0, seconds * 2.0 + 8.0) * 1000)}; wait = 0.0
+## a new clip is on the server. It waits until the one before it has been seen to the end; the first one goes at once
+func show_clip(url: String, text: String, seconds: float, under := "", small := "", closed := 0) -> void:
+	var now := Time.get_ticks_msec(); reel.append({"url": url, "text": text, "under": under, "small": small, "secs": seconds, "due": (closed if closed else now) + LAG - int(seconds * 1000)})
+	if film.is_empty() or now > film.end: reel[-1].due = mini(reel[-1].due, now)
+	_reel(now)
+func _reel(now: int) -> void:
+	if reel.is_empty() or now < reel[0].due: return
+	film = reel.pop_front()
+	while reel and now >= reel[0].due: film = reel.pop_front() # the line was slow: the newest one that is due
+	film["at"] = now; film["end"] = now + int(film.secs * 1000) + 500; film["until"] = now + 30000; wait = 0.0
 
 func tick(dt: float, g: Node) -> void:
-	check(g); wait -= dt
+	check(g); wait -= dt; _reel(Time.get_ticks_msec())
 	if g.flying and greet >= 0: greet = -1; wait = minf(wait, 0.0) # a flight goes first
 	elif greet > 0 and Time.get_ticks_msec() >= greet: wait = minf(wait, 0.0)
 	var going: bool = g.flying and g.mode != "arena" and not g.paused and not g.planes[0].dead and not g.sim.replay_on() and g.tempo == 1.0
 	if wait < 1.0 and not asked and going: g.sim.predict(8.5); asked = true ## ready just before it is sent
 	var now := Time.get_ticks_msec(); peek -= dt; var early := {}
 	var on := filming(g)
-	if on and film and film.at >= air_since: film.until = maxi(film.until, now + 2000) # until the next one is there
+	if on and film and (film.at >= air_since or now < film.end): film.until = maxi(film.until, now + 2000)
+	elif not on and film: film.until = mini(film.until, now) # until the next one is there
 	if wait > 0.0 and peek <= 0.0 and going and not on: peek = 0.5; early = news(facts(g))
 	if early and early.key == told: early = {} # news does not wait for its turn
 	sent = sent.filter(func(t: int) -> bool: return now - t < 20000)
@@ -171,8 +190,8 @@ func tick(dt: float, g: Node) -> void:
 	var n := {} if on else news(f); var p: Dictionary
 	if n and n.key != told: told = n.key; p = n
 	elif now < trial and online: p = CLIP
-	elif on and (film.is_empty() or film.at < air_since): film = {}; p = {"id": "soon", "details": "Taking off" if f.r.get("on_ground", false) else "In the air", "state": under(g), "pic": "logo"} # the film begins in a moment
-	elif on: p = {"id": "film", "details": film.text, "state": film.under, "pic": "logo"}
+	elif on and (film.is_empty() or film.at < air_since and now > film.end): film = {}; p = {"id": "soon", "details": stays(g), "state": "The film begins in a moment", "pic": "logo"} # the film begins in a moment
+	elif on: p = {"id": "film", "details": film.under, "state": BEHIND, "pic": "logo"}
 	elif pipe.status() == 2 and welcome(f, now): p = INTRO # the same message again is not sent, so it plays on undisturbed
 	else: var L := pages(f); p = L[turn % L.size()]; turn += 1
 	shown = p; if id.is_empty(): return
@@ -194,10 +213,10 @@ func activity(p: Dictionary, f: Dictionary, pack: bool) -> Dictionary:
 	if f.get("party", []): a["party"] = {"id": "flight-" + str(since), "size": f.party}
 	if f.get("others", -1) >= 0: a["buttons"] = buttons(f)
 	if film and Time.get_ticks_msec() < film.until and not pic in ["intro", "clips/sample"]:
-		a.assets.large_image = film.url; a.details = film.text; a.state = film.under if film.get("under", "") else p.details; # no badge over the film, unless it is a live one itself
+		a.assets.large_image = film.url; a.details = film.under if film.get("under", "") else TITLE; a.state = BEHIND; a.timestamps = {"start": since}; a.erase("party"); # no badge over the film, unless it is a live one itself
 		for q in ["small_image", "small_text", "small_url"]: a.assets.erase(q)
 		if film.get("small", ""): a.assets.small_image = film.small; a.assets.small_text = "Live: bank, load and victories of the same moment"; a.assets.small_url = TECH
-	if f.replay and f.tempo == 1.0: var now := int(Time.get_unix_time_from_system()); a.timestamps = {"start": now - int(f.at), "end": now + int(f.of - f.at)}
+	elif f.replay and f.tempo == 1.0: var now := int(Time.get_unix_time_from_system()); a.timestamps = {"start": now - int(f.at), "end": now + int(f.of - f.at)}
 	return a
 
 ## how good is looking ahead, against simply showing the numbers of the moment of sending?

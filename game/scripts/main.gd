@@ -215,7 +215,7 @@ func setup_scene(m: String) -> void:
 	settle_duels(); crew.clear(); hunter = -1; own = 0; hurt_by.clear(); roster.clear(); arena.reset()
 	for p in planes: p.model.queue_free()
 	var going: bool = flying and not planes.is_empty(); if going: book.finish("left")
-	planes.clear(); clips.forget(); sim.reset(); fx.clear(); mode = m; over = 0; kills = 0; parked = m == "cold"; panel.visible = false; my_hits = 0; my_shots = 0; enemies_left = -1; target_id = -1; autopilot = false; wep = false; flap = 0; gear = false; fainted = false; wounds = PackedFloat32Array(); body = {}; cutaway = 0; seen.clear(); own_layer = false; told.clear(); tempo = 1.0; halted = false; bar.visible = false; bar.marks.clear(); head = Vector3.ZERO; hud.msgs.clear(); was_ground = false; sim.take_events(); sky_seed = int(test.get("seed", "77")) if test else randi_range(1, 2000000000); weather(); map.reset()
+	planes.clear(); data.page = 0; clips.forget(); sim.reset(); fx.clear(); mode = m; over = 0; kills = 0; parked = m == "cold"; panel.visible = false; my_hits = 0; my_shots = 0; enemies_left = -1; target_id = -1; autopilot = false; wep = false; flap = 0; gear = false; fainted = false; wounds = PackedFloat32Array(); body = {}; cutaway = 0; seen.clear(); own_layer = false; told.clear(); tempo = 1.0; halted = false; bar.visible = false; bar.marks.clear(); head = Vector3.ZERO; hud.msgs.clear(); was_ground = false; sim.take_events(); sky_seed = int(test.get("seed", "77")) if test else randi_range(1, 2000000000); weather(); map.reset()
 	var g: float = world.places.field_h
 	match m:
 		"runway", "cold":
@@ -682,7 +682,7 @@ func run_test() -> void:
 
 func one_test() -> void:
 	for k in ["plane", "foe", "arena_a", "arena_b", "arena_side", "arena_pick", "assist", "enemies", "allies", "skill", "quality", "clouds", "clips", "weather"]: if test.has(k): cfg.d[k] = int(test[k])
-	if test.has("cliphost"): cfg.d.clip_host = test.cliphost; clips.pairs = true; clips.ready_to_show.connect(func(u: String, t: String, l: float, w: String, s: String) -> void: print("TEST film %s | %.1f s | %s | %s | %s" % [t, l, w, u, s]))
+	if test.has("cliphost"): cfg.d.clip_host = test.cliphost; clips.pairs = true; clips.ready_to_show.connect(func(u: String, t: String, l: float, w: String, s: String, _c: int) -> void: print("TEST film %s | %.1f s | %s | %s | %s" % [t, l, w, u, s]))
 	cfg.d.clip_keep = test.has("clips"); clips.level = int(test.get("clevel", "0"))
 	apply(); fov = float(test.get("fov", "74")); if test.has("scale"): get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; get_viewport().scaling_3d_scale = float(test.scale) # the software renderer cannot run FSR
 	if test.has("fake"): controls.fake = [{"id": "P", "name": "Rudder pedals", "axes": PackedStringArray(["X", "Y", "Rz"]), "values": PackedFloat32Array([-1, -1, 0.3]), "buttons": PackedByteArray(), "hat": Vector2.ZERO}, {"id": "S", "name": "Flight stick", "axes": PackedStringArray(["X", "Y", "Rz", "Slider"]), "values": PackedFloat32Array([0.4, -0.2, 0, -0.6]), "buttons": PackedByteArray([0, 0, 0, 0]), "hat": Vector2.ZERO}]; controls.scan()
@@ -722,7 +722,8 @@ func one_test() -> void:
 	for i in n: RenderingServer.render_loop_enabled = not draw or i >= n - late; await get_tree().process_frame # only the last frames are drawn; every effect here runs on game time
 	if draw: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg(test.shot, 0.93)
 	if test.has("cards"): # every moving card of this moment, to files with this beginning
-		RenderingServer.render_loop_enabled = true; cfg.d.clips = 1; var m := clips._look(); for q in Cards.KINDS + ["mini"]:
+		RenderingServer.render_loop_enabled = true; cfg.d.clips = 1; var m := clips._look(); if test.has("lit"): m.sys.lit = float(test.lit)
+		for q in Cards.KINDS + ["mini"]:
 			if q != "mini" and not q in Cards.fitting(m): print("TEST no card ", q); continue
 			clips.trace = range(80).map(func(i: int) -> Array: return [m.t - 20.0 + i * 0.25, 1.0 + 3.0 * absf(sin(i * 0.11)), 0.0, 0.0]); clips.clip = {}; clips.calm = true; clips._card(m, q) if q != "mini" else clips.cards.set("kind", q); clips.cards.queue_redraw(); clips.face.render_target_update_mode = SubViewport.UPDATE_ONCE; clips.clip = {}; for i in 2: await RenderingServer.frame_post_draw
 			clips.face.get_texture().get_image().save_png("%s_%s.png" % [test.cards, q])

@@ -105,6 +105,8 @@
 | FR-89 | Streak and flash of a shot start at the muzzle in every view and in clips | Must | tools/test_game.sh (play) |
 | FR-90 | Nothing of pilot or wheels comes through the skin of an aircraft | Must | tools/test_game.sh (play), check in tools/models/bf109_mesh.py |
 | FR-91 | Pictures, words and instruments on Discord come from the same moment | Must | tools/test_game.sh (play) |
+| FR-93 | A clip on Discord is seen to its end, and none lasts less than 7 seconds | Must | tools/test_clips.sh |
+| FR-94 | Land is planted before it can be seen, up to 190 m/s at 60 m | Must | game/tools/measure_land.gd |
 | FR-92 | Nothing on a card stands where Discord lays its small picture | Should | drawn with `cards=` in tools/shoot.sh, looked at |
 | NFR-4 | 60 frames a second at 1080p, Medium, on a GTX 970 | Should | Flight log of 0.3.0: mostly 53 to 60, 29 to 38 near the ground. 0.24.0 sends far fewer triangles there; to be measured on his PC |
 | NFR-5 | All physics under 1 ms a frame with ten aircraft | Must | measured 0.34 ms on the build machine |

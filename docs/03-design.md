@@ -73,7 +73,7 @@ game/scripts: main ─ world, scenery, aircraft, effects, sound, hud, menu, cont
 
 **Data overlay (0.19.0).** dataview.gd draws, `FlightSim.physics(id)` and `FlightSim.mind(id)` deliver. Drag is not taken from a formula: it is the force along the flight path that remains after pull and exhaust. `AiPilot::Mind` is written while the pilot decides, and never read by him.
 
-**Clips of layers 4 and 5 and of the map (0.19.0).** A clip is drawn 8 seconds late, so the moment has to be kept: `Flow::save` keeps the vortices as plain numbers (`air_state`), and the lines are worked out later for the camera of the clip (`air_lines`). The map keeps its place, track and aircraft.
+**Clips of layers 4 and 5 and of the map (0.19.0).** A clip is drawn 10 seconds late, so the moment has to be kept: `Flow::save` keeps the vortices as plain numbers (`air_state`), and the lines are worked out later for the camera of the clip (`air_lines`). The map keeps its place, track and aircraft.
 
 **Flight help (0.19.0).** `Assist::follow` (full) turns the stick into a wanted turn; `Assist::light` passes it on. `Aircraft::hold` says what share of the travel the pilot can hold at this speed; for the rudder it follows from R&M 2317, table 5.1, with a push of 180 lb.
 

@@ -1,10 +1,11 @@
 class_name Clips extends Node3D
-## Films the flight for the Discord presence. A second small camera flies 8 seconds in the past, so its director
+## Films the flight for the Discord presence. A second small camera flies 10 seconds in the past, so its director
 ## already knows that a kill or a loop is coming and can stand in the right place. The past is drawn with its own
 ## aircraft on a layer that the player's camera cannot see. See docs/07-live-clips.md.
-signal ready_to_show(url: String, text: String, seconds: float, under: String, small: String)
+signal ready_to_show(url: String, text: String, seconds: float, under: String, small: String, closed: int) ## closed: when its last picture was filmed (Time.get_ticks_msec)
 var pace := 12.0 ## pictures a second, fewer while the game itself runs slowly
-const DELAY := 8.0
+const DELAY := 10.0
+const SHORT := 7.0 ## the shortest clip. Discord gave up (LandonGam3r, 2027-01-02) in battles where one followed another after 2 to 5 seconds, not where they were large
 const LONGEST := 15.0
 const NOW := 2 ## layer of the aircraft and effects the player sees
 const THEN := 4 ## layer of the past
@@ -25,6 +26,8 @@ var air: ShaderMaterial
 var puffs: ShaderMaterial
 var tracers: MultiMesh
 var strip: Label
+var title: Label ## what happens, written in the picture: words beside it would run ahead of it
+var say := ["", -99.0]
 var sheet: ColorRect ## the land of the map, when the player looked at it
 var top: Control ## drawn over the picture: the pilot's body, or what stands on the map
 var on_top := {}
@@ -53,7 +56,7 @@ static func mark(n: Node, bits: int) -> void:
 	if n is VisualInstance3D: n.layers = bits
 	for c in n.get_children(): mark(c, bits)
 
-## Everything on Discord comes from one film that runs 8 seconds behind the flight. Highlights: footage at the chosen quality, and moving telemetry cards in between. Continuous: footage only, always light,
+## Everything on Discord comes from one film that runs 10 seconds behind the flight. Highlights: footage at the chosen quality, and moving telemetry cards in between. Continuous: footage only, always light,
 ## because Discord in a browser or on a phone stops at a long row of large clips (LandonGam3r, 2026-12-31 to 2027-01-02)
 var calm := false ## light: 192 dots, 8 pictures a second
 var face: SubViewport ## where the cards are drawn: flat, without a world
@@ -75,7 +78,7 @@ func _view() -> void:
 	vp = SubViewport.new(); vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; vp.positional_shadow_atlas_size = 0; add_child(vp); eye = Camera3D.new(); eye.near = 0.3; eye.far = 150000; eye.cull_mask = 0xFFFFF & ~NOW; eye.environment = g.world.env.duplicate(); eye.environment.glow_enabled = false; vp.add_child(eye); eye.make_current()
 	sky_vp = SubViewport.new(); sky_vp.use_hdr_2d = true; sky_vp.transparent_bg = true; sky_vp.disable_3d = true; sky_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; vp.add_child(sky_vp); march = g.world.march.duplicate(); var cr := ColorRect.new(); cr.set_anchors_preset(Control.PRESET_FULL_RECT); cr.material = march; sky_vp.add_child(cr); if air: air.set_shader_parameter("cloud_tex", sky_vp.get_texture())
 	sheet = ColorRect.new(); sheet.material = g.map.mat.duplicate(); sheet.visible = false; vp.add_child(sheet); top = Control.new(); top.draw.connect(_paint_top); vp.add_child(top)
-	strip = Label.new(); strip.add_theme_color_override("font_color", Color.WHITE); strip.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8)); strip.add_theme_constant_override("outline_size", 5); strip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vp.add_child(strip)
+	strip = Label.new(); strip.add_theme_color_override("font_color", Color.WHITE); strip.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8)); strip.add_theme_constant_override("outline_size", 5); strip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vp.add_child(strip); title = strip.duplicate(); title.add_theme_color_override("font_color", Cards.WARM); vp.add_child(title)
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true); fit()
 
 func _build() -> void:
@@ -87,11 +90,12 @@ func _build() -> void:
 	fit()
 
 func fit() -> void:
-	var n := size(); built = level; vp.size = Vector2i(n, n); sky_vp.size = Vector2i(n, n) / 2; vp.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_DISABLED][level]; march.set_shader_parameter("steps", [30, 24, 20][level]); strip.add_theme_font_size_override("font_size", n / 18); strip.position = Vector2(0, n * 0.915); strip.size = Vector2(n, n * 0.07); sheet.size = Vector2(n, n); top.size = Vector2(n, n)
+	var n := size(); built = level; vp.size = Vector2i(n, n); sky_vp.size = Vector2i(n, n) / 2; vp.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_DISABLED][level]; march.set_shader_parameter("steps", [30, 24, 20][level]); strip.add_theme_font_size_override("font_size", n / 18); strip.position = Vector2(0, n * 0.915); strip.size = Vector2(n, n * 0.07); title.add_theme_font_size_override("font_size", n / 16); title.position = Vector2(0, n * 0.02); title.size = Vector2(n, n * 0.08); sheet.size = Vector2(n, n); top.size = Vector2(n, n)
 
 ## a new flight, or a jump in time: the past is gone
 func forget() -> void:
-	trace.clear(); under_t = -9.0; past.clear(); news.clear(); clip = {}; shot = {}; _move = -1; quick = true
+	if clip: _close() # what was filmed so far is still shown
+	say = ["", -99.0]; trace.clear(); under_t = -9.0; past.clear(); news.clear(); clip = {}; shot = {}; _move = -1; quick = true
 	for a in ghosts: a.queue_free()
 	for k in debris: debris[k].queue_free()
 	ghosts.clear(); debris.clear()
@@ -124,10 +128,11 @@ func _look() -> Dictionary:
 	var o := {"t": t, "own": g.own, "now": g.fx.now, "p": [], "dt": passed, "tempo": g.tempo, "again": g.sim.replay_on(), "jump": leap, "r": [g.r.ias, g.r.alt, g.r.g, g.r.agl, g.r.firing, g.r.tas, g.r.rpm]}
 	passed = 0.0; leap = false
 	if t - under_t > 1.0: under_t = t; under = Presence.under(g)
-	o["under"] = under; o["att"] = [g.r.get("roll", 0.0), g.r.get("pitch", 0.0), g.r.get("heading", 0.0)]; o["kills"] = g.kills; o["boost"] = g.r.get("map", 0.0)
+	o["under"] = under; o["stays"] = Presence.stays(g); o["att"] = [g.r.get("roll", 0.0), g.r.get("pitch", 0.0), g.r.get("heading", 0.0)]; o["kills"] = g.kills; o["boost"] = g.r.get("map", 0.0)
 	if g.cfg.d.clips == 1: o["sys"] = g.sim.systems(g.own); o["body"] = g.sim.body(g.own); o["kind"] = g.planes[g.own].model.kind; o["team"] = g.planes.map(func(a: Dictionary) -> int: return a.team)
 	if g.cfg.d.clips == 1:
-		o["ph"] = g.sim.physics(g.own); o["thr"] = g.r.get("throttle", 0.0); var q_: PackedFloat64Array = g.sim.position(g.own); var sk: Dictionary = g.sim.sky(); if sk.get("on", false): o["wind"] = g.sim.wind_at(q_[0], q_[1], q_[2]); o["scene"] = sk.kind
+		o["ph"] = g.sim.physics(g.own); o["thr"] = g.r.get("throttle", 0.0); var q_: PackedFloat64Array = g.sim.position(g.own); var sk: Dictionary = g.sim.sky(); if sk.get("on", false): o["wind"] = g.sim.wind_at(q_[0], q_[1], q_[2]); o["scene"] = sk.kind; o["sky"] = sk; o["air"] = g.sim.air_at(q_[1]); o["low"] = g.sim.air_at(q_[1] - g.r.agl)
+		o["stress"] = g.sim.stress_map(g.own); o["ground"] = g.r.get("on_ground", false); o["score"] = g.sim.score(g.own); o["sides"] = [0, 1].map(func(t_: int) -> int: return g.planes.filter(func(a: Dictionary) -> bool: return a.team == t_ and not a.dead).size())
 		if g.mode == "arena": o["mind"] = g.sim.mind(g.own); o["who"] = g.arena.name_of(g.own)
 		elif g.mode == "fight" and g.crew.has(g.target_id) and g.crew[g.target_id].team == 1 and not g.planes[g.target_id].dead: var w: Dictionary = g.crew[g.target_id].who; o["foe"] = {"id": g.target_id, "name": w.name, "elo": w.elo, "won": w.won, "fights": w.fights, "beat": w.beat, "fell": w.fell, "hits": int(g.sim.score(g.target_id).z)}
 	for a in g.planes:
@@ -154,21 +159,24 @@ func _at(time: float) -> Dictionary: ## the known picture nearest to a time
 	return past[a]
 func _film(s: Dictionary) -> void:
 	var lay := _layer(s); trace.append([s.t, s.r[2], s.r[0], s.r[1]]); while trace[0][0] < s.t - 21.0: trace.pop_front()
-	if clip and clip.card != "" and s.t - clip.from > 2.6 and _big(s): _close() # what comes up now deserves the camera
+	if clip and clip.card != "" and s.t - clip.from >= SHORT and _big(s, 5.0): _close() # what comes up now deserves the camera
 	if clip.is_empty():
-		var big := _big(s); var stream: bool = g.cfg.d.clips == 2
+		var big := _big(s, DELAY - 0.3); var stream: bool = g.cfg.d.clips == 2
 		var card := ""; if not stream and big.is_empty() and not lay and not s.has("map"):
-			var fit_ := Cards.fitting(s) if s.has("sys") else []; if fit_.is_empty() or not (s.r[5] > 2.0 or s.r[6] > 30.0): return
+			var fit_ := Cards.fitting(s) if s.has("sys") else []; if fit_.is_empty() or not (s.r[5] > 2.0 or s.r[6] > 30.0 or "start" in fit_): return
+			if "start" in fit_: fit_ = ["start", "electrics", "start", "cylinders"] if s.r[6] > 300.0 else ["start", "electrics"]
+			elif "glide" in fit_ and turn % 2: fit_ = ["glide"]
 			card = fit_[turn % fit_.size()]; turn += 1
 		if stream and big.is_empty() and not (s.r[5] > 2.0 or s.r[6] > 30.0 or lay): return # everything, except a cold aircraft standing still
 		calm = (stream or card != "") and can_send()
 		if card: _card(s, card); return
 		if built != level or vp.size.x != size(): _view()
-		clip = {"from": s.t, "end": s.t + (8.0 if quick else LONGEST) if stream else minf(big[-1][0] + 4.5, s.t + LONGEST), "n": 0, "ms": PackedInt32Array(), "pics": [], "size": size(), "last": s.t, "left": 0, "closed": false, "lock": Mutex.new(), "text": "", "best": 0.0, "card": "", "due": s.t, "vp": vp, "under": s.get("under", "")}; shot = {}; quick = false
+		clip = {"from": s.t, "end": s.t + (8.0 if quick else LONGEST) if stream else clampf(big[-1][0] + 4.5, s.t + SHORT, s.t + LONGEST), "n": 0, "ms": PackedInt32Array(), "pics": [], "size": size(), "last": s.t, "left": 0, "closed": false, "lock": Mutex.new(), "text": "", "best": 0.0, "card": "", "due": s.t, "vp": vp, "under": s.get("stays", "")}; shot = {}; quick = false; say = [s.get("under", ""), s.t + 1.2]
 	if clip.card: _show(s); return
 	if g.cfg.d.clips == 1: # a second kill makes it longer
 		for e in _ahead(s.t, s.t + 6.0): if GOOD[e[1]] >= 4.0: clip.end = maxf(clip.end, minf(e[0] + 4.5, clip.from + LONGEST))
 	for e in _ahead(s.t - 0.1, s.t): if GOOD[e[1]] > clip.best and _words(e) != "": clip.best = GOOD[e[1]]; clip.text = _words(e)
+	for e in _ahead(s.t - 0.1, s.t + 0.4): if GOOD[e[1]] >= 1.5 and _words(e) != "" and _words(e) != say[0]: say = [_words(e), s.t + 2.6]
 	if s.again and clip.text == "": clip.text = "Watching a replay"
 	if s.has("map") and clip.text == "": clip.text = "Looking at the map: " + MapView.LAYERS[s.map.layer].to_lower()
 	if lay and clip.text == "": clip.text = "Inside: " + Inside.NAMES[lay]
@@ -176,11 +184,11 @@ func _film(s: Dictionary) -> void:
 	if _due(s): _place(s); _aim(s); _over(s); _draw(s); _small(s)
 	if s.t >= clip.end: _close()
 
-func _big(s: Dictionary) -> Array: return _ahead(s.t, s.t + 5.0).filter(func(e: Array) -> bool: return GOOD[e[1]] >= 4.0 or e[1] == "hit" and (e[2] == s.own or e[3] == s.own))
+func _big(s: Dictionary, far := 5.0) -> Array: return _ahead(s.t, s.t + far).filter(func(e: Array) -> bool: return GOOD[e[1]] >= 4.0 or e[1] == "hit" and (e[2] == s.own or e[3] == s.own))
 func _close() -> void:
 	var both := clip; clip = {}; if both.has("mini"): _end(both.mini)
 	_end(both)
-func _end(c: Dictionary) -> void: c.lock.lock(); c.closed = true; var full: bool = c.left == 0; c.lock.unlock(); if full: _pack(c)
+func _end(c: Dictionary) -> void: c["shut"] = Time.get_ticks_msec(); c.lock.lock(); c.closed = true; var full: bool = c.left == 0; c.lock.unlock(); if full: _pack(c)
 func _due(s: Dictionary) -> bool: ## a light film takes 8 pictures a second out of the 12
 	if not calm: return true
 	if s.t < clip.due - 0.01: return false
@@ -200,7 +208,7 @@ func _small(s: Dictionary) -> void:
 func _card(s: Dictionary, kind: String) -> void:
 	if face == null:
 		face = SubViewport.new(); face.disable_3d = true; face.size = Vector2i(192, 192); face.msaa_2d = Viewport.MSAA_4X; face.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(face); cards = Cards.new(); cards.size = Vector2(192, 192); cards.font = g.hud.font; face.add_child(cards)
-	clip = {"from": s.t, "end": s.t + (6.0 if quick else CARD), "n": 0, "ms": PackedInt32Array(), "pics": [], "size": 192, "last": s.t, "left": 0, "closed": false, "lock": Mutex.new(), "text": Cards.TITLE.get(kind, ""), "best": 0.0, "card": kind, "due": s.t, "vp": face, "under": s.get("under", "")}; quick = false; _show(s)
+	clip = {"from": s.t, "end": s.t + (SHORT if quick else CARD), "n": 0, "ms": PackedInt32Array(), "pics": [], "size": 192, "last": s.t, "left": 0, "closed": false, "lock": Mutex.new(), "text": Cards.TITLE.get(kind, ""), "best": 0.0, "card": kind, "due": s.t, "vp": face, "under": s.get("stays", "")}; quick = false; _show(s)
 func _show(s: Dictionary) -> void:
 	if _due(s): cards.kind = clip.card; cards.s = s; cards.trace = trace; cards.metric = g.cfg.d.units == "metric"; cards.queue_redraw(); _draw(s); _small(s)
 	if s.t >= clip.end: _close()
@@ -277,6 +285,7 @@ func _place(s: Dictionary) -> void:
 	puffs.set_shader_parameter("now", s.now); puffs.set_shader_parameter("world_origin", g.world.origin); var here := {}
 	for w in s.w: here[w[0]] = true; var c: Node3D = debris.get(w[0]); if c: c.visible = true; c.basis = w[2]; c.position = g.world.local(w[1].x, w[1].y, w[1].z)
 	for id in debris.keys(): if not here.has(id) and debris[id].visible: debris[id].queue_free(); debris.erase(id)
+	title.text = say[0]; title.modulate.a = clampf((say[1] + 1.0 - s.t) * 2.0, 0.0, 1.0)
 	var metric: bool = g.cfg.d.units == "metric"; strip.text = ("Replay   " if s.again else "") + ("1/%d speed   " % roundi(1.0 / s.tempo) if s.tempo < 1.0 else "") + (Inside.NAMES[_layer(s)] + "   " if _layer(s) else "") + "%s   %s   %.1f g" % [Presence.speed(s.r[0], metric), Presence.height(s.r[1], metric), s.r[2]]
 
 ## what lies over the picture: the air of that moment, the pilot's body, or the map
@@ -367,7 +376,7 @@ func _pair(c: Dictionary) -> void:
 	if not c.has("out") or not c.has("say") or c.has("mini") and not c.mini.has("out"): return
 	var d: PackedByteArray = c.out; var small: PackedByteArray = c.mini.out if c.has("mini") else PackedByteArray(); var n := d.size()
 	if small.size() > 0: d = join_pair(d, small)
-	_offer(d, c.say[0], c.say[1], c.say[2], n if small.size() > 0 else 0)
+	_offer(d, c.say[0], c.say[1], c.say[2], n if small.size() > 0 else 0, c.get("shut", 0))
 static func join_pair(a: PackedByteArray, b: PackedByteArray) -> PackedByteArray: ## both files, then "ESD2" and the length of the first
 	var o := a.duplicate(); o.append_array(b); o.append_array("ESD2".to_ascii_buffer()); var z := PackedByteArray(); z.resize(4); z.encode_u32(0, a.size()); o.append_array(z); return o
 
@@ -375,8 +384,8 @@ static func join_pair(a: PackedByteArray, b: PackedByteArray) -> PackedByteArray
 var busy := false
 var waiting := []
 var skipped := 0
-func _offer(d: PackedByteArray, text: String, long: float, under_ := "", first := 0) -> void:
-	var c := [d, text, long, Time.get_ticks_msec(), made, under_, first] # first: length of the clip itself when a small picture follows it
+func _offer(d: PackedByteArray, text: String, long: float, under_ := "", first := 0, shut := 0) -> void:
+	var c := [d, text, long, Time.get_ticks_msec(), made, under_, first, shut if shut else Time.get_ticks_msec()] # first: length of the clip itself when a small picture follows it
 	if busy: skipped += 1 if waiting else 0; waiting = c; return
 	_go(c)
 func _go(c: Array) -> void: busy = true; var t0 := Time.get_ticks_msec(); send(c[0], _arrived.bind(c, t0))
@@ -394,9 +403,9 @@ func _look_back(url: String, c: Array) -> void:
 	q.request_completed.connect(func(res: int, code: int, _h: PackedStringArray, b: PackedByteArray) -> void:
 		q.queue_free(); var whole: bool = res == HTTPRequest.RESULT_SUCCESS and code == 200 and b.size() == (c[6] if c[6] else c[0].size())
 		g.note("clip %d looked up as a viewer: %s, %d ms" % [c[4], "whole" if whole else "NOT whole (result %d, code %d, %d of %d bytes)" % [res, code, b.size(), c[0].size()], Time.get_ticks_msec() - t0])
-		if code != 404: ready_to_show.emit(url, c[1], c[2], c[5], url.replace(".webp", ".s.webp") if c[6] else "")
+		if code != 404: ready_to_show.emit(url, c[1], c[2], c[5], url.replace(".webp", ".s.webp") if c[6] else "", c[7])
 		_next())
-	if q.request(url) != OK: q.queue_free(); ready_to_show.emit(url, c[1], c[2], c[5], ""); _next()
+	if q.request(url) != OK: q.queue_free(); ready_to_show.emit(url, c[1], c[2], c[5], "", c[7]); _next()
 
 ## the key is made by the game itself; the first game that sends a clip owns the server
 func key() -> String:

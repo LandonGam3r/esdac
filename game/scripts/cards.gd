@@ -1,8 +1,8 @@
 class_name Cards extends Control
 ## Moving telemetry for Discord: what the instruments did in the same past that the clips show. Flat drawing, so it costs the graphics card next to nothing.
 ## The corner at the bottom right stays empty on every card: Discord lays its small picture there (from about 134 of 192 units)
-const KINDS := ["instruments", "duel", "load", "forces", "engine", "around", "energy", "pilot", "mind", "controls", "cylinders", "systems", "weather"]
-const TITLE := {"instruments": "Instruments", "load": "Load on the airframe", "engine": "Engine", "around": "Around the aircraft", "pilot": "The pilot", "forces": "Forces", "energy": "Energy", "controls": "Hands and feet", "cylinders": "In the cylinders", "systems": "Systems", "weather": "The air here", "duel": "The opponent", "mind": "What he decides"}
+const KINDS := ["instruments", "duel", "load", "forces", "engine", "around", "energy", "pilot", "mind", "controls", "cylinders", "stress", "systems", "air", "score", "weather", "electrics", "start", "glide"]
+const TITLE := {"instruments": "Instruments", "load": "Load on the airframe", "engine": "Engine", "around": "Around the aircraft", "pilot": "The pilot", "forces": "Forces", "energy": "Energy", "controls": "Hands and feet", "cylinders": "In the cylinders", "systems": "Systems", "weather": "Wind and turbulence", "air": "Atmosphere", "stress": "Stress in the airframe", "score": "Score", "electrics": "Electrical system", "start": "Starting the engine", "glide": "Gliding, engine out", "duel": "The opponent", "mind": "What he decides"}
 const BACK := Color(0.035, 0.055, 0.075)
 const LINE := Color(0.25, 0.68, 0.80)
 const WARM := Color(0.96, 0.66, 0.16)
@@ -24,6 +24,11 @@ static func fitting(m: Dictionary) -> Array:
 			"duel": return not m.get("foe", {}).is_empty()
 			"mind": return not m.get("mind", {}).is_empty()
 			"weather": return m.has("wind") and m.r[5] > 15.0
+			"air": return m.has("air")
+			"stress": return m.r[5] > 15.0 and m.get("stress", []).size() == 51
+			"score": return m.p.size() > 1 and m.has("score")
+			"start": return m.get("ground", false) and not m.get("sys", {}).is_empty() and m.sys.lit < 0.9
+			"glide": return not m.get("ground", false) and m.r[5] > 15.0 and not m.get("sys", {}).is_empty() and m.sys.lit < 0.5 and not m.p[m.own][9]
 			"cylinders": return m.r[6] > 300.0
 		return not m.get("sys", {}).is_empty())
 
@@ -131,8 +136,9 @@ func _weather() -> void:
 	var w: Vector3 = s.wind; var c := Vector2(62, 88); ring(c, 46, 0, TAU, Color(1, 1, 1, 0.3), 1.5); var v := Vector2(w.x, w.z); var hd: float = s.att[2]; var d := v.rotated(-hd) # seen from above, nose up
 	side_top(c, 0.62); if v.length() > 0.3: var n := d.normalized(); for j in 3: var o := Vector2(-n.y, n.x) * (j - 1) * 26 - n * 40 + n * fposmod(s.t * 22.0 + j * 31, 80.0); arrow(o + c - n * 9, n * 18, LINE, 2.5)
 	words(MapView.KINDS[clampi(s.scene + 1, 0, MapView.KINDS.size() - 1)], Vector2(62, 152), 13); var i := 0
-	for q in [["Wind", Presence.speed(v.length(), metric)], ["From", Presence.compass(atan2(-v.x, v.y))], ["Air goes", ("%+.1f m/s" % w.y)], ["Mach", "%.2f" % s.ph.get("mach", 0.0)]]: words(q[0], Vector2(122, 42 + i * 24), 10.5, Color(1, 1, 1, 0.62), false); words(q[1], Vector2(122, 55 + i * 24), 14, Color.WHITE, false); i += 1
-	words("Density %.2f kg/m³" % s.ph.get("rho", 1.2), Vector2(66, 174), 11.5, Color(1, 1, 1, 0.75))
+	var sg: float = s.sky.rough * exp(-maxf(0, s.r[3]) / 2500.0); var steady: float = (s.sky.ground as Vector2).length(); var from: String = compass3(Vector2(v.x, v.y))
+	for q in [["Wind from", "%s/%d kt" % [from, roundi(v.length() * 1.94384)]], ["Up or down", "%+.1f m/s" % w.y], ["Turbulence", "%s" % ("smooth" if sg < 0.3 else "light" if sg < 1.0 else "moderate" if sg < 2.0 else "severe")], ["Headwind", "%+d kt" % roundi(v.rotated(-hd).y * 1.94384)]]: words(q[0], Vector2(116, 42 + i * 24), 10.5, Color(1, 1, 1, 0.62), false); words(q[1], Vector2(116, 55 + i * 24), 13, Color.WHITE, false); i += 1
+	words("Ground %d kt, gusts %.1f m/s" % [roundi(steady * 1.94384), s.sky.rough], Vector2(5, 174), 10.5, Color(1, 1, 1, 0.75), false)
 func side_top(c: Vector2, z: float) -> void: ## the aircraft from above
 	var P := PackedVector2Array(); for q in [[0, -30], [4, -22], [5, -9], [38, -3], [38, 3], [5, 6], [3, 24], [13, 28], [13, 33], [0, 32], [-13, 33], [-13, 28], [-3, 24], [-5, 6], [-38, 3], [-38, -3], [-5, -9], [-4, -22]]: P.append((c + Vector2(q[0], q[1]) * z) * k)
 	draw_colored_polygon(P, Color(0.75, 0.80, 0.84))
@@ -145,6 +151,64 @@ func _mind() -> void:
 	var m: Dictionary = s.mind; words(s.who, Vector2(96, 32), 12, Color(1, 1, 1, 0.7)); words(m.mode, Vector2(96, 53), 17, RED if m.fire else Color.WHITE); words(m.rule if m.rule else "FIRING" if m.fire else "waits for his shot" if m.target >= 0 and m.range < 900 else "looks for a position", Vector2(96, 68), 11, RED if m.fire else Color(1, 1, 1, 0.65)); var c := Vector2(58, 118); ring(c, 36, 0, TAU, Color(1, 1, 1, 0.2), 1.5); side_top(c, 0.5); var w: Vector3 = (s.p[s.own][1] as Basis).inverse() * (m.want as Vector3); var d := Vector2(w.x, w.z); if d.length() > 0.05: arrow(c + d.normalized() * 20, d.normalized() * 20, WARM, 3)
 	words("wants to go", Vector2(58, 168), 11, WARM); var i := 0
 	for q in [["Range", "%d m" % roundi(m.range) if metric else "%d yd" % roundi(m.range / 0.9144)], ["Closing", "%+d m/s" % roundi(m.closing)], ["Energy", "%+d m" % roundi(m.energy)]] if m.target >= 0 else [["Throttle", "%d%%" % roundi(m.throttle * 100)], ["At most", "%.1f g" % m.g_max]]: words(q[0], Vector2(112, 86 + i * 25), 10.5, Color(1, 1, 1, 0.62), false); words(q[1], Vector2(112, 100 + i * 25), 14, Color.WHITE, false); i += 1
+
+func _stress() -> void: ## the aircraft from above, every bay in the colour of its hardest worked element. Side 0 is the left one
+	var Q: PackedFloat32Array = s.stress; var c := Vector2(96, 92); var half := 80.0; var worst := 0; for i in 36: worst = i if Q[i] > Q[worst] else worst
+	var tone := func(v: float) -> Color: return Color(0.10, 0.20, 0.27).lerp(heat(smoothstep(0.45, 0.98, v)), clampf(v * 2.2, 0.15, 1.0))
+	var quad := func(a: Vector2, b: Vector2, d: Vector2, e: Vector2, v: float) -> void: draw_colored_polygon(PackedVector2Array([a * k, b * k, d * k, e * k]), tone.call(v)); draw_line(b * k, d * k, BACK, 0.8 * k)
+	for sd in 2:
+		for b in 18:
+			var u := b / 18.0; var w := (b + 1) / 18.0; var n := -1.0 if sd == 0 else 1.0; var ch := func(x: float) -> float: return lerpf(31.0, 15.0, x)
+			var bend := func(x: float) -> float: return -x * x * clampf(s.r[2] - 1.0, -3, 8) * 1.6 # the tips rise with the load
+			quad.call(c + Vector2(n * (5 + u * (half - 5)), bend.call(u) - ch.call(u) * 0.42), c + Vector2(n * (5 + w * (half - 5)), bend.call(w) - ch.call(w) * 0.42), c + Vector2(n * (5 + w * (half - 5)), bend.call(w) + ch.call(w) * 0.58), c + Vector2(n * (5 + u * (half - 5)), bend.call(u) + ch.call(u) * 0.58), Q[sd * 18 + b])
+	draw_colored_polygon(PackedVector2Array([(c + Vector2(-5.5, -16)) * k, (c + Vector2(-4, -38)) * k, (c + Vector2(4, -38)) * k, (c + Vector2(5.5, -16)) * k]), Color(0.55, 0.60, 0.64))
+	for b in 12: var y0 := -16.0 + b * 6.1; var w0 := lerpf(6.0, 2.0, b / 12.0); var w1 := lerpf(6.0, 2.0, (b + 1) / 12.0); quad.call(c + Vector2(-w0, y0), c + Vector2(w0, y0), c + Vector2(w1, y0 + 6.1), c + Vector2(-w1, y0 + 6.1), Q[36 + b])
+	for sd in 2: var n := -1.0 if sd == 0 else 1.0; quad.call(c + Vector2(n * 2, 47), c + Vector2(n * 27, 50), c + Vector2(n * 27, 57), c + Vector2(n * 2, 60), Q[48 + sd])
+	quad.call(c + Vector2(-1.4, 40), c + Vector2(1.4, 40), c + Vector2(1.4, 63), c + Vector2(-1.4, 63), Q[50]); for i in range(36, 51): worst = i if Q[i] > Q[worst] else worst
+	var top := Q[worst]
+	var place := "left wing, bay %d" % (worst + 1) if worst < 18 else "right wing, bay %d" % (worst - 17) if worst < 36 else "fuselage, frame %d" % (worst - 35) if worst < 48 else "left tailplane" if worst == 48 else "right tailplane" if worst == 49 else "fin"
+	words("%d%%" % roundi(top * 100), Vector2(10, 171), 24, heat(smoothstep(0.45, 0.98, top)), false); words("of its strength", Vector2(10, 184), 10.5, Color(1, 1, 1, 0.62), false); words(place, Vector2(96, 34), 12); words("%.1f g" % s.r[2], Vector2(96, 184), 15, Color.WHITE, false)
+func compass3(v: Vector2) -> String: return "%03d°" % (posmod(roundi(rad_to_deg(atan2(-v.x, v.y)) / 10.0) * 10 - 1, 360) + 1) ## where the wind comes from, as in a weather report
+func _air() -> void: ## a slice through the air from the ground to above the aircraft: temperature, cloud layer, freezing level, and where he flies
+	var a: Dictionary = s.air; var low: Dictionary = s.low; var h: float = s.r[1]; var box := Rect2(10, 26, 66, 116); var top_ := maxf(4000.0, ceilf(h * 1.25 / 1000.0) * 1000.0); var y := func(z: float) -> float: return box.end.y - clampf(z / top_, 0, 1) * box.size.y
+	var base: float = s.sky.base; var g0: float = h - s.r[3]
+	for i in 12: draw_rect(Rect2(box.position.x * k, (box.position.y + i * box.size.y / 12.0) * k, box.size.x * k, box.size.y / 12.0 * k + 1), Color(0.10, 0.22, 0.42).lerp(Color(0.36, 0.58, 0.76), i / 11.0))
+	for i in 5: draw_circle(Vector2(20 + i * 11.5, y.call(base) - 3) * k, (4.0 + 2.5 * fposmod(i * 0.618, 1.0)) * k, Color(1, 1, 1, 0.15 + s.sky.cover * 0.9))
+	draw_rect(Rect2(10 * k, (y.call(s.sky.top)) * k, 66 * k, (y.call(base) - y.call(s.sky.top)) * k), Color(1, 1, 1, 0.10 + 0.25 * s.sky.cover)); var lapse: float = (low.t - a.t) / maxf(50.0, h - g0) if h - g0 > 50 else 0.0065; var T := func(z: float) -> float: return low.t - (z - g0) * lapse
+	var P := PackedVector2Array(); for i in 21: var z := top_ * i / 20.0; P.append(Vector2(43 + clampf(T.call(z), -30, 30) * 1.05, y.call(z)) * k)
+	draw_polyline(P, RED, 1.8 * k, true); var fz: float = g0 + low.t / lapse if lapse > 0.0001 else 0.0; if fz > 0 and fz < top_: seg(Vector2(10, y.call(fz)), Vector2(76, y.call(fz)), Color(0.6, 0.9, 1.0), 1.2); words("0°", Vector2(13, y.call(fz) - 2), 9.5, Color(0.75, 0.95, 1.0), false)
+	var me: float = y.call(h); draw_colored_polygon(PackedVector2Array([Vector2(76, me) * k, Vector2(84, me - 5) * k, Vector2(84, me + 5) * k]), WARM); var dens := (1.0 - pow(a.rho / 1.225, 0.234969)) * 44330.8
+	var dew: float = low.t - base / 125.0 - 0.0018 * (h - g0); var i := 0 # clouds form where rising air has cooled to its dew point: 125 m of height for every degree between the two
+	for q in [["Pressure", "%d hPa" % roundi(a.p / 100.0) if metric else "%.2f inHg" % (a.p / 3386.39)], ["Temperature (OAT)", "%d °C" % roundi(a.t)], ["Dew point", "%d °C" % roundi(minf(dew, a.t))], ["Density altitude", Presence.height(dens, metric)], ["Speed of sound", Presence.speed(a.a, metric)]]: words(q[0], Vector2(92, 35 + i * 22.5), 10, Color(1, 1, 1, 0.62), false); words(q[1], Vector2(92, 47.5 + i * 22.5), 13.5, Color.WHITE, false); i += 1
+	words("Cloud %d/8 from %s" % [roundi(s.sky.cover * 8), Presence.height(base, metric)], Vector2(10, 160), 11.5, Color.WHITE, false); words("Freezing at %s" % Presence.height(maxf(0, fz), metric), Vector2(10, 176), 11.5, Color(0.75, 0.95, 1.0), false)
+func _score() -> void:
+	var z: Vector3 = s.score; var share := z.z / z.y if z.y > 0 else 0.0; var c := Vector2(52, 76); ring(c, 32, 0, TAU, Color(1, 1, 1, 0.14), 8); if share > 0: ring(c, 32, -PI / 2, -PI / 2 + TAU * minf(share, 1), WARM, 8)
+	words("%d%%" % roundi(share * 100) if z.y > 0 else "–", c + Vector2(0, 5), 20); words("of rounds hit", c + Vector2(0, 47), 11, Color(1, 1, 1, 0.62)); var i := 0
+	for q in [["Shot down", "%d" % roundi(z.x)], ["Hits", "%d" % roundi(z.z)], ["Rounds fired", Presence.commas(roundi(z.y))]]: words(q[0], Vector2(108, 46 + i * 27), 11, Color(1, 1, 1, 0.62), false); words(q[1], Vector2(108, 61 + i * 27), 17, Color.WHITE, false); i += 1
+	words("Still flying", Vector2(10, 148), 11, Color(1, 1, 1, 0.62), false)
+	for t in 2:
+		for j in s.team.count(t): var at := Vector2(16 + j * 11, 158 + t * 16); draw_circle(at * k, 4 * k, (LINE if t == s.team[s.own] else RED) if j < s.sides[t] else Color(1, 1, 1, 0.15))
+func _electrics() -> void: ## battery, generator and what uses current, with the current running along the wires
+	var q: Dictionary = s.sys; var bus := Vector2(96, 78); var wire := func(a: Vector2, b: Vector2, amps: float, c: Color) -> void:
+		seg(a, b, Color(1, 1, 1, 0.22), 2); var L := a.distance_to(b); if absf(amps) < 0.5: return
+		for j in 4:
+			var u := fposmod(s.t * clampf(absf(amps) * 0.02, 0.3, 2.0) + j * 0.25, 1.0)
+			draw_circle(a.lerp(b, 1.0 - u if amps < 0 else u) * k, 2.6 * k, c)
+	var gen: float = q.amps; var bat: float = q.batt_amps; var out: float = q.load_amps + q.starter; wire.call(Vector2(40, 52), bus, gen, Color(0.5, 0.95, 0.6)); wire.call(Vector2(40, 108), bus, -bat, LINE if bat > 0 else WARM); wire.call(bus, Vector2(150, 78), out, LINE); draw_circle(bus * k, 6 * k, Color.WHITE)
+	ring(Vector2(32, 52), 13, 0, TAU, Color(0.5, 0.95, 0.6) if q.gen_ok else RED, 2.5); var w: float = s.t * clampf(s.r[6] / 300.0, 0, 9); for j in 3: var d := Vector2.from_angle(w + j * TAU / 3); seg(Vector2(32, 52) + d * 3, Vector2(32, 52) + d * 10, Color.WHITE, 2)
+	draw_rect(Rect2(18 * k, 100 * k, 28 * k, 17 * k), Color(1, 1, 1, 0.15)); draw_rect(Rect2(18 * k, 100 * k, 28 * k * clampf(q.batt, 0, 1), 17 * k), RED if not q.batt_ok or q.batt < 0.25 else LINE)
+	words("Generator", Vector2(10, 34), 10.5, Color(1, 1, 1, 0.62), false); words("%d A" % roundi(gen), Vector2(50, 47), 14, Color.WHITE, false); words("Battery %d%%" % roundi(q.batt * 100), Vector2(10, 131), 10.5, Color(1, 1, 1, 0.62), false); words("%+d A" % roundi(bat), Vector2(50, 118), 14, WARM if bat < -1 else Color.WHITE, false); words("In use", Vector2(160, 64), 10.5, Color(1, 1, 1, 0.62)); words("%d A" % roundi(out), Vector2(160, 98), 14)
+	words("%.1f V" % q.volts, Vector2(50, 168), 27, RED if q.volts < 23 else Color.WHITE); words("on the main bus", Vector2(50, 182), 10.5, Color(1, 1, 1, 0.62)); if q.starter > 1: words("starter %d A" % roundi(q.starter), Vector2(112, 124), 12, WARM)
+func _start() -> void:
+	var q: Dictionary = s.sys; dial(Vector2(54, 70), 38, s.r[6], 0, 1200, 1200, "rpm", "%d" % roundi(s.r[6])); var w: float = s.t * clampf(s.r[6] / 60.0, 0, 8) * 1.4; var c := Vector2(140, 66); for j in (3 if s.kind == 1 else 4): var d := Vector2.from_angle(w + j * TAU / (3 if s.kind == 1 else 4)); seg(c + d * 6, c + d * 30, Color(0.75, 0.80, 0.84), 5)
+	draw_circle(c * k, 7 * k, WARM); words("turning over" if s.r[6] > 20 and q.lit < 0.15 else "catching" if q.lit >= 0.15 else "standing still", Vector2(140, 112), 11.5, WARM); var y := 134.0
+	for z in [["Firing", q.lit, "%d%%" % roundi(q.lit * 100), false], ["Battery", q.volts / 30.0, "%.1f V" % q.volts, q.volts < 16], ["Oil", q.oil_psi / 90.0, "%d psi" % roundi(q.oil_psi), false]]: _short(y, z); y += 18
+func _short(y: float, z: Array) -> void: words(z[0], Vector2(10, y), 11.5, Color(1, 1, 1, 0.7), false); draw_rect(Rect2(56 * k, (y - 8) * k, 40 * k, 7 * k), Color(1, 1, 1, 0.13)); draw_rect(Rect2(56 * k, (y - 8) * k, 40 * k * clampf(z[1], 0, 1), 7 * k), RED if z[3] else LINE); words(z[2], Vector2(100, y), 11, RED if z[3] else Color.WHITE, false)
+func _glide() -> void: ## how far he comes without the engine, at the angle of this moment
+	var v: Vector3 = s.p[s.own][2]; var fast := Vector2(v.x, v.z).length(); var ratio := clampf(fast / maxf(0.5, -v.y), 0, 40); var agl: float = maxf(0, s.r[3]); var a := Vector2(28, 52); var b := Vector2(172, 110); seg(Vector2(8, 110), Vector2(184, 110), Color(0.5, 0.65, 0.4), 2.5)
+	for j in (12 if v.y < -0.5 else 0): var u := (j + fposmod(s.t * 0.8, 1.0)) / 12.0; draw_circle(a.lerp(b, u) * k, 1.8 * k, WARM)
+	side_view(a, s.att[1], 0.55); seg(a + Vector2(0, 10), Vector2(28, 110), Color(1, 1, 1, 0.3), 1); words(Presence.height(agl, metric), Vector2(32, 92), 12, Color.WHITE, false); var i := 0
+	for q in [["Glide ratio", "1 : %.1f" % ratio if v.y < -0.5 else "rising"], ["Reaches", ("%.1f km" % (agl * ratio / 1000.0) if metric else "%.1f mi" % (agl * ratio / 1609.34)) if v.y < -0.5 else "–"], ["Sinks", "%.1f m/s" % maxf(0, -v.y)], ["Propeller", "%d rpm" % roundi(s.r[6])]]: var at := Vector2(10 + 64 * (i % 2), 130 + 27 * (i / 2)); words(q[0], at, 10.5, Color(1, 1, 1, 0.62), false); words(q[1], at + Vector2(0, 13.5), 13.5, Color.WHITE, false); i += 1
 
 ## ---- the small picture in the corner: read at a glance. The aircraft from behind, a ring that fills with the load, a dot for every one shot down
 func _mini() -> void:

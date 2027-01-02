@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.28.0 (2027-01-02)
+The flying of both aircraft is unchanged. After LandonGam3r's test of 0.27.0.
+- **Discord: every clip has its own moment.** A clip used to go up as soon as it was ready and threw out the one that was still running, in a battle every 2 to 5 seconds. Now each clip shows exactly as long as it lasts, at least 7 seconds, and the film of a flight is shown to its end.
+- **Words are in the picture.** Discord changes text at once but fetches a picture later. The text beside the film now says only what does not change during a flight.
+- **Five new cards:** stress in the airframe bay by bay, score with hit percentage, electrical system, starting the engine, gliding. The old air card became two: Atmosphere (pressure, outside air temperature, dew point, density altitude, freezing level, cloud base) and Wind and turbulence.
+- **Land is there before you are.** It is asked for well ahead, and hedges grow out of the ground at the edge of their band. At 190 m/s and 60 m height no square was late; before, 1 in 250 of the far woods was.
+- **Lighter woods:** shadows of trees come from a simple crown, and closed crowns no longer count as see-through. Close to a wood that saves up to 1.5 million triangles in the shadows.
+- The data screen closes when another flight starts.
+
 ## 0.27.0 (2027-01-02)
 The flying of both aircraft is unchanged.
 - **Smoother low over woods.** Two causes, both found in LandonGam3r's log. The camera that films for Discord drew all the player's trees again, twelve times a second; it now has woods of its own of 15 triangles a tree. And empty squares of land were never forgotten, so the work per picture grew from 2 to 9 ms in a quarter of an hour (0.24 to 0.26).
