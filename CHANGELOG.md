@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.26.0 (2027-01-02)
+The flying of both aircraft is unchanged.
+- **Discord is one film now** (LandonGam3r's idea). Everything it shows runs 8 seconds behind the flight, so pictures, words and instruments belong to the same moment. Telemetry is no longer text that changes: between highlights the film shows moving instruments, load on the airframe, engine, the sky around the aircraft and the pilot's heart. A highlight cuts a card short, because the film knows that it is coming.
+- **Continuous clips are always light.** Full and Medium are for Highlights.
+- **K-4 wheels lie inside the wing.** The hinge of the leg sat 8 cm below the lower skin. The covers are now cut out of the skin itself, and the model script refuses to build when anything hangs out.
+- **Steadier picture:** trees are worked out on another processor core, closed crowns replace loose twigs at middle distance below High, and a coarser picture is taken back when it brings nothing.
+- **Calmer ground:** grass and soil from the air without the grain, leaves without red and purple specks, village gardens of different sizes.
+- The flight log names how long each step of a picture takes, and what stood out in the slowest one.
+
 ## 0.25.0 (2027-01-02)
 After Landon's third flights in the Bf 109 K-4. The flying of both aircraft is unchanged.
 - **Nose:** the propeller hub comes to a point, with the mouth of the 30 mm cannon in a rounded lip.

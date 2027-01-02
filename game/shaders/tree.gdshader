@@ -13,7 +13,7 @@ void fragment() {
 	if (kind == 1) { c = vec3(0.10, 0.082, 0.062) * COLOR.r; }
 	else { vec3 hue = mix(vec3(0.78, 0.92, 0.62), vec3(1.10, 1.04, 0.74), ic.x) * mix(0.72, 1.12, ic.y);
 		if (kind == 0) { vec4 t = texture(leaves, UV); float m = textureQueryLod(leaves, UV).x; a = t.a * (1.0 + max(0.0, m) * 0.28); c = t.rgb * hue * COLOR.r * COLOR.g * 0.80; }
-		else { float n = h3(lp * vec3(9.0, 11.0, 9.0) + ic.x * 50.0) * 0.6 + h3(lp * 21.0) * 0.4; c = vec3(0.052, 0.088, 0.024) * hue * COLOR.r * (0.55 + 0.9 * n); } }
+		else { float n = h3(lp * vec3(9.0, 11.0, 9.0) + ic.x * 50.0) * 0.6 + h3(lp * 21.0) * 0.4; c = vec3(0.064, 0.110, 0.033) * hue * COLOR.r * (0.55 + 0.9 * n); } }
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	ALBEDO = c * mix(1.0, 0.36, sh); ROUGHNESS = 1.0; if (kind == 0) { ALPHA = a; ALPHA_SCISSOR_THRESHOLD = 0.42; BACKLIGHT = c * vec3(0.55, 0.62, 0.20) * mix(1.0, 0.3, sh); }
 }

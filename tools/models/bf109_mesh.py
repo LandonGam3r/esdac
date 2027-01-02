@@ -49,7 +49,7 @@ e = 1.5; M.add('disc', 'disc', [(-e, cy - e, PX(170)), (e, cy - e, PX(170)), (e,
 # ---- wings: seven bays a side, which break off one by one; surfaces that move are cut out
 cs = lambda c0, c1, n: c0 + (c1 - c0) * (1 - np.cos(np.linspace(0, np.pi if c0 == 0 and c1 == 1 else np.pi / 2 if c0 == 0 else np.pi / 2, n))) / (2 if c0 == 0 and c1 == 1 else 1)
 CUT = [(0.0, 1.43, 1.0), (1.43, 2.909, .745), (2.909, 4.45, .785), (4.45, HALF, 1.0)]; bay = HALF / 7
-WHEEL_UP = .082 # where the middle of the tyre ends above the lower skin: 19 cm wide, it shows 1 cm below and stays under the bulge above
+WHEEL_UP = .125 # where the middle of the tyre ends above the lower skin: 19 cm wide, it lies 3 cm inside and stays under the bulge above
 for s, n in ((-1, 'L'), (1, 'R')):
     for i in range(7):
         y0, y1 = i * bay, (i + 1) * bay; marks = sorted({max(y0, .37), y1} | {q for q in (1.43, 2.909, 4.45) if y0 < q < y1})
@@ -111,19 +111,20 @@ for s, n in ((-1, 'L'), (1, 'R')):
     put('body', 'paint109', [[[s * (.016 + .075 * (1 - v) ** 2.2) * np.sin(np.clip(u * 3, 0, 1) * np.pi / 2), np.interp(z_, [4.45, 5.0, 5.78], [.445, .385, .36]) - .035 + .11 * v * min(1, u * 1.6), z_] for v in np.linspace(0, 1, 7)] for u, z_ in zip(np.linspace(0, 1, 16), np.linspace(4.45, 5.775, 16))], D(s, .5, 0))
     # ---- undercarriage: hinged at the body, wheels fold outwards into the wing. Wheel 660 x 190, track 2.06 m
     # drawn with the strut 5 cm in, wheels where data/bf109k4.js has them. Folding turns the leg outwards and a little back, and lays the wheel flat
-    # Places from the handbook part 2, figure 2, scaled by the track of 2.06 m: hinge at 0.60 and 5 cm above the belly, end of the leg at 0.92 m. The wheel leans 16 degrees with its top inwards (figure 1), which lets it lie flat in the wing
-    cen = np.array([s * 1.03, -1.52, -.78]); axl = np.array([s * np.cos(.285), np.sin(.285), 0]); hub = cen - axl * .11; top = np.array([s * .60, -.55, -.40]); g = 'gear' + n; d = hub - top; upn = np.array([-s * np.sin(.114), np.cos(.114), -.03]); upn /= np.linalg.norm(upn); wc = wing_pt(s * 1.66, .30, -1) + upn * WHEEL_UP
-    along = d @ axl; r0 = d - axl * along; u0 = r0 / np.linalg.norm(r0); q_ = wc - top - upn * .11; u1 = q_ - upn * (q_ @ upn); u1 /= np.linalg.norm(u1); Rg = np.c_[u1, upn, np.cross(u1, upn)] @ np.c_[u0, axl, np.cross(u0, axl)].T; land = top + Rg @ (cen - top); assert np.abs(land - wc)[1] < .03, ('the wheel does not lie in the wing', land, wc)
+    # Places from the handbook part 2, figure 2, scaled by the track of 2.06 m: hinge at 0.60, end of the leg at 0.92 m. The wheel leans 19 degrees with its top inwards (figure 1), which lets it lie flat in the wing
+    cen = np.array([s * 1.03, -1.52, -.78]); axl = np.array([s * np.cos(.33), np.sin(.33), 0]); hub = cen - axl * .065; top = np.array([s * .60, -.415, -.40]); g = 'gear' + n; d = hub - top; upn = np.array([-s * np.sin(.114), np.cos(.114), -.03]); upn /= np.linalg.norm(upn); wc = wing_pt(s * 1.66, .30, -1) + upn * WHEEL_UP
+    along = d @ axl; r0 = d - axl * along; u0 = r0 / np.linalg.norm(r0); q_ = wc - top - upn * .065; u1 = q_ - upn * (q_ @ upn); u1 /= np.linalg.norm(u1); Rg = np.c_[u1, upn, np.cross(u1, upn)] @ np.c_[u0, axl, np.cross(u0, axl)].T; land = top + Rg @ (cen - top); assert np.abs(land - wc)[1] < .03, ('the wheel does not lie in the wing', land, wc)
     an_ = np.arccos(np.clip((np.trace(Rg) - 1) / 2, -1, 1)); ax_ = np.array([Rg[2, 1] - Rg[1, 2], Rg[0, 2] - Rg[2, 0], Rg[1, 0] - Rg[0, 1]]); leg = d / np.linalg.norm(d); rig[g] = dict(p=top.tolist(), a=(ax_ / np.linalg.norm(ax_)).tolist(), up=float(an_), leg=leg.tolist()); M.tube(g, 'steel', [top - leg * .05, top + d * .60], .050, 16); M.tube(g, 'steel', [top + d * .57, top + d * .61], .058, 16); M.tube(g, 'steel', [top + d * .58, top + d * .97], .036, 14); M.tube(g, 'steel', [top + d * .92, hub, cen - axl * .03], [.045, .045, .032], 12); M.tube(g, 'dark', [top + leg * .05 + [s * .03, 0, .06], top + d * .9 + [s * .01, 0, .055]], .008, 6)
-    wh = 'wheel' + n; eu = np.array([-s * np.sin(.285), np.cos(.285), 0]); ring_ = lambda x, r, m_=45: [cen + axl * x + eu * r * np.cos(t) + np.array([0, 0, 1.]) * r * np.sin(t) for t in np.linspace(0, TAU, m_)]
+    wh = 'wheel' + n; eu = np.array([-s * np.sin(.33), np.cos(.33), 0]); ring_ = lambda x, r, m_=45: [cen + axl * x + eu * r * np.cos(t) + np.array([0, 0, 1.]) * r * np.sin(t) for t in np.linspace(0, TAU, m_)]
     prof = [(-.072, .205), (-.084, .225), (-.094, .255), (-.090, .288), (-.072, .313), (-.045, .326), (0, .330), (.045, .326), (.072, .313), (.090, .288), (.094, .255), (.084, .225), (.072, .205)]; put(wh, 'tyre', [ring_(x, r) for x, r in prof], F(*cen))
     for sd in (-1, 1): put(wh, 'rlm02', [ring_(sd * x, r) for x, r in ((.074, .207), (.066, .196), (.045, .185), (.040, .10), (.062, .075), (.068, .045), (.066, .001))], D(*(axl * sd)))
     for h_ in range(8): t_ = TAU * h_ / 8; put(wh, 'dark', [[cen + axl * .0425 + (eu * np.cos(t_) + np.array([0, 0, 1.]) * np.sin(t_)) * .142 + (eu * np.cos(a_) + np.array([0, 0, 1.]) * np.sin(a_)) * r_ for a_ in np.linspace(0, TAU, 13)] for r_ in (.026, .001)], D(*axl)) # lightening holes
     rig[wh] = dict(p=cen.tolist(), a=(axl * s).tolist(), parent=g)
-    # cover in two sheets on the outside of the leg; when it is in, they lie in the lower skin. The lower one widens over the wheel
-    low_ = -Rg.T @ upn; o_ = lambda w: top + low_ * .075 + w * low_; side_ = np.cross(u0, axl); side_ *= np.sign(side_[2])
-    for w, mt in ((.004, 'paint109'), (-.004, 'rlm02')):
-        put(g, mt, [[o_(w) + r0 * u + axl * along * min(1, u) * .9 + side_ * v for v in np.linspace(-.13, .13, 5)] for u in np.linspace(.02, .58, 6)], D(*(low_ * np.sign(w)))); put(g, mt, [[o_(w + .006) + r0 * u + axl * along * u * .9 + side_ * v * np.interp(u, [.57, .70, .85, .98, 1.07, 1.12], [.13, .15, .21, .225, .17, .06]) for v in np.linspace(-1, 1, 9)] for u in np.linspace(.57, 1.12, 12)], D(*(low_ * np.sign(w))))
+    # Covers in two sheets: cut out of the lower skin itself where they close the opening, and carried back from there to the leg that is out. So they lie flush when the wheel is in
+    def low_skin(x, z): C_ = np.linspace(0, .9, 120); L_ = np.array([wing_pt(s * x, c_, -1) for c_ in C_]); return np.array([s * x, np.interp(z, L_[:, 2], L_[:, 1]), z])
+    A_, B_ = np.array([.60, -.40]), np.array([1.66, .08]); AB = B_ - A_; PE = np.array([-AB[1], AB[0]]) / np.linalg.norm(AB); back = lambda q: top + Rg.T @ (q - top)
+    for us, wf in ((np.linspace(-.06, .60, 8), lambda u: .097), (np.linspace(.605, 1.06, 14), lambda u: np.interp(u, [.6, .70, .78, .90, 1.0, 1.06], [.097, .10, .19, .245, .235, .18]))):
+        for w, mt in ((0, 'paint109'), (.006, 'rlm02')): put(g, mt, [[back(low_skin(*(A_ + AB * u + PE * wf(u) * v)) + [0, w + .002, 0]) for v in np.linspace(-1, 1, 7)] for u in us], D(*(Rg.T @ (upn * (1 if w else -1)))))
     # the well itself: the shader leaves out the skin over wheel and leg (game/shaders/k4skin.gdshader), here only its rim
     put(f'wing{n}2', 'rlm02', [[wing_pt(s * (1.66 + .345 * np.cos(t)), np.clip((.08 + .345 * np.sin(t) + .585 - .066 * 1.66) / 1.85, .02, .9), -1) + np.array([0, h_, 0]) for t in th] for h_ in (0, .13)], F(s * 1.685, 50, .05) if 0 else ('from', (s * 1.66, -.2, .08)))
 rig['rudder'] = dict(p=[0, .6, PX(1692)], a=[0, 1, 0])
@@ -240,4 +241,13 @@ im.save(f'{G}/textures/k4_dials.png')
 # the pilot must see over the nose: nothing on it within 15 cm of the middle may stand closer than 5 cm under his line of sight
 top_ = max(q[0][np.abs(q[0][:, 0]) < .15, 1].max() for (p_, m_), L_ in M.parts.items() if p_ in ('nose', 'body') for q in L_ if (np.abs(q[0][:, 0]) < .15).any() and q[0][:, 2].min() < rig['revi'][2] - .1 and q[0][:, 2].max() < 1.0)
 assert top_ < rig['eye'][1] - .05, ('the nose blocks the sight', top_, rig['eye'][1]); print('nose top', round(float(top_), 3), 'eye', round(rig['eye'][1], 3))
+for n_, s_ in (('L', -1), ('R', 1)): # when the wheel is in, nothing of leg, cover or tyre may hang below the wing
+    gr = rig['gear' + n_]; ax_ = np.array(gr['a']); K_ = np.array([[0, -ax_[2], ax_[1]], [ax_[2], 0, -ax_[0]], [-ax_[1], ax_[0], 0]]); RR = np.eye(3) + np.sin(gr['up']) * K_ + (1 - np.cos(gr['up'])) * K_ @ K_; worst = (-9, '', 0, 0)
+    for (p_, m_), L_ in M.parts.items():
+        if p_ in ('gear' + n_, 'wheel' + n_):
+            for q in L_:
+                for v in (np.asarray(q[0]) - gr['p']) @ RR.T + gr['p']:
+                    if abs(v[0]) < .62: continue
+                    C_ = np.linspace(0, .9, 40); LS = np.array([wing_pt(v[0], c_, -1) for c_ in C_]); US = np.array([wing_pt(v[0], c_, 1) for c_ in C_]); dn = np.interp(v[2], LS[:, 2], LS[:, 1]) - v[1]; worst = max(worst, (dn, p_ + ' ' + m_ + ' below', *v.round(2))); worst = max(worst, (v[1] - np.interp(v[2], US[:, 2], US[:, 1]) - .045, p_ + ' above', *v.round(2)))
+    print('wheel in, worst place', n_, worst); assert worst[0] < .012, 'the undercarriage hangs out of the wing'
 M.save(f'{G}/models/raw/k4.bin'); json.dump(rig, open(f'{G}/models/k4_rig.json', 'w'))

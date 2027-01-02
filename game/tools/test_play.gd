@@ -34,6 +34,11 @@ func _initialize() -> void:
 	var M: AircraftModel = g.planes[0].model
 	var gap_: float = top(M, M.parts.hood) - top(M, M.parts.head); ok(gap_ > 0.02, "the K-4's pilot sits under his hood: %.0f cm of room" % (gap_ * 100)); var P_: MeshInstance3D = M.parts.pilot; ok(range(P_.mesh.get_surface_count()).all(func(i: int) -> bool: return P_.get_active_material(i) == AircraftModel.mats()[P_.mesh.surface_get_name(i)]), "and wears his own clothes")
 	g.clips.calm = true; var sz: int = g.clips.size(); g.clips.calm = false; ok(sz == 192, "ordinary flight in a continuous stream is sent light")
+	g.cfg.d.clips = 1; g.cfg.d.clip_keep = true; g.cfg.d.clip_host = ""; g.start("free"); await frames(60 * 13); ok(not g.clips.clip.is_empty() and g.clips.clip.card in Cards.KINDS, "between highlights the film shows moving instruments: %s" % g.clips.clip.get("card", "nothing")); var was: String = g.clips.clip.get("text", "")
+	g.clips.event("kill", 0, -1); await frames(60 * 6); ok(not g.clips.clip.is_empty() and g.clips.clip.card == "", "a highlight gets the camera in time"); ok(was in Cards.TITLE.values() and not Presence.under(g).contains("km/h"), "the words beside it hold no numbers that age: %s / %s" % [was, Presence.under(g)])
+	g.cfg.d.clip_host = "https://x.invalid"; ok(g.presence.filming(g), "while the film runs, the pages of numbers keep silent"); g.cfg.d.clip_host = ""; ok(not g.presence.filming(g), "without a clip server they go on as before"); g.cfg.d.clips = 0
+	var seen_ := 0; for L in g.scenery.layers: for k_ in L.c: seen_ += L.c[k_].size()
+	ok(seen_ > 100, "trees worked out on another core arrive: %d" % seen_)
 	print("play: %d failed" % bad); quit(1 if bad else 0)
 
 ## the highest point of a part, in the axes of the aircraft

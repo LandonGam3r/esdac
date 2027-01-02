@@ -1,2 +1,2 @@
 #pragma once
-namespace ww2 { constexpr const char *VERSION = "0.25.0"; }
+namespace ww2 { constexpr const char *VERSION = "0.26.0"; }

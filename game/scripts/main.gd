@@ -397,11 +397,14 @@ func _process(dt: float) -> void:
 		if parked and (c.throttle > 0.22 or not r.get("on_ground", true)): parked = false; hud.say("Brakes off", 2)
 		sim.set_levers(0, c.throttle, wep, flap, gear, 1.0 if parked else c.brake, c.fire, 3000.0 if wep and not c.own_prop else c.rpm); sim.set_brakes(0, 1.0 if parked else c.brake, 0.0 if parked else c.skew); if not autopilot: sim.set_trim(0, c.trim.x, c.trim.y, c.trim.z)
 		if autopilot and (absf(c.roll) > 0.3 or absf(c.pitch) > 0.3): act("autopilot")
-	frame_dt = world_dt if run else 0.0
+	if real * 1000 > peak.get("ms", 0.0) and flying: peak = {"ms": real * 1000, "with": ", ".join(lap_now.keys().map(func(k: String) -> String: return "%s %.1f" % [k, lap_now[k]])) + ", card %.1f" % RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())} # dt is the time of the picture before, and so are these
+	lap("rest"); frame_dt = world_dt if run else 0.0
 	if run: sim.advance(world_dt)
+	lap("flight")
 	others.tick(dt)
 	r = sim.readings(own); if again and not own_layer and layer_at(r.time) != cutaway: set_layer(layer_at(r.time))
 	events(); camera(dt if run or (again or mode == "arena") and not paused else 0.0); draw_planes(world_dt if run else 0.0); fx.update(world_dt if run else 0.0, sim.velocity(own) if view != 2 and not (view == 4 and not arena.along) else Vector3.ZERO)
+	lap("drawing")
 	if run and not again: rules(world_dt)
 	if flying and view == 0 and planes.size() > 0: gun_sight(world_dt if run else 0.0)
 	if run: senses(world_dt)
@@ -409,8 +412,10 @@ func _process(dt: float) -> void:
 		var order := planes.filter(func(p: Dictionary) -> bool: return p.id != own and not p.gone).map(func(p: Dictionary) -> Array: return [p.id, p.model.global_position.distance_to(cam.global_position), false]); order.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1]); order.push_front([own, 0.0 if view == 0 else planes[own].model.global_position.distance_to(cam.global_position), view == 0]); order = order.slice(0, 2)
 		for o in order: if not o[2]: snd.ear(o[0], planes.filter(func(p: Dictionary) -> bool: return p.id == o[0])[0].model, cam, cam_ground())
 		snd.update(order, run, tempo, world_dt)
+	lap("sound")
 	if flying and not paused: clips.tick(world_dt if run else 0.0, dt)
-	cough(); panel.tick(); map.tick(dt); performance(real); hud.tick(dt); arena.tick(dt); data.tick(dt)
+	lap("clips")
+	cough(); panel.tick(); map.tick(dt); performance(real); hud.tick(dt); arena.tick(dt); data.tick(dt); lap("display")
 
 func cam_ground() -> float: var c := cam.global_position; return sim.ground(c.x + world.origin.x, c.z + world.origin.y)
 
@@ -593,6 +598,16 @@ func events() -> void:
 ## frame times go to a small log, and the picture is drawn a little coarser when it falls behind
 var clouds_ms := 0.0
 var card_ms := 0.0
+var hold := 0.0
+var trial_ := {}
+## how long each step of a picture takes on the processor, smoothed, and what stood out in the slowest picture of the last 20 seconds
+var laps := {}
+var lap_now := {}
+var lap_t := 0
+var peak := {}
+func lap(n: String) -> void:
+	var x := Time.get_ticks_usec(); if n: lap_now[n] = (x - lap_t) / 1000.0; laps[n] = lerpf(laps.get(n, 0.0), lap_now[n], 0.03)
+	lap_t = x
 func performance(real: float) -> void:
 	drawn += 1; if drawn in [1, 3, 10, 60, 300]: mark(true, "starting, %d frames drawn" % drawn if drawn < 300 else "")
 	mark_t += real; if mark_t > 5 and drawn > 300: mark_t = 0; mark(true)
@@ -605,6 +620,17 @@ func performance(real: float) -> void:
 	if hud.frame_ms > 17.8: slow += real; fast = 0
 	elif hud.frame_ms < 17.0: fast += real; slow = maxf(0, slow - real)
 	var vp := get_viewport(); var s := vp.scaling_3d_scale; var ready := 4.0 if card_ms + clouds_ms < 10.5 else 25.0 # room to spare on the card: back to the sharp picture soon, not after minutes
+	# a coarser picture only helps when the graphics card is the brake. So every cut is a trial: brings it nothing, it is taken back
+	hold = maxf(0.0, hold - real)
+	if trial_:
+		trial_.t += real; slow = 0.0
+		if trial_.t > 1.6:
+			if hud.frame_ms > trial_.ms * 0.95 and card_ms + clouds_ms + clips.cost * 0.7 < 13.5: vp.scaling_3d_scale = trial_.s; if relief != trial_.relief: relief = trial_.relief; cut_back()
+			if vp.scaling_3d_scale == trial_.s and relief == trial_.relief: hold = 40.0; note("a coarser picture brought nothing (%.1f ms before, %.1f after, card %.1f): taken back" % [trial_.ms, hud.frame_ms, card_ms])
+			trial_ = {}
+		return
+	if hold > 0.0: slow = 0.0
+	if slow > 1.5 and (s > 0.605 or slow > 3 and relief < 3): trial_ = {"t": 0.0, "ms": hud.frame_ms, "s": s, "relief": relief}
 	if slow > 3 and s <= 0.605 and relief < 3: relief += 1; cut_back(); slow = 0
 	elif fast > ready and relief > 0: relief -= 1; cut_back(); fast = 0
 	clips.pace = 12.0 if hud.frame_ms < 19.0 else 8.0 if hud.frame_ms > 22.0 else clips.pace
@@ -618,7 +644,7 @@ func cut_back() -> void:
 func write_log() -> void:
 	if frames.size() < 30: return
 	var a := frames.duplicate(); a.sort(); var sum := 0.0; for x in a: sum += x
-	note("%s view %d quality %d relief %d scale %.2f window %s | average %.1f ms, middle %.1f, slowest 1%% %.1f, worst %.1f | height %d m, aircraft %d, sound gaps %d, graphics memory %d MB, usual: picture %.1f ms, clouds %.1f ms, rudder help %s, slowest: card %.1f ms, processor %.1f ms, clips %d at %.1f ms, triangles %.1f + %.1f million in the shadows" % [mode, view, cfg.d.quality, relief, get_viewport().scaling_3d_scale, get_window().size, sum / a.size(), a[a.size() / 2], a[int(a.size() * 0.99)], a[-1], roundi(r.agl), planes.size(), snd.starved, vram(), card_ms, clouds_ms, cfg.d.assist, gpu, cpu, clips.made, clips.cost, tri_(Viewport.RENDER_INFO_TYPE_VISIBLE), tri_(Viewport.RENDER_INFO_TYPE_SHADOW)]); frames.clear(); log_t = 0
+	note("%s view %d quality %d relief %d scale %.2f window %s | average %.1f ms, middle %.1f, slowest 1%% %.1f, worst %.1f | height %d m, aircraft %d, sound gaps %d, graphics memory %d MB, usual: picture %.1f ms, clouds %.1f ms, rudder help %s, slowest: card %.1f ms, processor %.1f ms, clips %d at %.1f ms, triangles %.1f + %.1f million in the shadows" % [mode, view, cfg.d.quality, relief, get_viewport().scaling_3d_scale, get_window().size, sum / a.size(), a[a.size() / 2], a[int(a.size() * 0.99)], a[-1], roundi(r.agl), planes.size(), snd.starved, vram(), card_ms, clouds_ms, cfg.d.assist, gpu, cpu, clips.made, clips.cost, tri_(Viewport.RENDER_INFO_TYPE_VISIBLE), tri_(Viewport.RENDER_INFO_TYPE_SHADOW)]); note("  steps of the processor, ms: %s | slowest picture %.0f ms with %s | trees waiting %d" % [", ".join(laps.keys().map(func(k: String) -> String: return "%s %.1f" % [k, laps[k]])), peak.get("ms", 0.0), peak.get("with", "nothing"), scenery.waiting_.size()]); peak = {}; frames.clear(); log_t = 0
 
 func vram() -> int: return int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576)
 
@@ -694,6 +720,11 @@ func one_test() -> void:
 		for i in 125: sim.advance(1 / 12.0); r = sim.readings(own); draw_planes(1 / 12.0); body = sim.body(own); clips.tick(1 / 12.0, 1 / 12.0)
 	for i in n: RenderingServer.render_loop_enabled = not draw or i >= n - late; await get_tree().process_frame # only the last frames are drawn; every effect here runs on game time
 	if draw: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg(test.shot, 0.93)
+	if test.has("cards"): # every moving card of this moment, to files with this beginning
+		RenderingServer.render_loop_enabled = true; cfg.d.clips = 1; var m := clips._look(); for q in Cards.KINDS:
+			if not q in Cards.fitting(m): print("TEST no card ", q); continue
+			clips.trace = range(80).map(func(i: int) -> Array: return [m.t - 20.0 + i * 0.25, 1.0 + 3.0 * absf(sin(i * 0.11)), 0.0, 0.0]); clips.clip = {}; clips.calm = true; clips._card(m, q); clips.clip = {}; for i in 2: await RenderingServer.frame_post_draw
+			clips.face.get_texture().get_image().save_png("%s_%s.png" % [test.cards, q])
 	if test.has("clipshot"): clips.vp.get_texture().get_image().save_png(test.clipshot)
 	for i in (120 if test.has("clips") and not test.has("clipshot") else 0): await get_tree().process_frame
 	if test.has("count"): # how much the picture asks of the graphics card: triangles, separate things, draw calls; seen and in the shadow map

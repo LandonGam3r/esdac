@@ -36,3 +36,6 @@
 
 ## Order of work
 1. Test clip on Discord (0.7.2). 2. Choose the host, upload the same clip by hand, measure how fast it shows. 3. Second view on the GTX 970, measure. 4. Highlights only: a clip after a kill or manoeuvre. 5. Continuous, with the director.
+
+## One film (0.26.0)
+`Clips._film` runs 8 seconds behind the flight and decides for each stretch: footage when a highlight comes within 5 seconds, otherwise (Highlights) a card of up to 12 seconds from `cards.gd`. Cards use the same recorded moments as the footage, in a flat view without a world, always 192 x 192 at 8 pictures a second. `Presence.filming` keeps the pages of numbers and the news silent while the film runs; they come back when no clip has arrived for 45 seconds or without a clip server. `Presence.under` gives the second line, taken 8 seconds ago as well. Discord's web and phone apps stopped at a continuous stream of Full or Medium clips (LandonGam3r), so a continuous stream is always light. About 300 uploads an hour: the free 1,000 a day last for some three to four hours.

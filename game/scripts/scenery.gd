@@ -28,12 +28,29 @@ var far3: float = BAND[3]
 func set_detail(k: float) -> void:
 	if layers.is_empty(): return
 	var b := []; for v in BAND: b.append(v * k)
+	if k < 0.9: b[2] = b[1] + 1.0 # below High the form of loose twigs at middle distance is left out: closed crowns cover each other without any work for the card
 	far3 = b[3]; var hedge := HEDGE * k; var at := {"near": [0.0, b[0]], "mid": [b[0], b[1]], "lite": [b[1], b[2]], "far": [b[2], b[3]], "dome": [b[3], 1e6], "bush": [0.0, hedge]}
 	for n in mats: var r_: Array = at[n.get_slice("_", n.get_slice_count("_") - 1)]; mats[n].set_shader_parameter("lo", r_[0]); mats[n].set_shader_parameter("hi", r_[1])
 	for i in [[0, 0.0, b[0]], [1, 0.0, hedge], [2, b[0], b[1]], [3, b[1], b[2]], [4, b[2], minf(tree_range, b[3])]]: layers[i[0]].lo = i[1]; layers[i[0]].r = i[2]
 	layers[5].lo = b[3]
 
+## Working out where trees stand happens on another processor core; here at most two finished squares a picture are handed to the card, or flying low over woods would stutter
+var waiting_ := [] ## layer, square, number of the job, room for the answer
+func _ask(L: Dictionary, k: Vector2i) -> void:
+	var o := [L, k, 0, []]; var n: int = L.m.size(); var size_: float = L.size; var sp: float = L.sp; var hedge: bool = L.has("hedge"); var sim = w.sim; var box: Array = o[3]
+	o[2] = WorkerThreadPool.add_task(func() -> void: box.append(_places(sim, k, n, size_, sp, hedge))); waiting_.append(o)
+func _collect(most: int) -> void:
+	var i := 0
+	while i < waiting_.size() and most > 0:
+		var o: Array = waiting_[i]; if not WorkerThreadPool.is_task_completed(o[2]): i += 1; continue
+		WorkerThreadPool.wait_for_task_completion(o[2]); waiting_.remove_at(i); if o[0].c.has(o[1]): for q in o[0].c[o[1]]: q.queue_free()
+		if o[0].c.has(o[1]): o[0].c[o[1]] = _plant(o[0], o[1], o[3][0]); most -= 1 if o[0].c[o[1]] else 0
+func _exit_tree() -> void:
+	for o in waiting_: WorkerThreadPool.wait_for_task_completion(o[2])
+	waiting_.clear()
+
 func follow(cx: float, cy: float, cz: float, moved: bool, budget: int) -> void:
+	_collect(2 if waiting_.size() < 16 else 6) # more at the start of a flight
 	for k in mats: var m: ShaderMaterial = mats[k]; m.set_shader_parameter("world_origin", w.origin); m.set_shader_parameter("cloud_drift", w.land.get_shader_parameter("cloud_drift")); m.set_shader_parameter("t_sea", w.time); m.set_shader_parameter("cloud_cover", w.cloud_cover)
 	for L in layers:
 		if moved: for k in L.c: for n in L.c[k]: n.position = w.local(k.x * L.size, 0, k.y * L.size)
@@ -47,7 +64,10 @@ func follow(cx: float, cy: float, cz: float, moved: bool, budget: int) -> void:
 			for j in range(cj - rr, cj + rr + 1):
 				for i in (range(ci - rr, ci + rr + 1) if absi(j - cj) == rr else [ci - rr, ci + rr]):
 					var k := Vector2i(i, j); if L.c.has(k) or _dist(k, L.size, cx, cz) > L.r + (40.0 if L.size < 200 else 0.0): continue
-					L.c[k] = _chunk(L, k); made += 1; if made >= budget: break
+					if budget > 1000: L.c[k] = _chunk(L, k) # everything at once: for pictures
+					elif waiting_.size() < 40: L.c[k] = []; _ask(L, k)
+					else: made = budget
+					made += 1; if made >= budget: break
 				if made >= budget: break
 			if made >= budget: break
 
@@ -94,13 +114,19 @@ func _bush() -> Mesh:
 
 func _dist(k: Vector2i, s: float, x: float, z: float) -> float: return Vector2(maxf(0, absf(x - (k.x + 0.5) * s) - s / 2), maxf(0, absf(z - (k.y + 0.5) * s) - s / 2)).length()
 
-func _chunk(L: Dictionary, k: Vector2i) -> Array:
+func _chunk(L: Dictionary, k: Vector2i) -> Array: return _plant(L, k, _places(w.sim, k, L.m.size(), L.size, L.sp, L.has("hedge")))
+## for each kind of tree: the list for the graphics card, and the lowest and highest foot
+static func _places(sim: Object, k: Vector2i, kinds: int, size_: float, sp: float, hedge: bool) -> Array:
 	var out := []
-	for kind in L.m.size():
-		var b := w.sim.hedges(k.x * L.size, k.y * L.size, L.size) if L.has("hedge") else w.sim.scatter(k.x * L.size, k.y * L.size, L.size, L.sp, kind)
-		if b.is_empty(): continue
-		var y0 := 1e9; var y1 := -1e9; for i in range(7, b.size(), 16): y0 = minf(y0, b[i]); y1 = maxf(y1, b[i])
-		y0 -= 1.0; y1 += 24.0; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = L.m[kind]; mm.instance_count = b.size() / 16; mm.buffer = b
+	for kind in kinds:
+		var b: PackedFloat32Array = sim.hedges(k.x * size_, k.y * size_, size_) if hedge else sim.scatter(k.x * size_, k.y * size_, size_, sp, kind); var y0 := 1e9; var y1 := -1e9; for i in range(7, b.size(), 16): y0 = minf(y0, b[i]); y1 = maxf(y1, b[i])
+		out.append([b, y0 - 1.0, y1 + 24.0])
+	return out
+func _plant(L: Dictionary, k: Vector2i, found: Array) -> Array:
+	var out := []
+	for kind in found.size():
+		var b: PackedFloat32Array = found[kind][0]; if b.is_empty(): continue
+		var y0: float = found[kind][1]; var y1: float = found[kind][2]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = L.m[kind]; mm.instance_count = b.size() / 16; mm.buffer = b
 		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.position = w.local(k.x * L.size, 0, k.y * L.size); n.custom_aabb = AABB(Vector3(-12, y0, -12), Vector3(L.size + 24, y1 - y0, L.size + 24)); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if L.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.set_meta("y0", y0); n.set_meta("y1", y1); n.visible = false; add_child(n); out.append(n)
 	return out

@@ -5,7 +5,7 @@ const TITLE := "E.S.D.A.C." ## the short name, shown in Discord
 const FULL := "E.S.D.A.C. AI Research Application"
 const REPO := "https://github.com/LandonGam3r/esdac" ## opened by a click on either picture
 const TECH := REPO + "/blob/main/docs/TECHNICAL.md"
-const VERSION := "0.25.0"
+const VERSION := "0.26.0"
 const APP_ID := "1586740208001482879" ## built-in Discord application ID; the one in the settings goes first
 const PICTURE := ["", "loop", "immelmann", "split_s", "aileron_roll", "barrel_roll", "break_turn", "sustained_turn", "zoom_climb", "steep_dive", "dive_pullout", "stall"]
 const MEDIA := "https://raw.githubusercontent.com/LandonGam3r/esdac/main/media/" ## pictures on the project's GitHub page, used once they can be reached
@@ -132,8 +132,23 @@ func welcome(f: Dictionary, now: int) -> bool:
 	if greet == 0: greet = now + GREET_MS
 	return true
 
+## what stays true for a while, without numbers that change: the line under a clip or a moving card
+static func under(g: Node) -> String:
+	var plane: String = AircraftModel.NAMES[g.sim.kind_of(g.own)]
+	if g.sim.replay_on(): return "Replay, " + plane
+	if g.mode == "arena": return "AI battle, %d against %d" % [g.planes.filter(func(p: Dictionary) -> bool: return p.team == 0 and not p.dead).size(), g.planes.filter(func(p: Dictionary) -> bool: return p.team == 1 and not p.dead).size()]
+	if g.mode == "fight": var n: int = g.planes.filter(func(p: Dictionary) -> bool: return p.team != 0).size(); return ("%s, dogfight won" % plane if g.enemies_left == 0 else "%s against %d" % [plane, maxi(g.enemies_left, 0)]) + (", %d shot down" % g.kills if g.kills and n > 1 else "")
+	return plane + (", on the ground" if g.r.get("on_ground", false) else ", with others" if g.others.on else ", free flight")
+## While the film runs, Discord shows nothing else: no numbers of this moment beside pictures of a quarter of a minute ago. Without a clip for 45 seconds the pages come back
+var air_since := 0
+func filming(g: Node) -> bool:
+	var c: Variant = g.get("clips"); var now := Time.get_ticks_msec()
+	if c == null or not c.live() or not g.flying or g.paused: air_since = 0; return false
+	if air_since == 0: air_since = now
+	return now - maxi(air_since, film.get("at", 0)) < 45000
+
 ## a new clip is on the server: show it at once, and keep it a while in case no other follows
-func show_clip(url: String, text: String, seconds: float) -> void: film = {"url": url, "text": text, "at": Time.get_ticks_msec(), "until": Time.get_ticks_msec() + int(maxf(30.0, seconds * 2.0 + 8.0) * 1000)}; wait = 0.0
+func show_clip(url: String, text: String, seconds: float, under := "") -> void: film = {"url": url, "text": text, "under": under, "at": Time.get_ticks_msec(), "until": Time.get_ticks_msec() + int(maxf(30.0, seconds * 2.0 + 8.0) * 1000)}; wait = 0.0
 
 func tick(dt: float, g: Node) -> void:
 	check(g); wait -= dt
@@ -142,7 +157,9 @@ func tick(dt: float, g: Node) -> void:
 	var going: bool = g.flying and g.mode != "arena" and not g.paused and not g.planes[0].dead and not g.sim.replay_on() and g.tempo == 1.0
 	if wait < 1.0 and not asked and going: g.sim.predict(8.5); asked = true ## ready just before it is sent
 	var now := Time.get_ticks_msec(); peek -= dt; var early := {}
-	if wait > 0.0 and peek <= 0.0 and going: peek = 0.5; early = news(facts(g))
+	var on := filming(g)
+	if on and film and film.at >= air_since: film.until = maxi(film.until, now + 2000) # until the next one is there
+	if wait > 0.0 and peek <= 0.0 and going and not on: peek = 0.5; early = news(facts(g))
 	if early and early.key == told: early = {} # news does not wait for its turn
 	sent = sent.filter(func(t: int) -> bool: return now - t < 20000)
 	var fresh: bool = film and not film.get("shown", false) # a new clip keeps one of Discord's few updates free for itself
@@ -151,9 +168,11 @@ func tick(dt: float, g: Node) -> void:
 	if a and going and a.alive:
 		f.r = f.r.duplicate(); for k in ["alt", "ias", "heading", "g", "pitch", "roll"]: f.r[k] = a[k]
 		if guess.is_empty(): guess = {"due": g.r.time + 7.5, "alt": a.alt, "ias": a.ias, "alt0": plain.alt, "ias0": plain.ias}
-	var n := news(f); var p: Dictionary
+	var n := {} if on else news(f); var p: Dictionary
 	if n and n.key != told: told = n.key; p = n
 	elif now < trial and online: p = CLIP
+	elif on and (film.is_empty() or film.at < air_since): film = {}; p = {"id": "soon", "details": "Taking off" if f.r.get("on_ground", false) else "In the air", "state": under(g), "pic": "logo"} # the film begins in a moment
+	elif on: p = {"id": "film", "details": film.text, "state": film.under, "pic": "logo"}
 	elif pipe.status() == 2 and welcome(f, now): p = INTRO # the same message again is not sent, so it plays on undisturbed
 	else: var L := pages(f); p = L[turn % L.size()]; turn += 1
 	shown = p; if id.is_empty(): return
@@ -169,12 +188,12 @@ static func buttons(f: Dictionary) -> Array:
 func activity(p: Dictionary, f: Dictionary, pack: bool) -> Dictionary:
 	var pic: String = p.pic; if pic.begins_with("live/") and not online: pic = "logo"
 	var url := func(n: String) -> String: return MEDIA + (n if "/" in n else ("" if n in ["logo", "intro"] else "cards/") + n) + (".gif" if n == "intro" else ".webp" if n.begins_with("clips/") else ".png") + "?v=" + VERSION
-	var card := live(f) if pic != "intro" else ""; var a := {"name": TITLE, "details": p.details, "state": p.state, "timestamps": {"start": since}, "assets": {"large_image": card if card else url.call(pic) if online else pic if pack else "logo", "large_text": "%s, version %s" % [FULL, VERSION], "large_url": REPO}}
+	var card := live(f) if not pic in ["intro"] and not p.id in ["soon", "film"] else ""; var a := {"name": TITLE, "details": p.details, "state": p.state, "timestamps": {"start": since}, "assets": {"large_image": card if card else url.call(pic) if online else pic if pack else "logo", "large_text": "%s, version %s" % [FULL, VERSION], "large_url": REPO}}
 	if not pic in ["logo", "intro"] and (online or pack): a.assets.small_image = url.call("logo") if online else "logo"; a.assets.small_text = "Version %s. Code: %s" % [VERSION, REPO.trim_prefix("https://")]; a.assets.small_url = REPO
 	if p.has("party") and p.party[0] > 0: a["party"] = {"id": "fight", "size": p.party}
 	if f.get("party", []): a["party"] = {"id": "flight-" + str(since), "size": f.party}
 	if f.get("others", -1) >= 0: a["buttons"] = buttons(f)
-	if film and Time.get_ticks_msec() < film.until and not pic in ["intro", "clips/sample"]: a.assets.large_image = film.url; a.details = film.text; a.state = p.details; if online: a.assets.small_image = url.call("logo"); a.assets.small_text = "Version %s. Code: %s" % [VERSION, REPO.trim_prefix("https://")]; a.assets.small_url = REPO
+	if film and Time.get_ticks_msec() < film.until and not pic in ["intro", "clips/sample"]: a.assets.large_image = film.url; a.details = film.text; a.state = film.under if film.get("under", "") else p.details; if online: a.assets.small_image = url.call("logo"); a.assets.small_text = "Version %s. Code: %s" % [VERSION, REPO.trim_prefix("https://")]; a.assets.small_url = REPO
 	if f.replay and f.tempo == 1.0: var now := int(Time.get_unix_time_from_system()); a.timestamps = {"start": now - int(f.at), "end": now + int(f.of - f.at)}
 	return a
 
