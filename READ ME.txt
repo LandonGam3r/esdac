@@ -1,0 +1,104 @@
+E.S.D.A.C. AI RESEARCH APPLICATION 0.29.0
+
+START
+Unzip the whole folder and run ESDAC.exe. Keep ESDAC.pck and ESDAC-land.pck beside it.
+Windows may show "Windows protected your PC", because the program is not signed. Choose More info, then Run anyway.
+Needs 64-bit Windows and a graphics card with an up-to-date Direct3D 12 or Vulkan driver.
+The first start takes longer while the graphics card prepares the shaders.
+
+JOYSTICK
+Plug it in and open "Joystick and controls". Stick, pedals and throttle are guessed for you.
+If a bar does not follow your hand, press Set and move the right axis all the way. The trigger fires by itself; all other buttons are set under Keys.
+
+KEYS
+F1 in flight shows them all. Change them in the menu under Keys. F4 looks inside: systems, stress, engine, airflow, pilot. F6 opens the map. F7 shows the data overlay: air and forces, machine, and what a computer pilot thinks. The mouse wheel moves closer.
+
+FLIGHT HELP
+Settings > Flight help. Full: your stick asks for a turn, and the help moves the elevator as far as that needs, at speed only a few degrees. Light: your stick moves elevator and ailerons directly, and the help only does the feet. Off: the bare aircraft.
+At speed nobody can push the controls all the way: the air is too strong. F7 shows how much is possible now. The hangar can show your joystick one to one.
+
+BF 109 K-4
+Choose it in the menu under "Your aircraft", or under Dogfight for you and the enemy. The hangar and multiplayer have the P-51D only.
+A cold start goes like that of the P-51D, but by hand: two men turn a flywheel for five seconds, then it is let in and turns the engine over. What the switches call Mixture is its stop lever.
+One lever sets boost and propeller. Take-off: flaps are at 20 degrees and the tail wheel is locked for you. Open the throttle in about six seconds, hold it straight with right rudder, keep the stick in the middle and a little to the right. At 180 km/h pull half way. Do not hold the stick back from the start: the wing is then close to its stall and the left tip drops.
+Emergency power sprays water-methanol into the engine: ten minutes at a time, then five of rest. When the tank is empty, throttle back at once or the engine dies.
+The trigger fires everything: one 30 mm cannon with 65 shells and two machine guns with 300 rounds each. J fires only the machine guns, Y only the cannon; under Keys you can put them on joystick buttons. The cannon's shells are slow, so get close. The ring of the Revi sight is as wide as a fighter at 100 metres.
+The elevator grows heavy with speed: do not dive after somebody and expect to pull out late.
+
+GUN SIGHT (K-14)
+The cross shows where the guns point. The dot with six diamonds is moved by a gyro and shows where to aim at a turning enemy: put the dot on him, hold it steady for a second, fire.
+The diamonds should just enclose his wings: that is the range. The help turns the range grip for you (Settings), or use Page Up and Page Down. F8 changes the picture.
+Under 600 feet ignore the diamonds. If the dot is far from the cross, you are too far away for such a hard turn.
+
+WHAT YOUR AIRCRAFT CAN TAKE
+At our weight 6.6 g is allowed and the wing breaks near 9 g. Above about 300 mph do not throw the stick to and fro: the tail goes first. You can hear the metal groan before it gives way.
+
+AI BATTLE
+Menu > AI battle. Computer pilots fight and you look on. Click a name, or press N, to follow somebody. 1 to 5 choose the camera; "Director" lets it choose by itself.
+5 is the free camera: hold the right mouse button to turn, W A S D to move, Q and E for down and up, Shift for faster. F3 lets it stand still or travel along. It works in every replay too.
+P halts time while the camera still moves. - and = change the speed of time, F5 opens the replay.
+
+WEATHER
+Settings > Weather. Each flight gets its own version of the scene that you choose. In rough air the flight help works harder; near hills and under clouds you feel rising and sinking air.
+
+THE PILOT
+Pull hard and your sight fades from the edges; keep pulling and you faint for about ten seconds. Ease the stick when colours go. Wounds bleed, and weaken the arm or leg that is hit.
+Settings has a switch for load and thin air, and one for the anti-g suit.
+
+YOUR RECORD
+Menu > Your record and the leaderboard. It is kept on this PC only.
+
+MULTIPLAYER (first version, home network)
+Menu > Multiplayer. Choose a name and a side. "Practice" gives you one opponent over a simulated line, alone on one PC. "Host a flight" opens your flight; on another PC with the same version it appears under Multiplayer by itself, or type the invite code of the host. With Discord on, your profile then has a Join button; you don't see your own button, others do. Backspace gives you a new aircraft. The flight goes on behind the menu.
+esdac-server.exe hosts without graphics: esdac-server "name" players port weather (0 to 3). Close it with Ctrl+C.
+The game never saves or shows an IP address. PCs that connect directly do need each other's address to talk. The traffic is not encrypted yet: use it only on a network you trust.
+
+HANGAR
+Menu > Hangar. Drag to look round, right button to move, wheel to come closer. Click a part for its name and source, double-click to go to it.
+Cut the aircraft open, take it apart, move its controls or run the engine, slowed down if you like. Esc goes back. A flight you were in waits for you.
+
+ENGINE
+The throttle sets manifold pressure; the propeller holds the engine speed of its own lever, as in the real aircraft. That lever follows the throttle by itself.
+[ and ] make it yours until the next start. An axis for it, or no following at all, is under Joystick and controls.
+Full power is 61 inHg with 3000 rpm. For cruising use 46 with 2700 or 36 with 2400.
+
+SLOW MOTION AND REPLAY
+- and = make time slower and faster, down to 1000 times slower. With F4 on Engine you then see the crank at its true angle.
+F5 opens a replay of the flight. P pauses, Left and Right jump 5 seconds, Shift with Left or Right goes one step of 1/240 second.
+Drag the bar to go anywhere. The views and F4 work as in flight. F5 closes it and you fly on from where you were.
+
+PILOTS
+A dogfight picks learning pilots from a squadron of 24. Each has a name, a record and a skill of his own.
+They train in the background on spare processor cores. Dogfight > Look at the squadron shows them and turns training off.
+Your fights count in their records. Your squadron is kept when you update.
+
+DISCORD
+Works by itself when Discord is running. Discord lab in the menu shows what is sent, and turns it off.
+In the menu after the start the intro plays three times, unless you start a flight. The pictures come from the project's page on GitHub; the game checks once at the start whether they are there.
+
+STARTING THE ENGINE
+Menu > Start with a cold engine. I starts the engine for you and stops it on the ground. O shows the switches, if you want to do it yourself:
+1. Battery, generator, fuel and booster pump on. Mixture on Cut-off.
+2. Hold Prime: three to four seconds when cold, one when hot.
+3. Ignition on Both, hold Starter.
+4. When it fires, mixture to Run. Let go of the starter when it runs by itself.
+Too much fuel floods it: keep the starter turning with the mixture on Cut-off. The brakes hold until you open the throttle.
+A horn sounds in the air when the throttle is almost closed and the wheels are up.
+
+LIVE CLIPS
+Discord lab > Live clips films your flight for your Discord profile: only highlights, or a new clip every 15 seconds while there is something to see.
+"Clip quality" (full, medium, light) makes them smaller, for when Discord shows a "?" instead of the picture.
+It needs your own free clip server; docs/MAINTENANCE.md on the project's GitHub page explains it. Fill in its address and press Test.
+Without a server, "Also keep the last 12 clips on this PC" still makes them for you. Anyone with the address of a clip can see it for an hour (15 minutes with the clip server of before 0.13.0).
+Discord stops moving pictures while its own window is not active. Look on your phone or another PC.
+
+IF SOMETHING GOES WRONG
+Settings > Open the log folder. Send flight-log.txt and the newest file in the logs folder.
+If it crashes while starting, just start it again: the second start uses simple graphics by itself.
+If that fails too, try "Start with Vulkan.bat".
+To record: OBS window or display capture works. Game capture needs "Let recorders hook in" under Settings.
+
+UPDATING OR GOING BACK
+Each version has its own folder. Settings are kept separately, carried forward automatically,
+and backed up when their format changes. To go back, run the older folder.
+To remove the program, delete its folder and %APPDATA%\Godot\app_userdata\WW2 Flight Test Bed.
