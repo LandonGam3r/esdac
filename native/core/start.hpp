@@ -5,7 +5,7 @@
 #pragma once
 #include "plant.hpp"
 namespace ww2 {
-enum Sw : unsigned { BATT = 1, GENR = 2, MAGR = 4, MAGL = 8, FUEL = 16, BOOST = 32, PRIME = 64, CRANK = 128, MIXRUN = 256, MIXRICH = 512, HORNOFF = 1024 };
+enum Sw : unsigned { BATT = 1, GENR = 2, MAGR = 4, MAGL = 8, FUEL = 16, BOOST = 32, PRIME = 64, CRANK = 128, MIXRUN = 256, MIXRICH = 512, HORNOFF = 1024, NOMG = 2048, NOMK = 4096 }; // the last two: this press of a trigger is not for the machine guns, or not for the cannon (K-4)
 constexpr unsigned FLYING = BATT | GENR | MAGR | MAGL | FUEL | BOOST | MIXRUN;
 struct Electric {
   static constexpr double AH = 34, INNER = 0.022 /* ohm (e) */; double soc = 1, bus = 28, battA = 0, genA = 0, load = 0, starterA = 0; bool battOk = true, genOk = true, charging = false;

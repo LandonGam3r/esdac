@@ -13,6 +13,7 @@ var skew := 0.0 ## how much more one wheel brakes than the other, right is posit
 var _key_brake := 0.0
 var _rest := {} ## where each toe brake stands when no foot is on it
 var fire := false
+var guns := [true, true] ## which guns this press is for: machine guns, cannon
 var target := false
 var look := Vector2.ZERO
 var trim := Vector3.ZERO
@@ -34,11 +35,11 @@ const ACTIONS := [
 	["Flying", "roll_left", "Roll left", [KEY_A, KEY_LEFT]], ["Flying", "roll_right", "Roll right", [KEY_D, KEY_RIGHT]], ["Flying", "nose_down", "Nose down", [KEY_W, KEY_UP]], ["Flying", "nose_up", "Nose up", [KEY_S, KEY_DOWN]], ["Flying", "rudder_left", "Rudder left", [KEY_Q]], ["Flying", "rudder_right", "Rudder right", [KEY_E]],
 	["Flying", "throttle_up", "Throttle up", [KEY_R]], ["Flying", "throttle_down", "Throttle down", [KEY_X]], ["Flying", "wep", "Emergency power", [KEY_T]], ["Flying", "rpm_up", "Propeller faster", [KEY_BRACKETRIGHT]], ["Flying", "rpm_down", "Propeller slower", [KEY_BRACKETLEFT]],
 	["Flying", "engine", "Start or stop the engine", [KEY_I]], ["Flying", "switches", "Engine switches", [KEY_O]], ["Flying", "gear", "Landing gear", [KEY_G]], ["Flying", "flap_down", "Flaps down", [KEY_V]], ["Flying", "flap_up", "Flaps up", [KEY_C]], ["Flying", "brake", "Brakes (hold)", [KEY_B]], ["Flying", "trim", "Trim for this moment", [KEY_K]], ["Flying", "trim_down", "Trim nose up", [KEY_SEMICOLON]], ["Flying", "trim_up", "Trim nose down", [KEY_APOSTROPHE]], ["Flying", "trim_left", "Rudder trim left", [KEY_COMMA]], ["Flying", "trim_right", "Rudder trim right", [KEY_PERIOD]], ["Flying", "assist", "Flight help", [KEY_H]], ["Flying", "autopilot", "Autopilot", [KEY_L]],
-	["Fighting", "fire", "Fire (hold)", [KEY_SPACE, -1]], ["Fighting", "target", "Eyes on the enemy (hold)", [KEY_F]], ["Fighting", "next_target", "Next enemy, or next pilot", [KEY_N]], ["Fighting", "zoom", "Zoom (hold)", [KEY_Z]], ["Fighting", "range_up", "Gun sight: further", [KEY_PAGEUP]], ["Fighting", "range_down", "Gun sight: closer", [KEY_PAGEDOWN]], ["Fighting", "sight", "Gun sight: gyro, both, fixed", [KEY_F8]], ["Fighting", "markers", "Aircraft markers", [KEY_F2]], ["Fighting", "lead", "Show where to aim", [KEY_F3]],
+	["Fighting", "fire", "Fire all guns (hold)", [KEY_SPACE, -1]], ["Fighting", "fire_mg", "K-4: machine guns only (hold)", [KEY_J]], ["Fighting", "fire_mk", "K-4: cannon only (hold)", [KEY_Y]], ["Fighting", "target", "Eyes on the enemy (hold)", [KEY_F]], ["Fighting", "next_target", "Next enemy, or next pilot", [KEY_N]], ["Fighting", "zoom", "Zoom (hold)", [KEY_Z]], ["Fighting", "range_up", "Gun sight: further", [KEY_PAGEUP]], ["Fighting", "range_down", "Gun sight: closer", [KEY_PAGEDOWN]], ["Fighting", "sight", "Gun sight: gyro, both, fixed", [KEY_F8]], ["Fighting", "markers", "Aircraft markers", [KEY_F2]], ["Fighting", "lead", "Show where to aim", [KEY_F3]],
 	["Looking", "view", "Next view", [KEY_TAB]], ["Looking", "view1", "Cockpit", [KEY_1]], ["Looking", "view2", "Chase", [KEY_2]], ["Looking", "view3", "Fly-by", [KEY_3]], ["Looking", "view4", "Target", [KEY_4]], ["Looking", "view5", "Free camera (replay, AI battle)", [KEY_5]], ["Looking", "data", "Data overlay: air, machine, mind", [KEY_F7]], ["Looking", "look", "Look around (hold and drag)", [-2]], ["Looking", "centre", "Look straight ahead", [-3]], ["Looking", "cutaway", "Look inside", [KEY_F4]],
 	["Time", "slower", "Slower", [KEY_MINUS, KEY_KP_SUBTRACT]], ["Time", "faster", "Faster", [KEY_EQUAL, KEY_KP_ADD]], ["Time", "replay", "Replay", [KEY_F5]], ["Time", "pause", "Pause", [KEY_P]], ["Time", "restart", "Start again", [KEY_BACKSPACE]],
 	["Looking", "map", "Map", [KEY_F6]], ["Other", "help", "Show the keys", [KEY_F1]], ["Other", "units", "Metric or imperial", [KEY_U]], ["Other", "mute", "Sound on or off", [KEY_M]], ["Other", "fullscreen", "Full screen", [KEY_F11]], ["Other", "photo", "Save a picture", [KEY_F12]]]
-const HOLD := ["roll_left", "roll_right", "nose_down", "nose_up", "rudder_left", "rudder_right", "throttle_up", "throttle_down", "rpm_up", "rpm_down", "range_up", "range_down", "brake", "trim_down", "trim_up", "trim_left", "trim_right", "fire", "target", "zoom", "look"]
+const HOLD := ["roll_left", "roll_right", "nose_down", "nose_up", "rudder_left", "rudder_right", "throttle_up", "throttle_down", "rpm_up", "rpm_down", "range_up", "range_down", "brake", "trim_down", "trim_up", "trim_left", "trim_right", "fire", "fire_mg", "fire_mk", "target", "zoom", "look"]
 const SLOTS := 3
 const HAT := {"up": Vector2.UP, "down": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}
 var _map := {} ## key code -> action, rebuilt when a key changes
@@ -234,7 +235,7 @@ func looking(dt: float) -> void: ## joystick hat, also in replays
 
 func update(dt: float) -> void:
 	var kr := on("roll_right") - on("roll_left"); var kp := on("nose_up") - on("nose_down"); var ky := on("rudder_right") - on("rudder_left")
-	fire = down("fire"); var br := on("brake"); target = down("target"); zoom = down("zoom")
+	var all_ := down("fire"); var mg_ := down("fire_mg"); var mk_ := down("fire_mk"); fire = all_ or mg_ or mk_; guns = [all_ or mg_ or not mk_, all_ or mk_ or not mg_]; var br := on("brake"); target = down("target"); zoom = down("zoom")
 	var ar := axis("roll"); var ap := axis("pitch"); var ay := axis("yaw"); var at := axis("throttle"); var dz: float = cfg.d.deadzone; var cv: float = cfg.d.curve
 	if not is_nan(at): # the lever takes over once it moves
 		if is_nan(_lever): _lever = at

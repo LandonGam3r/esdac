@@ -183,26 +183,118 @@ for g, (x, y, r, c) in GA.items(): r_ = r * .00105; M.tube(ck, 'dark', [(BX(x), 
 x, y, r = BX(540), BY(378), .042; M.tube(ck, 'dark', [(x, y, zb), (x, y, zb + .010)], r, 32); disc('horizon', 'horizon109', x, y, zb + .0105, r * .92)
 hand('ias', 'ias', .82, .05, 100, 900, 0, 330); hand('vario', 'vario', .80, .05, -30, 30, -250, 70); hand('altf', 'alt', .84, .045, 0, 1, 0, 360, lift=.002); hand('altk', 'alt', .50, .08, 0, 10, 0, 360); hand('comp', 'comp', .78, .07, 0, 360, 0, 360); hand('fuelp', 'press', .74, .05, 0, 3, -150, -30); hand('oilp', 'press', .74, .05, 0, 15, 150, 30, lift=.002)
 hand('cool', 'cool', .74, .07, 0, 130, -120, 120); hand('oilt', 'oilt', .74, .07, 0, 130, -120, 120); hand('rpm', 'rpm', .82, .05, 500, 3500, -150, 150); hand('pitch', 'pitch', .74, .05, 0, 1, -80, 80); hand('boost', 'boost', .82, .05, .6, 1.8, -150, 150); hand('fuel', 'fuel', .74, .05, 0, 400, -110, 110); hand('mw', 'mw', .72, .06, 0, 1, -130, 130); hand('hour', 'clock', .50, .09, 0, 12, 0, 360); hand('minute', 'clock', .78, .05, 0, 12, 0, 360, lift=.002)
-# the cover of the MK 108 between the legs, with the fuse box of the bomb gear on it
-put(ck, 'rlm66b', [[[.135 * np.cos(t), .20 - .44 * u, zb - .10 + .20 * np.sin(t) * (1 - .35 * u) + .05 * u] for t in np.linspace(np.pi, 0, 19)] for u in np.linspace(0, 1, 8)], F(0, 0, zb - .2)); M.box(ck, 'rlm66', (BX(516), BY(716), zb - .02), (BX(620), BY(570), zb + .09)); M.box(ck, 'rlm02', (BX(520), BY(712), zb + .09), (BX(600), BY(574), zb + .094)); M.box(ck, 'dark', (BX(553), BY(645), zb + .094), (BX(563), BY(592), zb + .105))
+# ---- the fittings, by their numbers in the handbook part 9A, figure 1 (page 7). Places from that drawing and from the photographs part 4, figures 1, 2 and 5 (left side) and part 9A, figure 8 (right side); sizes by eye from the same (e)
+def knob(x, y, z, r, mat='black109', part=ck, n=10): put(part, mat, [[[x + r * np.sin(a_) * np.cos(t), y + r * np.cos(a_), z + r * np.sin(a_) * np.sin(t)] for t in np.linspace(0, TAU, n + 1)] for a_ in np.linspace(0, np.pi, 6)], F(x, y, z))
+def rod(pts, r, mat='black109', n=8, part=ck): M.tube(part, mat, pts, r, n)
+def drum(c, ax, r, h, mat='rlm66', n=24, part=ck): c = np.array(c, float); d = np.array(ax, float); d /= np.linalg.norm(d); M.tube(part, mat, [c, c + d * h], r, n)
+def block(c, half, mat='rlm66', yaw=0., pitch=0., part=ck): # a box that may stand at an angle
+    cy_, sy_, cp, sp = np.cos(yaw), np.sin(yaw), np.cos(pitch), np.sin(pitch); A_ = np.array([[cy_, 0, sy_], [0, 1, 0], [-sy_, 0, cy_]]) @ np.array([[1, 0, 0], [0, cp, -sp], [0, sp, cp]]); c = np.array(c, float); h_ = np.array(half, float)
+    for ax in range(3):
+        for sg in (-1, 1):
+            u, v = [q for q in range(3) if q != ax]; P = np.zeros((2, 2, 3)); 
+            for a_ in (0, 1):
+                for b_ in (0, 1): w = np.zeros(3); w[ax] = sg * h_[ax]; w[u] = (a_ * 2 - 1) * h_[u]; w[v] = (b_ * 2 - 1) * h_[v]; P[a_, b_] = c + A_ @ w
+            put(part, mat, P, F(*c))
+    return lambda q: c + A_ @ np.array(q, float)
+WX = lambda y: float(np.interp(y, [-.275, 0, sill], [.30, .345, .325])) # half width between the walls
+# 52 cover of the MK 108 between the legs, 51 auxiliary board with the fuse box ZSK 244 A, 54 cocking knob
+put(ck, 'rlm66b', [[[.135 * np.cos(t), .20 - .44 * u, zb - .10 + .20 * np.sin(t) * (1 - .35 * u) + .05 * u] for t in np.linspace(np.pi, 0, 25)] for u in np.linspace(0, 1, 10)], F(0, 0, zb - .2)); M.box(ck, 'rlm66', (BX(516), BY(716), zb - .02), (BX(620), BY(570), zb + .086)); M.box(ck, 'rlm02', (BX(518), BY(714), zb + .086), (BX(618), BY(572), zb + .091))
+rod([(BX(556), BY(650), zb + .09), (BX(556), BY(590), zb + .104)], .007, 'black109', 6); drum((BX(556), BY(622), zb + .091), (0, 0, 1), .013, .006, 'black109')
+for k in range(4): drum((BX(604), BY(596 + 28 * k), zb + .091), (0, 0, 1), .0075, .007, 'bare109', 12); drum((BX(604), BY(596 + 28 * k), zb + .098), (0, 0, 1), .005, .002, 'black109', 12)
+for x_ in (522, 614):
+    for y_ in (578, 708): drum((BX(x_), BY(y_), zb + .091), (0, 0, 1), .003, .0012, 'bare109', 8)
+rod([(.03, -.02, zb + .11), (.03, -.02, zb + .15)], .010, 'bare109'); drum((.03, -.02, zb + .15), (0, 0, 1), .019, .014, 'black109', 16); rod([(-.02, -.03, zb + .11), (.03, -.02, zb + .12)], .006, 'bare109')
 for s in (-1, 1):
-    put(ck, 'rlm66', [[[s * np.interp(y, [-.275, 0, sill], [.30, .345, .325]), y, z] for z in np.linspace(.10, 1.60, 12)] for y in np.linspace(-.275, sill, 7)], D(-s, 0, 0)); M.box(ck, 'rlm66', (min(s * .24, s * .36), -.20, zb + .34), (max(s * .24, s * .36), -.06, 1.42)); M.box(ck, 'rlm66b', (min(s * .325, s * .345), sill - .03, zb - .02), (max(s * .325, s * .345), sill + .004, 1.7))
-    for k in range(7): M.box(ck, 'rlm02', (min(s * .318, s * .332), -.20, .72 + .15 * k), (max(s * .318, s * .332), sill - .03, .735 + .15 * k))
-    # pedal: a shell with three slots and a strap over the toe
-    put('pedal' + 'LR'[s > 0], 'steel', [[[s * .150 + .052 * q * (1 - .25 * u), -.24 + .17 * u, .33 - .03 * u - .02 * (1 - q * q)] for q in np.linspace(-1, 1, 7)] for u in np.linspace(0, 1, 4)], D(0, .2, 1)); M.tube('pedal' + 'LR'[s > 0], 'leather', [(s * .15 - .05, -.12, .31), (s * .15 - .03, -.09, .40), (s * .15 + .03, -.09, .40), (s * .15 + .05, -.12, .31)], .008, 6)
-put(ck, 'rlm66', [[[x, -.275, z] for z in np.linspace(.10, 1.60, 4)] for x in (-.3, .3)], D(0, 1, 0)); put(ck, 'rlm66', [[[x, y, 1.34 + (y - .1) * .36] for x in np.linspace(-.35, .35, 5)] for y in np.linspace(-.275, sill + .02, 5)], D(0, 0, -1)); put(ck, 'rlm66', [[[x, sill - .01, z] for x in (-.33, .33)] for z in (1.42, 1.60)], D(0, 1, 0)); put(ck, 'dark', [[[x, y, .12] for x in (-.28, .28)] for y in (-.275, .36)], D(0, 0, 1))
-M.box(ck, 'leather', (-.20, -.13, 1.02), (.20, -.08, 1.40)); M.box(ck, 'rlm66', (-.21, -.14, 1.38), (.21, .34, 1.41)); M.box(ck, 'rlm66', (-.15, .40, 1.36), (.15, .70, 1.372)); M.tube(ck, 'steel', [(-.15, .44, 1.37), (-.25, sill, 1.50)], .01, 6); M.tube(ck, 'steel', [(.15, .44, 1.37), (.25, sill, 1.50)], .01, 6)
-# stick KG 13A: knee in the tube, grip leaning right; throttle and levers on the left; hand wheels for tailplane and flaps
-M.tube('stick', 'rlm66', [(0, -.25, .86), (.005, -.21, .855), (.02, -.16, .865), (.03, -.13, .88)], [.022, .022, .019, .017], 12); M.tube('stick', 'dark', [(.03, -.13, .88), (.036, -.09, .893), (.040, -.02, .897), (.042, .005, .895), (.044, .025, .886)], [.018, .021, .019, .022, .013], 12); M.tube('stick', 'steel', [(.044, .0, .873), (.044, .022, .862)], .006, 8); rig['stick'] = dict(p=[0, -.25, .86], a=[1, 0, 0])
-M.box(ck, 'rlm66b', (-.372, .02, .70), (-.335, .16, .98)); M.tube('lever', 'steel', [(-.335, .05, .82), (-.330, .18, .82)], .010, 8); M.tube('lever', 'dark', [(-.345, .19, .82), (-.275, .19, .82)], .019, 12); rig['lever'] = dict(p=[-.335, .05, .82], a=[1, 0, 0])
-for x, z, r in ((-.335, 1.22, .15), (-.306, 1.24, .145)):
-    put(ck, 'steel', [[[x + .010 * np.cos(q), -.06 + (r + .010 * np.sin(q)) * np.cos(t), z + (r + .010 * np.sin(q)) * np.sin(t)] for t in np.linspace(0, TAU, 41)] for q in np.linspace(0, TAU, 9)], D(0, 1, 0) if 0 else F(x, -.06, z))
-    for k in range(4): t = TAU * k / 4 + .4; M.tube(ck, 'steel', [(x, -.06, z), (x, -.06 + r * np.cos(t), z + r * np.sin(t))], .008, 6)
-for x0, x1, y0, y1, z0, z1, mt in ((.26, .34, -.06, .06, 1.00, 1.16, 'rlm66b'), (.27, .34, -.06, .03, 1.18, 1.28, 'rlm02'), (.26, .33, -.06, -.02, .86, .98, 'dark'), (.335, .36, .10, .34, .74, .98, 'rlm66b')): M.box(ck, mt, (x0, y0, z0), (x1, y1, z1))
-M.tube(ck, 'mask', [(.33, -.03, 1.05), (.35, .06, 1.20), (.33, .08, 1.34), (.26, .10, 1.36)], .016, 10)
-gz = .665; M.box('revi', 'dark', (.030, .475, gz - .055), (.100, .580, gz + .050)); M.tube('revi', 'dark', [(.065, .58, gz), (.065, .600, gz)], .030, 20); M.tube('revi', 'steel', [(BX(572), .47, gz - .02), (.05, .50, gz - .02)], .010, 8); M.quad('reviglass', 'sightglass', (.022, .607, gz + .035), (.108, .607, gz + .035), (.108, .722, gz - .034), (.022, .722, gz - .034))
+    put(ck, 'rlm66', [[[s * WX(y), y, z] for z in np.linspace(.10, 1.60, 12)] for y in np.linspace(-.275, sill, 7)], D(-s, 0, 0)); M.box(ck, 'rlm66b', (min(s * .325, s * .345), sill - .03, zb - .02), (max(s * .325, s * .345), sill + .004, 1.7))
+    for z in np.linspace(.74, 1.60, 7): # frames of the side wall: a flange riveted to it
+        put(ck, 'rlm66b', [[[s * (WX(y) - .004), y, z + d] for d in (-.011, .011)] for y in np.linspace(-.27, sill - .03, 9)], D(-s, 0, 0))
+        for y in np.linspace(-.24, sill - .05, 12): drum((s * (WX(y) - .004), y, z), (-s, 0, 0), .0022, .0010, 'rlm66', 6)
+    # pedal (part 4, figure 2): toe plate with ribs and strap above, slotted heel shell below, on a slide
+    pd = 'pedal' + 'LR'[s > 0]; cx = s * .150; put(pd, 'bare109', [[[cx + q * (.046 - .012 * u), -.100 + .105 * u, .345 - .030 * u] for q in (-1, 1)] for u in (0, 1)], D(0, .2, 1)); put(pd, 'bare109', [[[cx + q * (.046 - .012 * u), -.100 + .105 * u, .342 - .030 * u] for q in (-1, 1)] for u in (0, 1)], D(0, -.2, -1))
+    for k in range(9): y_ = -.030 + .0042 * k; rod([(cx - .036, y_, .329 - .0012 * k), (cx + .036, y_, .329 - .0012 * k)], .0017, 'bare109', 5, pd)
+    def heel(a_, u): r_ = .036 + .026 * u; return [cx + r_ * np.sin(a_), -.145 - .100 * u, .352 + r_ * .55 * np.cos(a_) - .012]
+    edge_ = np.linspace(-1.25, 1.25, 8)
+    for k in range(7): # seven ribs leave the slots open
+        for a0_, a1_, u0, u1 in ((edge_[k], edge_[k + 1], 0, .22), (edge_[k], edge_[k + 1], .80, 1)) + (((edge_[k], edge_[k + 1], .22, .80),) if k % 2 == 0 else ()): put(pd, 'bare109', [[heel(a_, u) for a_ in np.linspace(a0_, a1_, 4)] for u in (u0, u1)], D(0, 0, 1))
+    rod([heel(a_, 1) for a_ in np.linspace(-1.25, 1.25, 12)], .0035, 'bare109', 6, pd); rod([(cx - .03, -.14, .36), (cx - .034, -.10, .345)], .005, 'bare109', 6, pd); rod([(cx + .03, -.14, .36), (cx + .034, -.10, .345)], .005, 'bare109', 6, pd)
+    put(pd, 'seat109', [[[cx + .058 * np.sin(a_), -.060 + .010 * np.sin(a_) + w, .345 + .050 * np.cos(a_)] for a_ in np.linspace(-1.75, 1.75, 17)] for w in (-.011, .011)], D(0, 0, 1)); put(pd, 'seat109', [[[cx + .056 * np.sin(a_), -.060 + .010 * np.sin(a_) + w, .345 + .048 * np.cos(a_)] for a_ in np.linspace(-1.75, 1.75, 17)] for w in (-.011, .011)], D(0, 0, -1))
+    rod([(cx, -.262, .20), (cx, -.262, .48)], .009, 'bare109'); block((cx, -.250, .345), (.030, .010, .035), 'black109', part=pd)
+    # 18 ultraviolet lamp on the foot of the windscreen, 3 air for the cabin
+    rod([(s * .285, sill + .045, .66), (s * .262, sill + .125, .70)], .0165, 'black109', 14); rod([(s * .300, sill + .00, .65), (s * .285, sill + .045, .66)], .007, 'bare109', 8); drum((s * .262, sill + .125, .70), (-s * .3, .8, .4), .013, .002, 'glass109', 14)
+    drum((s * (WX(.08) - .002), .08, 1.33), (-s, 0, 0), .026, .012, 'rlm66b', 18); rod([(s * (WX(.08) - .02), .055, 1.33), (s * (WX(.08) - .02), .105, 1.33)], .006, 'black109', 8)
+# floor, step over the spar with its slots (the box ahead of the seat), rear wall
+put(ck, 'rlm66', [[[x, -.275, z] for z in np.linspace(.10, 1.60, 4)] for x in (-.3, .3)], D(0, 1, 0)); put(ck, 'rlm66', [[[x, y, 1.34 + (y - .1) * .36] for x in np.linspace(-.35, .35, 5)] for y in np.linspace(-.275, sill + .02, 5)], D(0, 0, -1)); put(ck, 'rlm66', [[[x, sill - .01, z] for x in (-.33, .33)] for z in (1.42, 1.60)], D(0, 1, 0)); put(ck, 'black109', [[[x, y, .12] for x in (-.28, .28)] for y in (-.275, .36)], D(0, 0, 1))
+put(ck, 'rlm66b', [[[x, y_, z_] for x in np.linspace(-.20, .20, 5)] for y_, z_ in ((-.274, .80), (-.205, .815), (-.185, .84), (-.150, 1.02))], D(0, 1, -.3))
+for x0_, x1_ in ((-.165, -.02), (.02, .165)):
+    for z_ in (.86, .925): put(ck, 'black109', [[[x, -.1835 + (z_ + d - .84) * .194, z_ + d] for x in (x0_, x1_)] for d in (-.006, .006)], D(0, 1, 0))
+M.box(ck, 'rlm66b', (-.205, -.155, 1.01), (.205, -.120, 1.40)); put(ck, 'seat109', [[[x, -.085 - .030 * (abs(x) / .19) ** 4 - .02 * max(0, (1.06 - z) / .05) ** 2, z] for x in np.linspace(-.19, .19, 13)] for z in np.linspace(1.015, 1.38, 9)], D(0, 1, 0)); M.box(ck, 'seat109', (-.19, -.122, 1.015), (.19, -.112, 1.38)); M.box(ck, 'rlm66', (-.21, -.14, 1.38), (.21, .34, 1.41)); M.box(ck, 'rlm66', (-.15, .40, 1.36), (.15, .70, 1.372)); M.tube(ck, 'bare109', [(-.15, .44, 1.37), (-.25, sill, 1.50)], .01, 6); M.tube(ck, 'bare109', [(.15, .44, 1.37), (.25, sill, 1.50)], .01, 6)
+# 53 stick KG 13 A: the tube comes up between the legs with a bend, a clamp, the black grip, 57 trigger of the MG 131, 56 button of the cannon, 55 bomb button
+M.tube('stick', 'rlm66', [(0, -.25, .86), (.005, -.215, .855), (.022, -.165, .865), (.032, -.125, .88)], [.024, .024, .021, .019], 14); M.tube('stick', 'black109', [(.0315, -.130, .878), (.0335, -.112, .8845)], .023, 14); M.tube('stick', 'black109', [(.033, -.115, .883), (.036, -.09, .893), (.040, -.05, .898), (.042, -.02, .897), (.043, .005, .895), (.044, .026, .886), (.044, .036, .874)], [.019, .021, .0185, .020, .022, .020, .012], 14)
+M.tube('stick', 'bare109', [(.044, .030, .868), (.0445, .014, .860), (.044, -.012, .866)], [.0055, .0065, .004], 8); knob(.044, .044, .886, .0085, 'red109', 'stick'); drum((.024, .012, .893), (-1, .2, 0), .008, .006, 'bare109', 12, 'stick'); rod([(.033, -.115, .90), (.020, -.19, .895), (.01, -.26, .92)], .0045, 'black109', 6, 'stick'); rig['stick'] = dict(p=[0, -.25, .86], a=[1, 0, 0])
+# ---- left side. 16 power lever with its thumb switch on the large round box, 14 fuel cock, 13 quick stop, 15 winter start, 12 end switch
+LX = -.338; QC = np.array([LX, .055, .835]); drum(QC, (1, 0, 0), .110, .020, 'rlm66b', 40); drum(QC + [.020, 0, 0], (1, 0, 0), .022, .030, 'rlm66', 20); drum(QC + [.050, 0, 0], (1, 0, 0), .012, .004, 'bare109', 12); arc = lambda r, a_: QC + [.021, r * np.cos(a_), r * np.sin(a_)]
+put(ck, 'black109', [[arc(r, a_) for a_ in np.linspace(-1.05, .75, 24)] for r in (.082, .092)], D(1, 0, 0)); rod([arc(.113, a_) for a_ in np.linspace(-1.5, 1.7, 30)], .0055, 'rlm66', 8)
+for a_ in np.linspace(0, TAU, 9)[:-1]: q = arc(.103, a_); drum(q, (1, 0, 0), .0035, .002, 'bare109', 8)
+M.tube('lever', 'bare109', [(LX + .030, .055, .835), (LX + .034, .165, .835), (LX + .046, .205, .835)], [.010, .008, .008], 10); M.tube('lever', 'black109', [(LX + .046, .200, .835), (LX + .048, .222, .835), (LX + .050, .285, .835), (LX + .050, .300, .835)], [.014, .018, .019, .012], 14); rod([(LX + .066, .262, .835), (LX + .076, .262, .835)], .006, 'bare109', 8, 'lever')
+for k in range(5): M.tube('lever', 'rlm66', [(LX + .0490, .228 + .011 * k, .835), (LX + .0490, .231 + .011 * k, .835)], .0200, 14)
+rig['lever'] = dict(p=[LX + .030, .055, .835], a=[1, 0, 0])
+for a_, L_, col in ((-1.0, .075, 'red109'), (.95, .070, 'yellow109')): q0, q1 = QC + [.045, 0, 0], QC + [.050, L_ * np.cos(a_), L_ * np.sin(a_)]; rod([q0, q1], .0055, 'bare109'); knob(*q1, .0115, col)
+drum((LX + .002, .215, .760), (1, .1, 0), .027, .045, 'rlm66', 20); drum((LX + .047, .2195, .760), (1, .1, 0), .022, .004, 'black109', 20); rod([(LX + .02, .205, .735), (LX + .05, .17, .70), (-.27, .13, .655)], .006, 'black109') # small motor and its lead
+rod([(LX + .006, .16, .90), (LX + .012, .215, .89), (LX + .010, .26, .87), (LX + .006, .25, .80)], .0065, 'black109'); rod([(LX + .006, -.02, .93), (LX + .012, .02, .955), (LX + .008, .10, .945), (LX + .006, .16, .90)], .0065, 'black109')
+rod([(LX + .012, sill - .060, .700), (LX + .040, sill - .052, .690)], .008, 'rlm02', 10); rod([(LX + .038, sill - .078, .690), (LX + .042, sill - .026, .688)], .0075, 'red109', 8)  # 19 emergency release of the hood
+rod([(LX + .018, .020, .955), (LX + .018, .055, 1.60)], .0035, 'bare109', 6); rod([(LX + .018, .000, .955), (LX + .018, .030, 1.60)], .0035, 'bare109', 6); rod([(LX + .020, .030, 1.02), (LX + .020, .034, 1.10)], .0095, 'rlm02', 10); knob(LX + .026, .037, 1.03, .012, 'black109') # 5 locks the tail wheel
+block((LX + .012, .145, 1.10), (.010, .026, .020), 'rlm66b'); rod([(LX + .022, .135, 1.10), (LX + .040, .160, 1.10)], .005, 'bare109'); knob(LX + .042, .165, 1.10, .009, 'red109') # 4 valves
+drum((LX + .002, -.085, .95), (1, 0, 0), .020, .030, 'brass109', 16); rod([(LX + .032, -.085, .95), (LX + .085, -.085, .95)], .005, 'bare109'); rod([(LX + .085, -.110, .95), (LX + .085, -.060, .95)], .008, 'black109') # 8 hand pump for starting
+rod([(LX + .03, -.13, .86), (LX + .055, -.10, .80)], .009, 'yellow109', 8); rod([(LX + .035, -.120, .80), (LX + .075, -.082, .80)], .007, 'yellow109', 8) # 9 emergency release of bombs or tank
+M.box(ck, 'rlm66', (LX, -.235, .925), (LX + .075, -.150, .970)); put(ck, 'glass109', [[[x, y, .924] for x in (LX + .012, LX + .064)] for y in (-.215, -.170)], D(0, 0, -1)); put(ck, 'black109', [[[x, -.1495, z] for x in (LX + .010, LX + .066)] for z in (.932, .963)], D(0, 1, 0)); rod([(LX + .038, -.1485, .956), (LX + .050, -.1485, .938)], .0018, 'needle109', 4) # 7 where the tailplane stands
+# 1, 2 hand wheels: five broad spokes, the front one for the tailplane, the other for the flaps
+for x, z, r in ((-.285, 1.120, .145), (-.318, 1.135, .145)):
+    put(ck, 'rlm66b', [[[x + .0095 * np.cos(q), -.06 + (r + .0125 * np.sin(q)) * np.cos(t), z + (r + .0125 * np.sin(q)) * np.sin(t)] for t in np.linspace(0, TAU, 49)] for q in np.linspace(0, TAU, 9)][::-1], F(x, -.06, z) if 0 else D(1, 0, 0)); drum((x - .008, -.06, z), (1, 0, 0), .026, .018, 'rlm66b', 20); drum((x + .010, -.06, z), (1, 0, 0), .011, .008, 'bare109', 12)
+    for k in range(5):
+        t = TAU * k / 5 + .3; u_, v_ = np.array([0, np.cos(t), np.sin(t)]), np.array([0, -np.sin(t), np.cos(t)]); c_ = np.array([x, -.06, z])
+        for sd in (-1, 1): put(ck, 'rlm66b', [[c_ + [.004 * sd, 0, 0] + u_ * q + v_ * w * (.020 - .05 * (q - .02)) for w in (-1, 1)] for q in (.02, r)], D(sd, 0, 0))
+rod([(-.34, -.06, 1.128), (-.27, -.06, 1.120)], .008, 'bare109')
+# 20 starter switch, 21 buttons of the undercarriage, 23 its lights, 24 ignition switch, 25 MW 50, 28 main switch: the board under the left end of the panel
+b = block((BX(372), BY(600), zb + .012), (.052, .050, .010), 'rlm66', pitch=-.15); 
+for k, (u, v, c_) in enumerate(((-.030, .022, 'red109'), (-.030, -.004, 'green109'), (-.030, -.030, 'black109'))): drum(b((u, v, .010)), (0, .15, 1), .0085, .008, c_, 14)
+drum(b((.018, .010, .010)), (0, .15, 1), .024, .008, 'rlm66b', 24); rod([b((.006, -.004, .022)), b((.032, .026, .022))], .006, 'yellow109', 8)
+for k in range(3): drum(b((-.004 + .022 * k, -.034, .010)), (0, .15, 1), .0055, .004, 'bare109', 10); rod([b((-.004 + .022 * k, -.034, .012)), b((-.004 + .022 * k, -.026, .026))], .0028, 'bare109', 6)
+b = block((BX(437), BY(556), zb + .010), (.020, .018, .008), 'rlm66'); [rod([b((-.008 + .016 * k, 0, .008)), b((-.008 + .016 * k, .008, .022))], .0028, 'bare109', 6) for k in range(2)]; knob(BX(412), BY(405), zb + .016, .007, 'red109')
+# 29 safety switch of the guns, 30 counters of the rounds, 33 foot of the sight: on the cowl above the panel
+M.box(ck, 'rlm66b', (BX(428), .512, zb - .028), (BX(508), .556, zb - .010))
+for k in range(2): M.box(ck, 'black109', (BX(464 + 20 * k), .516, zb - .010), (BX(476 + 20 * k), .552, zb - .007)); M.box(ck, 'white109', (BX(466 + 20 * k), .516, zb - .007), (BX(474 + 20 * k), .516 + (.030 if k else .028), zb - .0062))
+drum((BX(442), .532, zb - .010), (0, 0, 1), .009, .008, 'black109', 14); rod([(BX(442), .532, zb - .004), (BX(442), .544, zb + .006)], .0032, 'red109', 6)
+# 49 emergency lowering of the undercarriage, 50 lamp for the last fuel, 58 lever of the radiator flaps, 59 quick drain
+rod([(BX(806), BY(528), zb + .010), (BX(806), BY(528), zb + .032)], .006, 'bare109'); rod([(BX(786), BY(528), zb + .034), (BX(826), BY(528), zb + .034)], .008, 'red109', 10); drum((BX(806), BY(572), zb), (0, 0, 1), .009, .008, 'bare109', 14); drum((BX(806), BY(572), zb + .008), (0, 0, 1), .0065, .003, 'red109', 14)
+RX = .335; rod([(RX - .01, -.10, .70), (RX - .055, -.055, .74)], .006, 'bare109'); rod([(RX - .060, -.060, .720), (RX - .060, -.050, .765)], .011, 'black109', 10); rod([(RX - .03, .06, .68), (RX - .045, .04, .71)], .005, 'bare109'); knob(RX - .047, .037, .714, .011, 'red109')
+# ---- right side. 60 circuit breakers on a slanting board, 61 deviation card
+q0, q1 = np.array([RX - .006, sill - .045, .70]), np.array([RX - .012, -.06, .86]); wd = np.array([0, .030, .065]); put(ck, 'rlm02', [[q0 + [-.014, 0, 0], q1 + [-.014, 0, 0]], [q0 + wd + [-.014, 0, 0], q1 + wd + [-.014, 0, 0]]], D(-1, 0, 0)); put(ck, 'rlm02', [[q0, q1], [q0 + [-.014, 0, 0], q1 + [-.014, 0, 0]]], D(0, -.3, -1)); put(ck, 'rlm02', [[q0 + wd, q1 + wd], [q0 + wd + [-.014, 0, 0], q1 + wd + [-.014, 0, 0]]], D(0, .3, 1))
+for k in range(13):
+    c_ = q0 + (q1 - q0) * (k + .7) / 13.4 + wd * .32 + [-.014, 0, 0]; drum(c_, (-1, 0, 0), .0078, .009, 'black109', 12); drum(c_ + [-.009, 0, 0], (-1, 0, 0), .0045, .002, 'red109' if k % 4 == 1 else 'white109', 10)
+    c_ = c_ + wd * .42; put(ck, 'white109', [[c_ + [-.0006, a_, d_] for d_ in (-.010, .010)] for a_ in (-.0045, .0045)], D(-1, 0, 0))
+put(ck, 'rlm66b', [[[WX(y) - .006, y, z] for z in (.955, 1.045)] for y in (.03, .20)], D(-1, 0, 0)); put(ck, 'white109', [[[WX(y) - .0075, y, z] for z in (.965, 1.035)] for y in (.04, .19)], D(-1, 0, 0))
+for k in range(8): y = .055 + .017 * k; put(ck, 'rlm66', [[[WX(y) - .0082, y + d, z] for z in (.972, 1.028)] for d in (0, .0011)], D(-1, 0, 0))
+# 65 breathing regulator, 62 oxygen watch, 63 oxygen pressure, 66 valve, 64 sight glass, 72 hose
+M.box(ck, 'rlm66b', (.235, -.262, .860), (.325, -.105, .985)); put(ck, 'rlm02', [[[.240 + .080 * u, -.105 + .024 * np.sin(np.pi * v) * np.sin(np.pi * np.clip(u, .06, .94)) ** .4, .872 + .100 * v] for u in np.linspace(0, 1, 9)] for v in np.linspace(0, 1, 11)], D(0, 1, 0)); drum((.280, -.150, .986), (0, 0, 1), .011, .008, 'yellow109', 14)
+for x, z, r in ((.262, .815, .026), (.312, .838, .024)): drum((x, -.105, z), (0, 1, .25), r, .014, 'black109', 26); disc_ = np.array([0, 1, .25]) / np.hypot(1, .25); c_ = np.array([x, -.105, z]) + disc_ * .0148; put(ck, 'white109', [[c_ + [r * .82 * np.cos(t) * k, -.25 * r * .82 * np.sin(t) * k * .97, r * .82 * np.sin(t) * k * .97] for t in np.linspace(0, TAU, 21)] for k in (1, .001)], D(0, 1, .2)); rod([c_ + disc_ * .001, c_ + disc_ * .001 + [r * .5, -.05 * r, .2 * r]], .0014, 'red109', 4)
+M.box(ck, 'rlm66', (.235, -.262, .78), (.330, -.108, .860)); drum((.285, -.10, .775), (0, 1, 0), .013, .022, 'blue109', 14); rod([(.285, -.10, .775), (.285, -.20, .74), (.31, -.26, .70)], .006, 'bare109')
+hs = [(.245, -.16, .88), (.225, -.13, .87), (.222, -.08, .90)]; M.tube(ck, 'hose109', hs, .015, 12)
+t_ = np.linspace(0, 1, 40); hose = np.array([[WX(.1) - .020, .135 + .060 * np.sin(np.pi * (q * 1.75 - .25)), 1.10 + .30 * np.sin(np.pi * min(q * 1.1, 1) * .62)] for q in t_]); M.tube(ck, 'hose109', hose, .0155, 12)
+for k in range(1, 39): d_ = hose[k + 1] - hose[k - 1]; d_ /= np.linalg.norm(d_); M.tube(ck, 'hose109', [hose[k] - d_ * .0022, hose[k] + d_ * .0022], .0175, 12)
+# 67, 68, 69, 70, 71 radio FuG 16 ZY, FuG 25 a and the plug of the flying helmet: boxes on the bench
+M.box(ck, 'rlm66', (.232, -.262, .985), (.335, -.160, 1.42)); 
+for x0, x1, z0, z1, h_, kn in ((.236, .296, .995, 1.075, .045, .017), (.300, .334, .990, 1.040, .038, .010), (.300, .334, 1.046, 1.096, .038, .010), (.236, .296, 1.082, 1.150, .030, .014)):
+    M.box(ck, 'rlm66b', (x0, -.160, z0), (x1, -.160 + h_, z1)); xm, zm = (x0 + x1) / 2, (z0 + z1) / 2; drum((xm, -.160 + h_, zm), (0, 1, 0), kn, .010, 'black109', 18); rod([(xm - kn, -.147 + h_, zm), (xm + kn, -.147 + h_, zm)], .003, 'white109', 6)
+    for a_, b_ in ((x0 + .004, z0 + .004), (x1 - .004, z0 + .004), (x0 + .004, z1 - .004), (x1 - .004, z1 - .004)): drum((a_, -.160 + h_, b_), (0, 1, 0), .0022, .001, 'bare109', 6)
+for k in range(4): rod([(.285 + (.036 + .004 * k) * np.cos(t), -.154 + .003 * k, 1.225 + (.036 + .004 * k) * np.sin(t)) for t in np.linspace(0, TAU, 25)], .0032, 'black109', 6)
+drum((.285, -.160, 1.225), (0, 1, 0), .022, .012, 'black109', 20); rod([(.255, -.145, 1.19), (.262, -.11, 1.16), (.28, -.12, 1.12)], .0035, 'black109', 6)
+# wires along the walls
+for s, L_ in ((-1, [(.30, .60), (.24, .70), (.255, .95), (.245, 1.30), (.25, 1.58)]), (1, [(.29, .62), (.30, .90), (.285, 1.20), (.29, 1.58)])):
+    for k in range(3): rod([(s * (WX(y) - .007), y - .0075 * k, z) for y, z in L_], .0028, ('black109', 'rlm02', 'black109')[k], 6)
+gz = .665; M.box('revi', 'dark', (.030, .505, gz - .055), (.100, .580, gz + .050)); M.tube('revi', 'dark', [(.065, .58, gz), (.065, .600, gz)], .030, 20); M.tube('revi', 'steel', [(BX(572), .47, gz - .02), (.05, .50, gz - .02)], .010, 8); M.quad('reviglass', 'sightglass', (.022, .607, gz + .035), (.108, .607, gz + .035), (.108, .722, gz - .034), (.022, .722, gz - .034))
 for a_, b_ in (((.022, .607, gz + .035), (.022, .722, gz - .034)), ((.108, .607, gz + .035), (.108, .722, gz - .034))): M.tube('revi', 'dark', [a_, b_], .0012, 6)
 rig['eye'] = (np.array(eye) + SH).tolist(); rig['revi'] = (np.array([.065, .665, gz]) + SH).tolist(); rig['board'] = zb - .012 + SH[2]
+print('cockpit', sum(len(q[3]) for (p_, m_), L_ in M.parts.items() if p_ in ('ck', 'stick', 'lever', 'pedalL', 'pedalR') for q in L_) // 3, 'triangles')
 MOVE = {'ck', 'dials', 'horizon', 'stick', 'lever', 'pedalL', 'pedalR', 'revi', 'reviglass'} | {k for k in rig if k.startswith('n_')}
 for k in [q for q in MOVE & set(rig) if isinstance(rig[q], dict)]: rig[k]['p'] = (np.array(rig[k]['p']) + SH).tolist()
 M.shift(MOVE, SH); sill = true_sill

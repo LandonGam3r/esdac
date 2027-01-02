@@ -219,7 +219,7 @@ func setup_scene(m: String) -> void:
 	var g: float = world.places.field_h
 	match m:
 		"runway", "cold":
-			var type := type_of(0, true) if m == "runway" else 0; var id := sim.add_plane_of(0, type); sim.place(id, 0, g + (1.58 if type else 1.40), 860, 0, 0, 0.229 if type else 0.237, true); var a := AircraftModel.new(); add_child(a); a.setup(true, Color(1, 1, 1), type); Clips.mark(a, Clips.NOW); planes.append({"id": id, "team": 0, "model": a, "dead": false, "gone": false, "t": {}, "burn": 0.0, "wreck": false}); gear = true; flap = 0.3; controls.reset(0.0)
+			var type := type_of(0, true); var id := sim.add_plane_of(0, type); sim.place(id, 0, g + (1.58 if type else 1.40), 860, 0, 0, 0.229 if type else 0.237, true); var a := AircraftModel.new(); add_child(a); a.setup(true, Color(1, 1, 1), type); Clips.mark(a, Clips.NOW); planes.append({"id": id, "team": 0, "model": a, "dead": false, "gone": false, "t": {}, "burn": 0.0, "wreck": false}); gear = true; flap = 0.3; controls.reset(0.0)
 			if m == "cold": sim.cold(id, 15.0); flap = 0; panel.visible = true; panel.shown = -1; hud.say("The engine is cold. Press %s to start it, or use the switches yourself." % controls.names_for("engine"), 14)
 			elif type == 1: flap = 0.5; sim.set_flap_now(id, 0.5); hud.say("Flaps 20, tail wheel locked. Throttle slowly, right rudder, stick a little right. Pull at 180 km/h (110 mph).", 16)
 			else: hud.say("Runway 36. Full throttle, a little right rudder, let the tail come up, lift off near 110 mph.", 10)
@@ -305,7 +305,8 @@ func act(n: String) -> void:
 		"switches": panel.visible = not panel.visible; panel.shown = -1
 		"engine":
 			var lit: float = sim.systems(0).lit
-			if lit < 0.5: sim.engine_start(true); panel.visible = true; panel.shown = -1
+			if lit < 0.5: sim.engine_start(true); if planes[0].model.kind == 1: hud.say("Two men turn the crank of the flywheel. After five seconds it is let in.", 6)
+			if lit < 0.5: panel.visible = true; panel.shown = -1
 			elif r.on_ground: sim.engine_start(false); hud.say("Stopping the engine", 3)
 			else: hud.say("In the air the engine stops only by its own switches (%s)." % controls.names_for("switches"), 4)
 		"gear": gear = not gear; hud.say("Gear down" if gear else "Gear up", 2)
@@ -347,7 +348,7 @@ func act(n: String) -> void:
 			if view == 4: var p := sim.position(own); arena.toggle_along(Vector3(p[0], p[1], p[2]))
 			else: cfg.d.lead = not cfg.d.lead; cfg.save_file()
 		"cutaway":
-			set_layer((cutaway + (3 if cutaway == 1 and planes[own].model.kind == 1 else 1)) % 6) # stress and engine are only drawn for the P-51 so far
+			set_layer((cutaway + 1) % 6)
 			if sim.replay_on(): own_layer = true
 			else:
 				seen.append([r.get("time", 0.0), cutaway]); if cutaway: clips.event("layer", own, -1, "Inside: " + Inside.NAMES[cutaway]); bar.marks.append([sim.replay_time(), 5])
@@ -395,7 +396,7 @@ func _process(dt: float) -> void:
 		controls.update(dt); var c := controls
 		if not autopilot and planes[0].get("auto") == null: sim.set_controls(0, c.roll, c.pitch, c.yaw, cfg.d.assist)
 		if parked and (c.throttle > 0.22 or not r.get("on_ground", true)): parked = false; hud.say("Brakes off", 2)
-		sim.set_levers(0, c.throttle, wep, flap, gear, 1.0 if parked else c.brake, c.fire, 3000.0 if wep and not c.own_prop else c.rpm); sim.set_brakes(0, 1.0 if parked else c.brake, 0.0 if parked else c.skew); if not autopilot: sim.set_trim(0, c.trim.x, c.trim.y, c.trim.z)
+		sim.set_guns(0, c.guns[0], c.guns[1]); sim.set_levers(0, c.throttle, wep, flap, gear, 1.0 if parked else c.brake, c.fire, 3000.0 if wep and not c.own_prop else c.rpm); sim.set_brakes(0, 1.0 if parked else c.brake, 0.0 if parked else c.skew); if not autopilot: sim.set_trim(0, c.trim.x, c.trim.y, c.trim.z)
 		if autopilot and (absf(c.roll) > 0.3 or absf(c.pitch) > 0.3): act("autopilot")
 	if real * 1000 > peak.get("ms", 0.0) and flying: peak = {"ms": real * 1000, "with": ", ".join(lap_now.keys().map(func(k: String) -> String: return "%s %.1f" % [k, lap_now[k]])) + ", card %.1f" % RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())} # dt is the time of the picture before, and so are these
 	lap("rest"); frame_dt = world_dt if run else 0.0
@@ -733,7 +734,7 @@ func one_test() -> void:
 		var o := []; for t_ in [Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_TYPE_SHADOW]: for i_ in [Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME, Viewport.RENDER_INFO_OBJECTS_IN_FRAME, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME]: o.append(get_viewport().get_render_info(t_, i_))
 		if clips.vp: print("TEST clip camera: triangles %d, shadow %d, things %d, size %s" % [clips.vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME), clips.vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME), clips.vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_OBJECTS_IN_FRAME), clips.vp.size])
 		print("TEST count triangles %d objects %d calls %d | shadow triangles %d objects %d calls %d" % o)
-	print("TEST mode=%s alt=%.0f agl=%.1f ias=%.1f g=%.2f crashed=%d kills=%d hits=%d/%d left=%d planes=%d wreck=%d" % [mode, r.alt, r.agl, r.ias, r.g, r.crashed, kills, my_hits, my_shots, enemies_left, planes.size(), fx.wreck.size()])
+	print("TEST engine %.0f rpm, lit %.2f, oil %.0f C, water %.0f C" % [r.rpm, sim.systems(own).lit, sim.systems(own).oil_c, sim.systems(own).cool_c] if test.has("engine") else "", "TEST mode=%s alt=%.0f agl=%.1f ias=%.1f g=%.2f crashed=%d kills=%d hits=%d/%d left=%d planes=%d wreck=%d" % [mode, r.alt, r.agl, r.ias, r.g, r.crashed, kills, my_hits, my_shots, enemies_left, planes.size(), fx.wreck.size()])
 
 func _key(k: Key, on: bool) -> InputEventKey: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = on; return e
 

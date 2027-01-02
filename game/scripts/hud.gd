@@ -24,7 +24,7 @@ func _draw() -> void:
 	if game.view != 0 or show_help:
 		var sp := "%d km/h" % roundi(r.ias * 3.6) if met else "%d mph" % roundi(r.ias / 0.44704); var al := "%d m" % roundi(r.alt) if met else "%d ft" % (roundi(r.alt / 3.048) * 10)
 		var hd := roundi(fposmod(rad_to_deg(r.heading), 360)) % 360; var x := 34.0
-		for q in [["Speed", sp], ["Altitude", al], ["Heading", "%03d°" % hd], ["Power", "%d%%%s" % [roundi(r.throttle * 100), " WEP" if r.wep else ""]], ["Engine", "%d rpm" % (roundi(r.rpm / 10.0) * 10)], ["Manifold", "%.2f ata" % (r.map * 0.03453) if sy_(r) else "%d inHg" % roundi(r.map)], ["Load", "%.1f g" % r.g], ["Rounds", str(game.sim.ammo(game.own))]]: t(Vector2(x, y - 26), q[0], 15, Color(1, 1, 1, 0.72)); t(Vector2(x, y), q[1], 24); x += 148
+		for q in [["Speed", sp], ["Altitude", al], ["Heading", "%03d°" % hd], ["Power", "%d%%%s" % [roundi(r.throttle * 100), " WEP" if r.wep else ""]], ["Engine", "%d rpm" % (roundi(r.rpm / 10.0) * 10)], ["Manifold", "%.2f ata" % (r.map * 0.03453) if sy_(r) else "%d inHg" % roundi(r.map)], ["Load", "%.1f g" % r.g], ["Rounds", str(game.sim.ammo(game.own))] if not sy_(r) else ["MG, cannon", "%d, %d" % [game.sim.shells(game.own).x, game.sim.shells(game.own).y]]]: t(Vector2(x, y - 26), q[0], 15, Color(1, 1, 1, 0.72)); t(Vector2(x, y), q[1], 24); x += 148
 	var st := []; if game.gear: st.append("Gear down")
 	if game.tempo < 1.0: st.append("Time 1/%d" % roundi(1.0 / game.tempo))
 	if game.flap > 0.01: st.append("Flaps %d°" % roundi(game.flap * (40 if sy_(r) else 47)))

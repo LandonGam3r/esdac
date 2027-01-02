@@ -21,6 +21,11 @@ var lit := StyleBoxFlat.new() ## a switch that is on
 var dim: StyleBoxFlat
 var busy := false ## while the buttons are being set, not pressed
 var shown := -1
+var named := {}
+var was := -1 ## whose switches these are now
+## the DB 605 injects its fuel and mixes by itself: what stands here as Mixture is its quick-stop lever. It has no horn
+func _whose(k: int) -> void:
+	was = k; named.Mixture.text = "Stop lever" if k else "Mixture"; var q: Array = b.Mixture[1]; q[0][0].text = "Stop" if k else "Cut-off"; q[2][0].visible = k == 0; b[HORNOFF].visible = k == 0
 
 func setup(g: Node) -> void:
 	game = g; visible = false; set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT); grow_vertical = GROW_DIRECTION_BEGIN; offset_left = 30; offset_bottom = -92; offset_top = -92
@@ -44,7 +49,7 @@ func _hold(p: Node, t: String, bit: int) -> void: var q := _btn(p, t); q.toggle_
 func _group(p: Node, t: String, names: Array, vals: Array) -> void:
 	var l := Label.new(); l.text = t; p.add_child(l); var all := 0; for x in vals: all |= x
 	var set_ := []; for i in names.size(): var q := _btn(p, names[i]); set_.append([q, vals[i]]); q.pressed.connect(func() -> void: _put(all, vals[i]))
-	b[t] = [all, set_]
+	b[t] = [all, set_]; named[t] = l
 
 func over() -> bool: return visible and get_global_rect().has_point(get_global_mouse_position())
 
@@ -67,7 +72,9 @@ func tick() -> void:
 	if not game.flying or game.menu.visible or game.photo: visible = false; return
 	var sw: int = game.sim.switches(0); var s: Dictionary = game.sim.systems(0); var met: bool = game.cfg.d.units == "metric"; var psi := func(v: float) -> String: return "%.1f bar" % (v * 0.0689476) if met else "%.0f lb/sq in" % v
 	read.text = "%.0f V    %+.0f A    Fuel %s    Oil %s, %.0f °C    Coolant %.0f °C    %.0f rpm    Blades %.0f°" % [s.volts, s.batt_amps, psi.call(s.fuel_psi), psi.call(s.oil_psi), s.oil_c, s.cool_c, game.r.rpm, s.blade]
+	var type: int = game.sim.kind_of(0); if type != was: _whose(type)
 	var auto: String = game.sim.engine_says(); said.text = "Automatic start: " + auto if auto and not auto.begins_with("Mixture to idle") else auto if auto else advice(s, sw, game.r.rpm)
+	if type: said.text = said.text.replace("mixture to cut-off", "stop lever to Stop").replace("Mixture to cut-off", "Stop lever to Stop").replace("mixture in cut-off", "stop lever on Stop").replace("mixture to run", "stop lever to Run").replace("mixture to Run", "stop lever to Run").replace("Mixture to idle cut-off", "Stop lever to Stop").replace("12 to 14 lb/sq in", "about 11 lb/sq in")
 	if sw == shown: return
 	shown = sw; busy = true
 	for k in b:

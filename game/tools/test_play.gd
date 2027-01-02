@@ -5,6 +5,8 @@ var g: Node
 func ok(c: bool, what: String) -> void: print("ok   " if c else "FAIL ", what); bad += 0 if c else 1
 func press(k: int, shift := false) -> void:
 	for on in [true, false]: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = on; e.shift_pressed = shift; Input.parse_input_event(e); await frames(2)
+func hold(k: int, n: int) -> void:
+	for on in [true, false]: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = on; Input.parse_input_event(e); await frames(n if on else 3)
 func frames(n: int) -> void: for i in n: await process_frame
 func _initialize() -> void:
 	g = load("res://main.tscn").instantiate(); g.test = {"quiet": 1}; g.cfg.d.enemies = 1; g.cfg.d.pilots = 1; root.add_child(g); await frames(5); g.cfg.d = Settings.defaults(); g.cfg.d.enemies = 1; g.controls.rebuild()
@@ -37,6 +39,10 @@ func _initialize() -> void:
 	g.cfg.d.clips = 1; g.cfg.d.clip_keep = true; g.cfg.d.clip_host = ""; g.start("free"); await frames(60 * 13); ok(not g.clips.clip.is_empty() and g.clips.clip.card in Cards.KINDS, "between highlights the film shows moving instruments: %s" % g.clips.clip.get("card", "nothing")); var was: String = g.clips.clip.get("text", "")
 	g.clips.event("kill", 0, -1); await frames(60 * 6); ok(not g.clips.clip.is_empty() and g.clips.clip.card == "", "a highlight gets the camera in time"); ok(was in Cards.TITLE.values() and not Presence.under(g).contains("km/h"), "the words beside it hold no numbers that age: %s / %s" % [was, Presence.under(g)])
 	g.cfg.d.clip_host = "https://x.invalid"; ok(g.presence.filming(g), "while the film runs, the pages of numbers keep silent"); g.cfg.d.clip_host = ""; ok(not g.presence.filming(g), "without a clip server they go on as before"); g.cfg.d.clips = 0
+	g.start("free"); await frames(3); var sh0: Vector2i = g.sim.shells(0); await hold(KEY_J, 40); var sh1: Vector2i = g.sim.shells(0); await hold(KEY_Y, 40); var sh2: Vector2i = g.sim.shells(0); ok(sh1.x < sh0.x and sh1.y == sh0.y and sh2.y < sh1.y and sh2.x == sh1.x, "each trigger of the K-4 fires its own guns: %s %s %s" % [sh0, sh1, sh2])
+	g.start("cold"); await frames(5); await press(KEY_I); await frames(60 * 20); ok(g.sim.systems(0).lit > 0.9 and g.r.rpm > 400, "the DB 605 starts from cold with its flywheel: %d rpm" % g.r.rpm)
+	for lay_ in 6: await press(KEY_F4); await frames(3)
+	ok(g.cutaway == 0 and g.planes[0].model.works.kind == 1, "all five layers open on the K-4")
 	g.data.next(); g.start("arena"); await frames(5); ok(g.data.page == 0, "the data screen does not follow into the next flight"); g.start("free"); await frames(30)
 	var seen_ := 0; for L in g.scenery.layers: for k_ in L.c: seen_ += L.c[k_].size()
 	ok(seen_ > 100, "trees worked out on another core arrive: %d" % seen_)

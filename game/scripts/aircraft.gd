@@ -47,7 +47,12 @@ static func mats() -> Dictionary:
 static func _mats4() -> void:
 	_rig4 = JSON.parse_string(FileAccess.get_file_as_string("res://models/k4_rig.json")); var sh: Shader = load("res://shaders/k4skin.gdshader")
 	for q in [["paint109", -1], ["fillet109", 4], ["spin109", 5], ["frame109", 6], ["blade109", 7]]: var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("zone_of", q[1]); _mats[q[0]] = m
-	for q in [["rlm66", Color(0.085, 0.088, 0.092), 0.7, 0.1], ["rlm66b", Color(0.115, 0.118, 0.122), 0.6, 0.15], ["rlm02", Color(0.26, 0.28, 0.22), 0.65, 0.1]]: var m := StandardMaterial3D.new(); m.albedo_color = q[1]; m.roughness = q[2]; m.metallic = q[3]; m.cull_mode = BaseMaterial3D.CULL_DISABLED; _mats[q[0]] = m
+	for q in [["rlm66", Color(0.215, 0.222, 0.235), 0.7, 0.0], ["rlm66b", Color(0.27, 0.278, 0.292), 0.6, 0.05], ["rlm02", Color(0.42, 0.44, 0.38), 0.65, 0.05], ["red109", Color(0.62, 0.10, 0.07), 0.5, 0.0], ["yellow109", Color(0.80, 0.62, 0.10), 0.55, 0.0], ["green109", Color(0.15, 0.42, 0.20), 0.5, 0.0], ["blue109", Color(0.14, 0.27, 0.50), 0.5, 0.0], ["brass109", Color(0.62, 0.50, 0.26), 0.35, 0.8], ["white109", Color(0.78, 0.77, 0.70), 0.7, 0.0], ["glass109", Color(0.30, 0.34, 0.42), 0.15, 0.0]]: var m := StandardMaterial3D.new(); m.albedo_color = q[1]; m.roughness = q[2]; m.metallic = q[3]; m.cull_mode = BaseMaterial3D.CULL_DISABLED; _mats[q[0]] = m
+	for n in ["rlm66", "rlm66b", "rlm02", "red109", "yellow109", "green109", "blue109", "brass109", "white109"]: var o: StandardMaterial3D = _mats[n]; var m := ShaderMaterial.new(); m.shader = load("res://shaders/cabin.gdshader"); m.set_shader_parameter("paint", o.albedo_color); m.set_shader_parameter("rough", o.roughness); m.set_shader_parameter("metal", o.metallic); _mats[n] = m
+	for q in [["seat109", Color(0.30, 0.245, 0.20), 0.7, 0.0], ["black109", Color(0.11, 0.11, 0.115), 0.6, 0.0], ["bare109", Color(0.55, 0.56, 0.57), 0.35, 0.35], ["hose109", Color(0.20, 0.215, 0.19), 0.8, 0.0]]:
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/cabin.gdshader")
+		for z in [["paint", q[1]], ["rough", q[2]], ["metal", q[3]]]: m.set_shader_parameter(z[0], z[1])
+		_mats[q[0]] = m
 	var d := StandardMaterial3D.new(); d.albedo_texture = load("res://textures/k4_dials.png"); d.roughness = 0.35; d.emission_enabled = true; d.emission_texture = d.albedo_texture; d.emission_energy_multiplier = 0.10; d.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; _mats["dials109"] = d
 	var n := StandardMaterial3D.new(); n.albedo_color = Color(0.86, 0.84, 0.74); n.emission_enabled = true; n.emission = Color(0.10, 0.10, 0.08); n.cull_mode = BaseMaterial3D.CULL_DISABLED; _mats["needle109"] = n
 
@@ -167,7 +172,7 @@ func pose(sf: PackedFloat32Array, dt: float, speed := 0.0, tempo := 1.0) -> void
 			for mi in ([wheel] if wheel is MeshInstance3D else wheel.find_children("*", "MeshInstance3D", false, false)): (mi as MeshInstance3D).set_instance_shader_parameter("ground", low)
 	if sf.size() > 15: turn("radflap", (sf[15] - 0.1) * 0.30)
 	spin = fposmod(spin + sf[5] * 0.479 / 60.0 * TAU * dt, TAU * 100.0); var sweep := sf[5] * 0.479 / 60.0 * TAU * dt; if dt <= 0.0: sweep = last_sweep
-	last_sweep = sweep; var blur := sweep > 0.03; turn("spin", -spin); parts["blades"].visible = not blur and not broken.has("nose"); parts["disc"].visible = blur and not broken.has("nose"); if not blur: turn("blades", -spin)
+	last_sweep = sweep; var blur := sweep > 0.03; turn("spin", -spin); parts["blades"].visible = not blur and not broken.has("nose"); parts["disc"].visible = blur and not broken.has("nose") and layer_ != Inside.ENGINE; if not blur: turn("blades", -spin)
 	disc_mat.set_shader_parameter("spin", -spin); disc_mat.set_shader_parameter("sweep", sweep); if speed > 0.0: for w in ["wheelL", "wheelR"]: roll = fposmod(roll + speed / 0.343 * dt * 0.5, TAU); parts[w].basis = Basis(Vector3.RIGHT, -roll)
 
 func _pose4(sf: PackedFloat32Array, dt: float, speed: float) -> void: # travels: handbook part 4, figure 26
@@ -182,7 +187,7 @@ func _pose4(sf: PackedFloat32Array, dt: float, speed: float) -> void: # travels:
 	if sf.size() > 15: turn("radL", sf[15] * 0.42); turn("radR", sf[15] * 0.42)
 	if sf.size() > 17: for i in 2: var n: String = ["slatL", "slatR"][i]; parts[n].position = parts[n].get_meta("rest") + Vector3(0, -0.045, -0.075) * sf[16 + i]
 	var sweep: float = sf[5] * 0.5935 / 60.0 * TAU * dt; spin = fposmod(spin + sweep, TAU * 100.0); if dt <= 0.0: sweep = last_sweep
-	last_sweep = sweep; var blur := sweep > 0.03; turn("spin", -spin); parts["blades"].visible = not blur and not broken.has("nose"); parts["disc"].visible = blur and not broken.has("nose"); if not blur: turn("blades", -spin)
+	last_sweep = sweep; var blur := sweep > 0.03; turn("spin", -spin); parts["blades"].visible = not blur and not broken.has("nose"); parts["disc"].visible = blur and not broken.has("nose") and layer_ != Inside.ENGINE; if not blur: turn("blades", -spin)
 	disc_mat.set_shader_parameter("spin", -spin); disc_mat.set_shader_parameter("sweep", sweep); if speed > 0.0: for w in ["wheelL", "wheelR"]: roll = fposmod(roll + speed / 0.325 * dt * 0.5, TAU); turn(w, -roll)
 
 ## skin state from the simulation: 14 wing, 4 tailplane, 2 fin sections; -1 means torn off
@@ -280,27 +285,30 @@ const ALSO := ["armour", "glass", "panel", "sight"] ## simple shapes shown among
 var works: Inside ## engine, pipes and frame in detail
 ## look inside: 0 off, 1 systems, 2 stress in the frame, 3 the engine by itself
 var flow: Airflow
+var layer_ := 0
 func cutaway(v: int) -> void:
+	layer_ = v
 	if v == 4 and flow == null: flow = Airflow.new(); frame.add_child(flow)
 	if flow: flow.visible = v == 4
 	if v == 4: v = 0 # the aircraft keeps its skin; the air round it is drawn
 	if v and inner == null: _build_inner()
-	if v and works == null and kind == 0: works = Inside.new(); frame.add_child(works); works.setup()
+	if v and works == null: works = Inside.new(); works.kind = kind; frame.add_child(works); works.setup()
 	if works: works.show_view(v)
 	if inner:
 		inner.visible = v == Inside.SYSTEMS; var P: Array = inner_data(kind).parts; var C: Array = inner_data(kind).cells
-		for k in inner.get_child_count(): inner.get_child(k).visible = kind == 1 or P[C[k].p].sys in ALSO
+		for k in inner.get_child_count(): inner.get_child(k).visible = P[C[k].p].sys in ALSO or kind == 1 and not P[C[k].p].sys in DRAWN
 	if _ghost == null: _ghost = ShaderMaterial.new(); _ghost.shader = Shader.new(); _ghost.render_priority = 5; _ghost.shader.code = "shader_type spatial; render_mode unshaded, cull_back, depth_draw_never, blend_mix, shadows_disabled; void fragment(){ float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5); ALBEDO = vec3(0.75, 0.88, 1.0); ALPHA = 0.03 + 0.30 * f; }"
 	for p in parts:
 		if p == "seat": parts[p].visible = not v or v in [Inside.SYSTEMS, 5]
 		if p in ["pilot", "head", "disc", "blades"]: parts[p].visible = (not v or v in [Inside.SYSTEMS, 5]) and not (inside and p in HIDE_INSIDE) and p in ["pilot", "head"] or not v and p == "disc"
 		for m in ([parts[p]] if parts[p] is MeshInstance3D else parts[p].find_children("*", "MeshInstance3D", true, false)):
-			if m != sight and not p in ["pilot", "head", "seat"]: m.material_override = _ghost if v else null; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if v or p == "disc" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if m != sight and not p in ["pilot", "head", "seat", "disc"]: m.material_override = _ghost if v else null; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if v or p == "disc" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 var torn := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 var torn_mat: ShaderMaterial
 var bones: MeshInstance3D
 static var _bone: ShaderMaterial
+const DRAWN := ["gear", "block", "bank", "blower", "carb", "mount", "gun", "ammo30", "spar", "spar2", "longeron", "leg", "tyre"] ## parts of the K-4 that the inside shows as real shapes
 ## skin strips that were carried away: cut them out of the picture and show the ribs and spars underneath
 func tear(t: PackedInt32Array) -> void:
 	if t == torn or t.size() < 12: return
