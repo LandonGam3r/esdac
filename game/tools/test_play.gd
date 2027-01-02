@@ -30,4 +30,14 @@ func _initialize() -> void:
 	ok(big > 1000 and big == small_, "every tree stands in one square only, whatever the size of the squares: %d and %d" % [big, small_])
 	var gap := false; for i in range(1, S.layers.size()): if not S.layers[i].has("hedge"): gap = gap or S.layers[i].lo != (S.layers[i - 1].r if not S.layers[i - 1].has("hedge") else S.layers[i - 2].r)
 	ok(not gap, "the bands of distance follow each other without a gap")
+	g.cfg.d.plane = 1; g.start("free"); await frames(5); var wd: Vector2 = Vector2(DisplayServer.window_get_size()) * g.world.cloud_scale; ok(absf(g.world.cloud_vp.size.x - maxf(64, wd.x * minf(1.0, g.get_viewport().scaling_3d_scale * 1.15))) < 2.0, "the clouds are drawn at the size that the quality asks for: %d" % g.world.cloud_vp.size.x)
+	var M: AircraftModel = g.planes[0].model
+	var gap_: float = top(M, M.parts.hood) - top(M, M.parts.head); ok(gap_ > 0.02, "the K-4's pilot sits under his hood: %.0f cm of room" % (gap_ * 100)); var P_: MeshInstance3D = M.parts.pilot; ok(range(P_.mesh.get_surface_count()).all(func(i: int) -> bool: return P_.get_active_material(i) == AircraftModel.mats()[P_.mesh.surface_get_name(i)]), "and wears his own clothes")
+	g.clips.calm = true; var sz: int = g.clips.size(); g.clips.calm = false; ok(sz == 192, "ordinary flight in a continuous stream is sent light")
 	print("play: %d failed" % bad); quit(1 if bad else 0)
+
+## the highest point of a part, in the axes of the aircraft
+func top(m: AircraftModel, n: Node3D) -> float:
+	var t := -9.0
+	for mi in ([n] if n is MeshInstance3D else []) + n.find_children("*", "MeshInstance3D", true, false): t = maxf(t, ((m.frame.global_transform.affine_inverse() * mi.global_transform) * mi.mesh.get_aabb()).end.y)
+	return t

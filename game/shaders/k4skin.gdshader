@@ -19,12 +19,12 @@ void vertex() { p = VERTEX; n = NORMAL; }
 void fragment() {
 	int Z = zone_of >= 0 ? zone_of : zone; float up = normalize(n).y, x = p.x, y = p.y, z = p.z, ax = abs(x); bool low = up < 0.0; float rim = 0.0; vec2 uv = Z == 1 || Z == 2 || abs(up) > 0.72 ? p.xz : p.zy;
 	if (peel && Z == 1) { vec2 j = (vec2(vn(p.xz * 23.0), vn(p.xz * 23.0 + 9.0)) - 0.5) * 0.10 + (vec2(vn(p.xz * 70.0), vn(p.xz * 70.0 + 5.0)) - 0.5) * 0.03; vec3 q = p + vec3(j.x, 0.0, j.y); if (lost(q, low)) discard; for (int i = 0; i < 4; i++) { vec2 e = vec2(float(i % 2) * 2.0 - 1.0, float(i / 2) * 2.0 - 1.0) * 0.012; if (lost(q + vec3(e.x, 0.0, e.y), low)) rim = 1.0; } }
-	if (Z == 1 && low && ax < 2.1) { if (length(vec2(ax - 1.685, z - 0.05)) < 0.355) discard; vec2 a0 = vec2(0.56, -0.40), ab = vec2(1.125, 0.45), ap = vec2(ax, z) - a0; float k_ = clamp(dot(ap, ab) / dot(ab, ab), 0.0, 1.0); if (length(ap - ab * k_) < 0.085) discard; } // wheel well and slot for the leg
+	if (Z == 1 && low && ax < 2.1) { if (length(vec2(ax - 1.66, z - 0.08)) < 0.345) discard; vec2 a0 = vec2(0.60, -0.40), ab = vec2(1.06, 0.48), ap = vec2(ax, z) - a0; float k_ = clamp(dot(ap, ab) / dot(ab, ab), 0.0, 1.0); if (length(ap - ab * k_) < 0.10) discard; } // wheel well and slot for the leg
 	float sp = step(0.5, fract((floor((z * 0.9 + x * 0.55) / 1.05) + floor((x * 0.8 - z * 0.35 + 9.0) / 1.5)) * 0.5 + 0.25)); vec3 top = mix(G75, G74, sp), c = G76; float rough = 0.62, metal = 0.0, k;
 	if (Z == 1 || Z == 2) { float wav = (fb(p.xz * 7.0) - 0.5) * 0.3; k = clamp((up + 0.05) * 30.0, 0.0, 1.0); if (share(p) < 0.03 && Z == 1) k = smoothstep(-0.25, 0.1, up); c = mix(c, top, k); }
 	if (Z == 4) c = mix(c, top, clamp((up - 0.12) * 8.0, 0.0, 1.0) * clamp((0.02 - y) * 9.0, 0.0, 1.0));
 	if (Z == 0 || Z == 4 || Z == 3) {
-		float edge = mix(0.13, 0.10, clamp((z + 2.0) / 7.0, 0.0, 1.0)) + (fb(vec2(z * 2.4, x)) - 0.5) * 0.16; k = Z == 3 ? 0.0 : clamp((y - edge) * 14.0, 0.0, 1.0) * step(-0.3, up); c = mix(c, top, k);
+		float edge = mix(0.13, 0.10, clamp((z + 2.0) / 7.0, 0.0, 1.0)) + (fb(vec2(z * 2.4, x)) - 0.5) * 0.16; k = Z == 3 ? clamp((0.43 - y) * 14.0, 0.0, 1.0) * step(z, 5.77) : clamp((y - edge) * 14.0, 0.0, 1.0) * step(-0.3, up); c = mix(c, top, k);
 		float mot = smoothstep(0.54, 0.68, fb(vec2(z, y) * 5.2 + 3.0)) * 0.72 * (Z == 3 ? 1.0 : (1.0 - k) * clamp((y + 0.42) * 7.0, 0.0, 1.0)); c = mix(c, mix(G75, G74, 0.25), mot); }
 	if (Z == 0) { vec2 q = cross_(vec2(z - 2.95, y - 0.0), 0.29); float s = step(0.5, abs(normalize(n).x)); c = mix(c, vec3(0.62), q.x * s); c = mix(c, vec3(0.012), q.y * s);
 		float band = smoothstep(3.545, 3.55, z) * (1.0 - smoothstep(3.95, 3.955, z)); c = mix(c, nose, band * step(0.01, distance(nose, vec3(1.0)))); }

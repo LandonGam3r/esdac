@@ -10,7 +10,7 @@ const COCKPIT := Vector3(0, -0.21, 0.19) ## same as CKP in tools/models/p51_shap
 static var _mats := {}
 static var _rig := {}
 static var _rig4 := {}
-const SEAT4 := Vector3(0, -0.046, 0.28) ## how far the pilot of the K-4 sits from where he sits in the P-51
+const SEAT4 := Vector3(0, -0.122, 0.28) ## how far the pilot of the K-4 sits from where he sits in the P-51
 static var _ck := {}
 var parts := {}
 var frame := Node3D.new() ## everything that is drawn, moved so that the centre of gravity is at the origin
@@ -88,7 +88,7 @@ func _setup4(player: bool, nose: Color) -> void:
 	for p in ["pilot", "head"]: _add(frame, "p51", p, _rig); parts[p].position += SEAT4
 	var body_: MeshInstance3D = parts["pilot"]; var whole: Mesh = body_.mesh; var alone := ArrayMesh.new() # the figure comes from the P-51; the tub round his seat stays there
 	for i in whole.get_surface_count(): if not whole.surface_get_name(i) in ["bay", "dark"]: alone.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, whole.surface_get_arrays(i)); alone.surface_set_name(alone.get_surface_count() - 1, whole.surface_get_name(i)); alone.surface_set_material(alone.get_surface_count() - 1, mats().get(whole.surface_get_name(i)))
-	body_.mesh = alone
+	body_.mesh = alone; for i in alone.get_surface_count(): body_.set_surface_override_material(i, mats().get(alone.surface_get_name(i))) # by name: two surfaces fewer, so the old numbers no longer fit
 	for p in ["slatL", "slatR"]: parts[p].set_meta("rest", parts[p].position)
 	if parts.has("frames"): parts.frames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # bars of 2 cm are thinner than the shadow map can hold: they only speckle themselves
 	if player: _cockpit()
@@ -183,7 +183,7 @@ func _pose4(sf: PackedFloat32Array, dt: float, speed: float) -> void: # travels:
 	if sf.size() > 17: for i in 2: var n: String = ["slatL", "slatR"][i]; parts[n].position = parts[n].get_meta("rest") + Vector3(0, -0.045, -0.075) * sf[16 + i]
 	var sweep: float = sf[5] * 0.5935 / 60.0 * TAU * dt; spin = fposmod(spin + sweep, TAU * 100.0); if dt <= 0.0: sweep = last_sweep
 	last_sweep = sweep; var blur := sweep > 0.03; turn("spin", -spin); parts["blades"].visible = not blur and not broken.has("nose"); parts["disc"].visible = blur and not broken.has("nose"); if not blur: turn("blades", -spin)
-	disc_mat.set_shader_parameter("spin", -spin); disc_mat.set_shader_parameter("sweep", sweep); if speed > 0.0: for w in ["wheelL", "wheelR"]: roll = fposmod(roll + speed / 0.325 * dt * 0.5, TAU); parts[w].basis = Basis(Vector3.RIGHT, -roll)
+	disc_mat.set_shader_parameter("spin", -spin); disc_mat.set_shader_parameter("sweep", sweep); if speed > 0.0: for w in ["wheelL", "wheelR"]: roll = fposmod(roll + speed / 0.325 * dt * 0.5, TAU); turn(w, -roll)
 
 ## skin state from the simulation: 14 wing, 4 tailplane, 2 fin sections; -1 means torn off
 func damage(sc: PackedFloat32Array, soot: float) -> void:

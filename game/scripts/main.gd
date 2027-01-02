@@ -192,7 +192,7 @@ func see_sky() -> void:
 func apply() -> void: ## put the settings into effect
 	links()
 	var q: int = 0 if safe else clampi(cfg.d.quality, 0, 3); var vp := get_viewport(); vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q < 2 else Viewport.SCREEN_SPACE_AA_DISABLED; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; scale3d = [0.77, 1.0, 1.0, 1.0][q]; vp.scaling_3d_scale = scale3d; relief = 0
-	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true); world.sun.directional_shadow_max_distance = [140.0, 220.0, 380.0, 600.0][q]; world.sun.shadow_blur = 0.7; world.cloud_scale = [0.25, 0.34, 0.5, 0.6][q]; world.march.set_shader_parameter("steps", [30, 40, 56, 72][q]); scenery.set_range([2600.0, 3800.0, 5200.0, 7500.0][q])
+	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true); world.sun.directional_shadow_max_distance = [140.0, 220.0, 380.0, 600.0][q]; world.sun.shadow_blur = 0.7; vp.fsr_sharpness = 1.4; vp.texture_mipmap_bias = 0.25; world.cloud_scale = [0.34, 0.42, 0.5, 0.6][q]; world.march.set_shader_parameter("steps", [30, 40, 56, 72][q]); scenery.set_range([2600.0, 3800.0, 5200.0, 7500.0][q]); scenery.set_detail(DETAIL[q])
 	weather(); dress(); sim.set_unlimited_ammo(cfg.d.unlimited and not others.on); others.line(); snd.master(cfg.d.volume)
 	if DisplayServer.get_name() != "headless": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if cfg.d.fullscreen else DisplayServer.WINDOW_MODE_MAXIMIZED if test.is_empty() else DisplayServer.WINDOW_MODE_WINDOWED)
 	cfg.save_file(); if test.is_empty(): presence.apply(cfg)
@@ -604,15 +604,16 @@ func performance(real: float) -> void:
 	if not cfg.d.auto_res or test: return
 	if hud.frame_ms > 17.8: slow += real; fast = 0
 	elif hud.frame_ms < 17.0: fast += real; slow = maxf(0, slow - real)
-	var vp := get_viewport(); var s := vp.scaling_3d_scale
+	var vp := get_viewport(); var s := vp.scaling_3d_scale; var ready := 4.0 if card_ms + clouds_ms < 10.5 else 25.0 # room to spare on the card: back to the sharp picture soon, not after minutes
 	if slow > 3 and s <= 0.605 and relief < 3: relief += 1; cut_back(); slow = 0
-	elif fast > 25 and relief > 0: relief -= 1; cut_back(); fast = 0
+	elif fast > ready and relief > 0: relief -= 1; cut_back(); fast = 0
 	clips.pace = 12.0 if hud.frame_ms < 19.0 else 8.0 if hud.frame_ms > 22.0 else clips.pace
 	if slow > 1.5 and s > 0.605: vp.scaling_3d_scale = maxf(0.6, s - 0.07); slow = 0
-	elif fast > 25 and s < scale3d: vp.scaling_3d_scale = minf(scale3d, s + 0.07); fast = 0
+	elif fast > ready and s < scale3d: vp.scaling_3d_scale = minf(scale3d, s + 0.07); fast = 0
 
+const DETAIL := [0.55, 0.75, 1.0, 1.2] ## how far the finer forms of trees reach
 func cut_back() -> void:
-	var k: float = [1.0, 0.7, 0.5, 0.35][relief]; var q: int = clampi(cfg.d.quality, 0, 3); scenery.set_range(maxf(1800, [2600.0, 3800.0, 5200.0, 7500.0][q] * k)); world.ease = [1.0, 0.9, 0.8, 0.7][relief]; world.march.set_shader_parameter("steps", maxi(20, int([30, 40, 56, 72][q] * k)))
+	var k: float = [1.0, 0.7, 0.5, 0.35][relief]; var q: int = clampi(cfg.d.quality, 0, 3); scenery.set_range(maxf(1800, [2600.0, 3800.0, 5200.0, 7500.0][q] * k)); scenery.set_detail(maxf(0.3, DETAIL[q] * (1.0 - 0.2 * relief))); world.ease = [1.0, 0.9, 0.8, 0.7][relief]; world.march.set_shader_parameter("steps", maxi(20, int([30, 40, 56, 72][q] * k)))
 
 func write_log() -> void:
 	if frames.size() < 30: return

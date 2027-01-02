@@ -21,7 +21,17 @@ func setup(world: GameWorld) -> void:
 		{"size": 256.0, "sp": 8.5, "lo": BAND[1], "r": BAND[2], "m": [_lite("oak"), _lite("ash")], "c": {}, "shadow": false}, {"size": 512.0, "sp": 11.5, "lo": BAND[2], "r": BAND[3], "m": two.call("far"), "c": {}, "shadow": false}, {"size": 1024.0, "sp": 11.5, "lo": BAND[3], "r": tree_range, "m": [_dome("oak"), _dome("ash")], "c": {}, "shadow": false} ]
 	_villages(); _airfield()
 
-func set_range(r: float) -> void: tree_range = r; if layers: layers[-1].r = r; layers[-2].r = minf(r, BAND[3])
+func set_range(r: float) -> void: tree_range = r; if layers: layers[-1].r = r; layers[-2].r = minf(r, far3)
+
+var far3: float = BAND[3]
+## k: how far the finer forms reach, 1 as in BAND. The leaves of near trees lie over each other many times, which costs the most of all close to a wood
+func set_detail(k: float) -> void:
+	if layers.is_empty(): return
+	var b := []; for v in BAND: b.append(v * k)
+	far3 = b[3]; var hedge := HEDGE * k; var at := {"near": [0.0, b[0]], "mid": [b[0], b[1]], "lite": [b[1], b[2]], "far": [b[2], b[3]], "dome": [b[3], 1e6], "bush": [0.0, hedge]}
+	for n in mats: var r_: Array = at[n.get_slice("_", n.get_slice_count("_") - 1)]; mats[n].set_shader_parameter("lo", r_[0]); mats[n].set_shader_parameter("hi", r_[1])
+	for i in [[0, 0.0, b[0]], [1, 0.0, hedge], [2, b[0], b[1]], [3, b[1], b[2]], [4, b[2], minf(tree_range, b[3])]]: layers[i[0]].lo = i[1]; layers[i[0]].r = i[2]
+	layers[5].lo = b[3]
 
 func follow(cx: float, cy: float, cz: float, moved: bool, budget: int) -> void:
 	for k in mats: var m: ShaderMaterial = mats[k]; m.set_shader_parameter("world_origin", w.origin); m.set_shader_parameter("cloud_drift", w.land.get_shader_parameter("cloud_drift")); m.set_shader_parameter("t_sea", w.time); m.set_shader_parameter("cloud_cover", w.cloud_cover)

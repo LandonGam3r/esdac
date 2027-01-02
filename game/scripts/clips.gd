@@ -53,7 +53,8 @@ static func mark(n: Node, bits: int) -> void:
 	if n is VisualInstance3D: n.layers = bits
 	for c in n.get_children(): mark(c, bits)
 
-func size() -> int: return [320 if level == 0 else 256, 256, 192][g.cfg.d.clip_size]
+var calm := false ## a clip of ordinary flight in a continuous stream: always light, because Discord in a browser or on a phone keeps every clip unpacked in its memory (estimate)
+func size() -> int: return 192 if calm else [320 if level == 0 else 256, 256, 192][g.cfg.d.clip_size]
 ## the small view is made new for another size. It has no glow: that left white blocks in a picture this small, and costs time
 func _view() -> void:
 	if vp: vp.queue_free()
@@ -73,7 +74,6 @@ func _build() -> void:
 
 func fit() -> void:
 	var n := size(); built = level; vp.size = Vector2i(n, n); sky_vp.size = Vector2i(n, n) / 2; vp.msaa_3d = [Viewport.MSAA_4X, Viewport.MSAA_2X, Viewport.MSAA_DISABLED][level]; march.set_shader_parameter("steps", [30, 24, 20][level]); strip.add_theme_font_size_override("font_size", n / 18); strip.position = Vector2(0, n * 0.915); strip.size = Vector2(n, n * 0.07); sheet.size = Vector2(n, n); top.size = Vector2(n, n)
-	if air: air.set_shader_parameter("cloud_px", Vector2.ONE * 2.0 / n)
 
 ## a new flight, or a jump in time: the past is gone
 func forget() -> void:
@@ -136,6 +136,7 @@ func _film(s: Dictionary) -> void:
 	if clip.is_empty():
 		var big := _ahead(s.t, s.t + 5.0).filter(func(e: Array) -> bool: return GOOD[e[1]] >= 4.0 or e[1] == "hit" and (e[2] == s.own or e[3] == s.own)); var stream: bool = g.cfg.d.clips == 2
 		if big.is_empty() and not (stream and (s.r[5] > 2.0 or s.r[6] > 30.0 or lay)): return # continuous: everything, except a cold aircraft standing still
+		calm = stream and big.is_empty() and not g.cfg.d.clip_keep
 		if built != level or vp.size.x != size(): _view()
 		clip = {"from": s.t, "end": s.t + (8.0 if quick else LONGEST) if stream else minf(big[-1][0] + 4.5, s.t + LONGEST), "n": 0, "ms": PackedInt32Array(), "pics": [], "size": size(), "last": s.t, "left": 0, "closed": false, "lock": Mutex.new(), "text": "", "best": 0.0}; shot = {}; quick = false
 	if g.cfg.d.clips == 1: # a second kill makes it longer
@@ -145,7 +146,7 @@ func _film(s: Dictionary) -> void:
 	if s.has("map") and clip.text == "": clip.text = "Looking at the map: " + MapView.LAYERS[s.map.layer].to_lower()
 	if lay and clip.text == "": clip.text = "Inside: " + Inside.NAMES[lay]
 	if shot.is_empty() or s.t >= shot.until or shot.get("layer", 0) != lay: shot = _choose(s)
-	_place(s); _aim(s); _over(s); _draw(s)
+	if not calm or clip.n == 0 or s.t - clip.last > 0.115: _place(s); _aim(s); _over(s); _draw(s)
 	if s.t >= clip.end: var c := clip; clip = {}; c.lock.lock(); c.closed = true; var full: bool = c.left == 0; c.lock.unlock(); if full: _pack(c)
 
 func _name(id: int) -> String: return "you" if id == 0 and g.mode != "arena" else g.crew[id].who.name if g.crew.has(id) else "an enemy" if id < g.planes.size() and g.planes[id].team else "a friend"

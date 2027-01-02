@@ -19,31 +19,26 @@ def outward(P): c = P.mean(1, keepdims=True); return (P - c)
 def skin(part, P, mat='paint109'):
     P = np.asarray(P, float); o = P.mean((0, 1)); A, B_, C, E = P[:-1, :-1] - o, P[1:, :-1] - o, P[1:, 1:] - o, P[:-1, 1:] - o; vol = (np.cross(A, B_) * C).sum() + (np.cross(A, C) * E).sum(); M.grid(part, mat, P, np.zeros(P.shape[:2] + (2,)), flip=vol < 0); return
     c = P.mean((0, 1)); n = np.cross(P[1:, :-1] - P[:-1, :-1], P[:-1, 1:] - P[:-1, :-1]); d = (P - P.mean(1, keepdims=True))[:-1, :-1]; M.grid(part, mat, P, np.zeros(P.shape[:2] + (2,)), flip=(n * d).sum() < 0)
-skin('nose', loft('nose', 197, FW, 40)); P = loft('body', FW, 1775, 110)
-# the cockpit is cut out of the body: everything above the sill between windscreen and hood end is left away
-sill, zc0, zc1 = HY(427), HX(221), HX(478)
-def body_open():
-    top = []; 
-    for k in range(P.shape[0] - 1):
-        z = P[k, 0, 2]; z2 = P[k + 1, 0, 2]
-        seg = P[k:k + 2]
-        if zc0 < (z + z2) / 2 < zc1:
-            keep = [i for i in range(72) if not (seg[:, i:i + 2, 1].mean() > sill - .06 and abs(seg[:, i:i + 2, 0].mean()) < .36)]
-        else: keep = list(range(72))
-        s = 0
-        while s < len(keep):
-            e = s
-            while e + 1 < len(keep) and keep[e + 1] == keep[e] + 1: e += 1
-            top.append((k, keep[s], keep[e] + 2)); s = e + 1
-    return top
-N = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0)); N *= np.sign((N * (P - P.mean(1, keepdims=True))).sum(-1, keepdims=True)); N /= np.maximum(np.linalg.norm(N, axis=-1, keepdims=True), 1e-9)
-V = P.reshape(-1, 3); idx = []
-for k, i0, i1 in body_open():
-    for i in range(i0, i1 - 1):
-        q = [k * 73 + i, (k + 1) * 73 + i, (k + 1) * 73 + i + 1, k * 73 + i + 1]; f = np.cross(V[q[1]] - V[q[0]], V[q[2]] - V[q[0]]) @ N.reshape(-1, 3)[q[0]] < 0; q = q[::-1] if f else q; idx += [q[0], q[1], q[2], q[0], q[2], q[3]]
-M.add('body', 'paint109', V, N.reshape(-1, 3), np.zeros((len(V), 2)), idx); put('body', 'paint109', np.array([P[-1], np.repeat(P[-1].mean(0)[None], 73, 0)]), D(0, 0, 1)); put('body', 'dark', np.array([ring(row(FW)), np.repeat(ring(row(FW)).mean(0)[None], 73, 0)]), D(0, 0, -1))
+skin('nose', loft('nose', 197, FW, 40))
+# Behind the seat the whole round section begins on a flat slope (handbook part 1, figures 1 and 7): the hood's last frame lies on it
+TOP1 = 585; sill, zc0, zc1 = HY(427), HX(221), HX(478); slope = lambda y: zc1 + (HX(TOP1) - zc1) * (y - sill) / (HY(326) - sill) # where the slope stands at height y
+def full(x): return ring([px(x), py(np.interp(x, [478, 585, 599], [321, 326, 326.5])), *[np.interp(x, [478, 500, 530, 560, 585, 599], q) for q in ([py(667), py(665), py(663), py(660), py(657), py(655)], [.410, .408, .404, .400, .394, .390])], 2.15, 2.4])
+skin('body', loft('body', FW, px(221), 16))
+def opened(R_, n=61): # a ring without what lies above the sill: from the sill on the right, under the belly, to the sill on the left
+    L = [R_[j] for j in range(73)]; a_ = next(j for j in range(1, 37) if R_[j, 1] < sill); b_ = next(j for j in range(71, 36, -1) if R_[j, 1] < sill); at_ = lambda u, v: u + (v - u) * (sill - u[1]) / (v[1] - u[1]); L = np.array([at_(R_[a_ - 1], R_[a_])] + L[a_:b_ + 1] + [at_(R_[b_ + 1], R_[b_])]); d_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]; return np.array([np.interp(np.linspace(0, d_[-1], n), d_, L[:, c_]) for c_ in range(3)]).T
+def wide(x): # the round section goes on under the hood, as high as the spine; only its part below the sill is there. It grows out of the cowl over 20 cm
+    q = row(px(x)); k = np.clip((x - 221) / 55, 0, 1) ** .7; top_y = HY(np.interp(x, [221, 478], [321, 321])); return ring([q[0], py(HY(677)) * 0 + (301 - ((PY(q[1]) + (top_y - PY(q[1])) * k) + .1125) / (.005265 * .855)), q[2], .42 + (q[3] - .42) * (1 - k), q[4] + (2.15 - q[4]) * k, q[5]])
+OP = np.array([opened(wide(x)) for x in np.linspace(221, 455, 26)] + [opened(full(478))]); print('half width at the sill', OP[::5, 0, 0].round(3)); skin('body', OP); bsill = lambda z: float(np.interp(z, OP[:, 0, 2], OP[:, 0, 0]))
+XF = np.linspace(478, 599, 49); FR = np.array([full(x) for x in XF]); SL = []
+for i in range(73): # every line along the body starts on the slope
+    c_ = FR[:, i]; k0 = next((k for k in range(len(c_)) if c_[k, 2] >= slope(max(c_[k, 1], sill)) - 1e-9), len(c_) - 1); st = c_[k0] if k0 == 0 else c_[k0 - 1] + (c_[k0] - c_[k0 - 1]) * np.clip((slope(c_[k0 - 1, 1]) - c_[k0 - 1, 2]) / max(1e-9, (c_[k0, 2] - c_[k0 - 1, 2]) - (slope(c_[k0, 1]) - slope(c_[k0 - 1, 1]))), 0, 1); zs = np.linspace(st[2], HX(599), 9); SL.append([st] + [[np.interp(z, c_[:, 2], c_[:, 0]), np.interp(z, c_[:, 2], c_[:, 1]), z] for z in zs[1:]])
+SL = np.array(SL); skin('body', SL); EDGE = SL[:, 0]; half_ = np.array(sorted([q for q in EDGE[:37] if q[1] >= sill - .03 and q[0] >= -1e-6], key=lambda q: q[1])) # its edge, right side, from the sill up
+cont = lambda y: float(np.interp(y, half_[:, 1], half_[:, 0]))
+put('body', 'rlm66', [half_ * [k, 1, 1] for k in np.linspace(-1, 1, 7)], D(0, .6, -1)); put('body', 'rlm66b', [[[x, y, slope(y) - .012] for x in (-.20, .20)] for y in (sill + .04, sill + .20)], D(0, .6, -1))
+TB = loft('body', px(599), 1690, 60); TB[0] = SL[:, -1]; skin('body', TB); put('body', 'dark', np.array([TB[-1], np.repeat(TB[-1].mean(0)[None], 73, 0)]), D(0, 0, 1)); put('body', 'dark', np.array([ring(row(FW)), np.repeat(ring(row(FW)).mean(0)[None], 73, 0)]), D(0, 0, -1))
 cy = PY(296); circ = lambda x, y, r, z, n=25: np.c_[x + r * np.cos(np.linspace(0, TAU, n)), y + r * np.sin(np.linspace(0, TAU, n)), np.full(n, z)]
-sp = cubic([(100, .145), (103, .149), (115, .186), (130, .227), (150, .275), (175, .322), (197, .350)], 5); put('spin', 'spin109', [circ(0, cy, r, PX(x), 61) for x, r in sp], F(0, cy, PX(190))); put('spin', 'spin109', [circ(0, cy, r, PX(x), 61) for x, r in ((100, .145), (101, .070), (102, .055))], D(0, 0, -1)); put('spin', 'dark', [circ(0, cy, .06, PX(102)), circ(0, cy, .001, PX(112))], D(0, 0, -1)); put('spin', 'dark', [circ(0, cy, .350, PX(197), 61), circ(0, cy, .001, PX(197), 61)], D(0, 0, 1))
+sq = np.r_[0, np.geomspace(.006, 1, 26)]; put('spin', 'spin109', [circ(0, cy, .046 + .304 * (1 - (1 - q) ** 1.9) ** .80, PX(100 + 97 * q), 61) for q in sq], F(0, cy, PX(190))) # pointed, with the mouth of the MK 108 in a rolled lip (e)
+put('spin', 'spin109', [circ(0, cy, .041 + .005 * np.sin(t), PX(100) - .005 * np.cos(t) + .004, 41) for t in np.linspace(np.pi / 2, -np.pi / 2, 7)], D(0, 0, -1)); put('spin', 'dark', [circ(0, cy, .036, PX(100), 41), circ(0, cy, .034, PX(118), 41), circ(0, cy, .001, PX(119), 41)], F(0, cy, PX(60))); put('spin', 'steel', [circ(0, cy, .031, PX(106), 31), circ(0, cy, .019, PX(106), 31)], D(0, 0, -1)); put('spin', 'dark', [circ(0, cy, .350, PX(197), 61), circ(0, cy, .001, PX(197), 61)], D(0, 0, 1))
 for p in ('spin', 'blades', 'disc'): rig[p] = dict(p=[0, cy, PX(170)], a=[0, 0, 1])
 for k in range(3):
     th = np.radians(90 + 120 * k); Q = []
@@ -54,6 +49,7 @@ e = 1.5; M.add('disc', 'disc', [(-e, cy - e, PX(170)), (e, cy - e, PX(170)), (e,
 # ---- wings: seven bays a side, which break off one by one; surfaces that move are cut out
 cs = lambda c0, c1, n: c0 + (c1 - c0) * (1 - np.cos(np.linspace(0, np.pi if c0 == 0 and c1 == 1 else np.pi / 2 if c0 == 0 else np.pi / 2, n))) / (2 if c0 == 0 and c1 == 1 else 1)
 CUT = [(0.0, 1.43, 1.0), (1.43, 2.909, .745), (2.909, 4.45, .785), (4.45, HALF, 1.0)]; bay = HALF / 7
+WHEEL_UP = .082 # where the middle of the tyre ends above the lower skin: 19 cm wide, it shows 1 cm below and stays under the bulge above
 for s, n in ((-1, 'L'), (1, 'R')):
     for i in range(7):
         y0, y1 = i * bay, (i + 1) * bay; marks = sorted({max(y0, .37), y1} | {q for q in (1.43, 2.909, 4.45) if y0 < q < y1})
@@ -78,40 +74,59 @@ for s, n in ((-1, 'L'), (1, 'R')):
     put('body', 'fillet109', Q, D(s * .6, 1, 0)); Q = []
     for c, d in ((.50, .0), (.53, .03), (.58, .125), (.66, .14), (.74, .125), (.80, .10)): Q.append([wing_pt(s * (.56 + .86 * u), c, -1) - np.array([0, d * (1 - abs(2 * u - 1) ** 7) - .002, 0]) for u in np.linspace(0, 1, 15)])
     half = [q for q in Q]; put(f'wing{n}0', 'paint109', [r[:8] for r in half] if s else None, D(0, -1, 0)); put(f'wing{n}1', 'paint109', [r[7:] for r in half], D(0, -1, 0)); put(f'wing{n}1', 'dark', [[wing_pt(s * (.60 + .78 * u), c, -1) - np.array([0, d, 0]) for u in np.linspace(0, 1, 9)] for c, d in ((.548, .018), (.5485, .112))], D(0, 0, -1))
-    r0 = [wing_pt(s * (.58 + .82 * u), .80, -1) - np.array([0, .10 * (1 - abs(2 * u - 1) ** 7), 0]) for u in np.linspace(0, 1, 11)]; r1 = [wing_pt(s * (.58 + .82 * u), .985, -1) - np.array([0, .03, 0]) for u in np.linspace(0, 1, 11)]; put('rad' + n, 'paint109', [r0, r1], D(0, -1, 0)); put('rad' + n, 'dark', [np.array(r0) + [0, .006, 0], np.array(r1) + [0, .006, 0]], D(0, 1, 0)); rig['rad' + n] = dict(p=r0[5].tolist(), a=[1, 0, 0])
-    th = np.linspace(0, TAU, 33); put(f'wing{n}2', 'paint109', [[wing_pt(s * (1.60 + .30 * r * np.cos(t)), .25 + .17 * r * np.sin(t), 1) + np.array([0, .035 * (1 - r ** 2) + .001, 0]) for t in th] for r in np.linspace(.001, 1, 7)], D(0, 1, 0))
+    r0 = [wing_pt(s * (.58 + .82 * u), .80, -1) - np.array([0, .10 * (1 - abs(2 * u - 1) ** 7), 0]) for u in np.linspace(0, 1, 11)]; r1 = [wing_pt(s * (.58 + .82 * u), .985, -1) - np.array([0, .03, 0]) for u in np.linspace(0, 1, 11)]; put('rad' + n, 'paint109', [r0, r1], D(0, -1, 0)); put('rad' + n, 'rlm02', [np.array(r0) + [0, .006, 0], np.array(r1) + [0, .006, 0]], D(0, 1, 0)); rig['rad' + n] = dict(p=r0[5].tolist(), a=[1, 0, 0])
+    th = np.linspace(0, TAU, 33); BUL = lambda u, v: .052 * np.clip((1 - abs(u) ** 3.2) * 1.25, 0, 1) * np.clip((1 - abs(v) ** 3.2) * 1.25, 0, 1) ** .8 # the long flat bulge of the K-4 over its larger wheel (e)
+    put(f'wing{n}2', 'paint109', [[wing_pt(s * (1.655 + .37 * u), .29 + .25 * v, 1) + np.array([0, BUL(u, v) - .0015, 0]) for v in np.linspace(-1, 1, 25)] for u in np.linspace(-1, 1, 25)], D(0, 1, 0))
     # ---- tail
-    TY = .52; HZ = PX(1668); edge = lambda y: (PX(1553) + .17 * y / 1.495, .89 - .27 * y / 1.495); Yt = np.r_[np.linspace(.02, 1.30, 12), 1.30 + .195 * np.sin(np.linspace(0, np.pi / 2, 10))[1:] * .9995]
-    def tp(y, c, up): le, ch = edge(y); q = max(0, (y - 1.30) / .195); r = max(.02, np.sqrt(max(0, 1 - q ** 2.3))); le, ch = le + .42 * ch * (1 - r), ch * r; return np.array([s * y, TY + up * float(thick(c)) * .10 * ch, le + c * ch]), le, ch
-    for k, sel in enumerate((Yt[Yt <= .76], Yt[Yt >= .65])):
-        for up in (1, -1):
-            A, E_ = [], []
-            for y in sel: _, le, ch = tp(y, 0, 1); cc = np.clip((HZ - le) / ch, .02, .995); A.append([tp(y, cc * (1 - np.cos(t)), up)[0] for t in np.linspace(0, np.pi / 2, 12)]); E_.append([tp(y, cc + .006 + (1 - cc - .006) * t, up)[0] for t in np.linspace(0, 1, 7)])
-            put(f'tail{n}{k}', 'paint109', A, D(0, up, 0)); put('elev' + n, 'paint109', E_, D(0, up, 0))
+    # Tailplane after the parts list G, scan 340 and 194; elevator after the K-4 handbook part 3, figure 6, 1.49 mm to the dot: a horn for balance outside the last hinge, the root cut off at an angle for the rudder
+    TY = .52; HZ = PX(1668); LE_ = lambda y: np.interp(y, [0, 1.28, 1.40, 1.46, 1.485, 1.495], [5.050, 5.251, 5.312, 5.370, 5.425, 5.500]); TE_ = lambda y: np.interp(y, [.05, 1.21, 1.28, 1.345, 1.40, 1.44, 1.47, 1.488, 1.495], [6.056, 5.938, 5.922, 5.885, 5.830, 5.765, 5.690, 5.610, 5.520]); SP_ = lambda y: HZ - max(0., y - 1.217) * .775; IN_ = lambda y: HZ + .137 + (y - .055) * 1.62 # inner edge
+    Yt = np.r_[np.linspace(.02, 1.217, 14), np.linspace(1.217, 1.40, 7)[1:], 1.42, 1.44, 1.455, 1.47, 1.48, 1.488, 1.494]
+    def tq(y, z, up): le, te = LE_(y), TE_(y); c = np.clip((z - le) / max(1e-4, te - le), 0, 1); return np.array([s * y, TY + up * float(thick(c)) * .095 * (te - le), z])
+    for k, sel in enumerate((Yt[Yt <= .77], Yt[Yt >= .70])):
+        for up in (1, -1): put(f'tail{n}{k}', 'paint109', [[tq(y, LE_(y) + (SP_(y) - LE_(y)) * (1 - np.cos(t)), up) for t in np.linspace(0, np.pi / 2, 13)] for y in sel], D(0, up, 0))
+        put(f'tail{n}{k}', 'dark', [[tq(y, SP_(y), up) for up in (1, -1)] for y in sel], D(0, 0, 1))
+    Ye = np.r_[np.linspace(.055, .24, 9), Yt[Yt > .26]]; ez = lambda y: np.linspace(min(SP_(y) + .006, TE_(y) - .001), min(TE_(y), IN_(y)), 9)
+    for up in (1, -1): put('elev' + n, 'paint109', [[tq(y, z, up) for z in ez(y)] for y in Ye], D(0, up, 0))
+    put('elev' + n, 'paint109', [[tq(y, ez(y)[0], up) + [0, 0, -.004 * (1 - up * up)] for up in (1, 0, -1)] for y in Ye], D(0, 0, -1)); put('elev' + n, 'paint109', [[tq(y, IN_(y), up) for up in (1, -1)] for y in np.linspace(.055, .235, 9)], D(-s, 0, .6)); put('elev' + n, 'paint109', [[tq(.055, z, up) for z in ez(.055)] for up in (1, -1)], D(-s, 0, 0))
+    for w in (1, -1): put('elev' + n, 'paint109', [[[s * y, TY, TE_(y) - .004 + q * .022] for q in (0, 1)] for y in (.72, .97)], D(0, w, 0)) # bent by hand for trim
     rig['elev' + n] = dict(p=[0, TY, HZ], a=[1, 0, 0])
     for i in range(6): z = PX(262 + 44 * i); c = np.linspace(0, TAU, 13); put('nose', 'exhaust', [np.c_[np.full(13, s * (.405 + o)), -.155 + .032 * np.sin(c), z + o * 1.1 + .05 * np.cos(c)] for o in (-.03, .03, .075)], F(s * .405, -.155, z)); put('nose', 'dark', [np.c_[np.full(13, s * .476), -.155 + r * .032 * np.sin(c), z + .078 + r * .05 * np.cos(c)] for r in (.95, .01)], D(s, 0, .4))
     # bulge over the breech of each MG 131, riding on the cowl, and the barrel in its trough
     def on(z, q, h): r_ = ring(row((z + 2.6) / .005265 + 100)); k = (np.pi / 2 - q) / (TAU) * 72; i_ = int(k); o = r_[i_] + (r_[i_ + 1] - r_[i_]) * (k - i_); c_ = np.array([0, r_[:, 1].mean(), z]); n_ = (o - c_) / np.linalg.norm(o - c_); return o + n_ * h
     put('nose', 'paint109', [[(lambda o: o * [s, 1, 1])(on(-.34 + .30 * r * np.sin(t), .93 + .33 * r * np.cos(t), .052 * (1 - r ** 2) ** 1.3 - .001)) for t in th] for r in np.linspace(.001, 1, 9)], D(s * .5, 1, 0))
     put('nose', 'dark', [[(on(z, 1.19 + w, .0025)) * [s, 1, 1] for w in np.linspace(-.05, .05, 7)] for z in np.linspace(-1.30, -.80, 9)], D(s * .2, 1, 0)); M.tube('nose', 'dark', [on(-1.20, 1.19, -.004) * [s, 1, 1], on(-.85, 1.19, -.012) * [s, 1, 1]], .0175, 12)
-    fz = lambda h: (PX(np.interp(h, [15, 45, 196], [1632, 1608, 1497])), PX(np.interp(h, [12, 15, 24, 40, 75, 130, 190, 222, 240, 256], [1700, 1722, 1745, 1757, 1771, 1786, 1797, 1797, 1790, 1770]))); RZ = PX(1692); hs = np.r_[np.linspace(252, 198, 9), np.linspace(195, 35, 18), 29, 24, 20, 17, 15, 14]
-    FY = lambda h: PY(h) if h > 199 else PY(199) + (199 - h) * .005265 * .966 # so that fin and rudder have the K-4's 1.40 m2
-    def fp(h, c): A_, B_ = fz(h) if h < 197 else (PX(1560), fz(h)[1]); return [s * float(thick(c)) * (.095 if h > 18 else .03) * (B_ - A_), FY(h), A_ + c * (B_ - A_)], A_, B_
-    for k, sel in enumerate((hs[hs >= 105], hs[hs <= 112])):
-        A, E_ = [], []
-        for h in sel: _, A_, B_ = fp(h, 0); cc = np.clip((RZ - A_) / (B_ - A_), .02, .995); A.append([fp(h, cc * (1 - np.cos(t)))[0] for t in np.linspace(0, np.pi / 2, 12)]); E_.append([fp(h, cc + .006 + (1 - cc - .006) * t)[0] for t in np.linspace(0, 1, 7)])
-        put(f'fin{k}', 'paint109', A, D(s, 0, 0)); put('rudder', 'paint109', E_, D(s, 0, 0))
+    # Fin and the tall rudder of the K-4 after the handbook part 3, figure 2 (its own drawing of this tail), set upright and scaled to the chord of the side view. q: 0 at the top, 1 at the bottom of the rudder
+    YT, YB, RZ = 1.305, .0, PX(1692); yq = lambda q: YT - (YT - YB) * q; RT = lambda q: RZ + np.interp(q, [0, .004, .012, .024, .06, .11, .17, .28, .52, .757, .80, .835, .86, 1], [.02, .075, .135, .20, .305, .395, .440, .470, .533, .553, .550, .525, .480, .095]); RL = lambda q: RZ + np.interp(q, [0, .006, .02, .90, .905, .96, 1], [.012, .004, 0, 0, .0, .02, .07])
+    FL = lambda y: np.interp(y, [.28, .36, 1.14, 1.20, 1.245, 1.28, 1.30, 1.305], [4.62, 4.755, 5.348, 5.402, 5.455, 5.530, 5.62, 5.74]) # leading edge: straight, then round into the top
+    def fq(y, z, q=None): a_ = FL(y); b_ = RT((YT - y) / (YT - YB)); c = np.clip((z - a_) / (b_ - a_), 0, 1); return [s * float(thick(c)) * .088 * min(b_ - a_, 1.15), y, z]
+    Fy = np.r_[YT - .0005, 1.302, 1.298, 1.29, 1.28, 1.265, 1.245, 1.22, np.linspace(1.19, .28, 19)]
+    for k, sel in enumerate((Fy[Fy >= .80], Fy[Fy <= .85])): put(f'fin{k}', 'paint109', [[fq(y, FL(y) + (RZ - .004 - FL(y)) * (1 - np.cos(t))) for t in np.linspace(0, np.pi / 2, 14)] for y in sel], D(s, 0, 0)); put(f'fin{k}', 'dark', [[np.array(fq(y, RZ - .004)) * [w, 1, 1] for w in (1, -1)] for y in sel], D(0, 0, 1))
+    Rq = np.r_[0, .004, .012, .024, .042, .06, .085, .11, .14, .17, np.linspace(.21, .80, 17), .82, .835, .86, .89, .92, .96, 1]; rw = lambda q: float(np.interp(yq(q), [0, .28], [.040, .047])); 
+    def rp(q, u): a_, b_ = RL(q), RT(q); y = yq(q); w0 = abs(fq(max(y, .28), RZ)[0]) if y > .28 else rw(q); z = a_ + (b_ - a_) * u; f = (RT(q) - z) / max(.05, RT(q) - RZ); return [s * (w0 * np.clip(f, 0, 1) ** .9 + .0015 * (u < 1)), y, z]
+    put('rudder', 'paint109', [[rp(q, u) for u in np.linspace(0, 1, 10)] for q in Rq], D(s, 0, 0)); put('rudder', 'paint109', [[np.array(rp(q, 0)) * [w, 1, 1] - [0, 0, .012 * (1 - w * w)] for w in (1, .5, 0)] for q in Rq], D(0, 0, -1)); put('rudder', 'paint109', [[np.array(rp(1, u)) * [w, 1, 1] for u in np.linspace(0, 1, 6)] for w in (1, 0)], D(0, -1, 0))
+    tab = [(.345, RT(.345) - .002), (.345, RT(.345) - .078), (.60, RT(.60) - .085), (.60, RT(.60) - .002)] # trim tab, and the strips bent by hand above and below it
+    for (q0, z0), (q1, z1) in zip(tab[:-1], tab[1:]): put('rudder', 'dark', [[np.array([rp(q0 + (q1 - q0) * v, 0)[0] * 0, yq(q0 + (q1 - q0) * v), z0 + (z1 - z0) * v]) + [s * (rp(q0 + (q1 - q0) * v, (z0 + (z1 - z0) * v - RL(.5)) / (RT(q0 + (q1 - q0) * v) - RL(.5)))[0] + .0012), g_ * (abs(q1 - q0) < .01), g_ * (abs(q1 - q0) >= .01)] for v in np.linspace(0, 1, 5)] for g_ in (-.003, .003)], D(s, 0, 0))
+    for q0, q1, w in ((.17, .30, .040), (.66, .80, .022)): put('rudder', 'paint109', [[[s * .0015, yq(q), RT(q) - .006 + (w + .006) * v * (1 - .35 * (q in (q0,)) )] for v in (0, 1)] for q in np.linspace(q0, q1, 4)], D(s, 0, 0))
+    # sheet over the gap between fin and body, drawn out forward
+    put('body', 'paint109', [[[s * (.016 + .075 * (1 - v) ** 2.2) * np.sin(np.clip(u * 3, 0, 1) * np.pi / 2), np.interp(z_, [4.45, 5.0, 5.78], [.445, .385, .36]) - .035 + .11 * v * min(1, u * 1.6), z_] for v in np.linspace(0, 1, 7)] for u, z_ in zip(np.linspace(0, 1, 16), np.linspace(4.45, 5.775, 16))], D(s, .5, 0))
     # ---- undercarriage: hinged at the body, wheels fold outwards into the wing. Wheel 660 x 190, track 2.06 m
     # drawn with the strut 5 cm in, wheels where data/bf109k4.js has them. Folding turns the leg outwards and a little back, and lays the wheel flat
-    hub = np.array([s * 1.03, -1.52, -.78]); top = np.array([s * .56, -.50, -.40]); g = 'gear' + n; d = hub - top; well = wing_pt(s * 1.62, .27, -1) + [0, -.005, 0] - top; u0 = d / np.linalg.norm(d); w0_ = np.array([s, 0, 0]) - u0 * (u0[0] * s); w0_ /= np.linalg.norm(w0_); u1 = well / np.linalg.norm(well); w1_ = np.array([0, 1., 0]) - u1 * u1[1]; w1_ /= np.linalg.norm(w1_)
-    Rg = np.c_[u1, w1_, np.cross(u1, w1_)] @ np.c_[u0, w0_, np.cross(u0, w0_)].T; an_ = np.arccos(np.clip((np.trace(Rg) - 1) / 2, -1, 1)); ax_ = np.array([Rg[2, 1] - Rg[1, 2], Rg[0, 2] - Rg[2, 0], Rg[1, 0] - Rg[0, 1]]); rig[g] = dict(p=top.tolist(), a=(ax_ / np.linalg.norm(ax_)).tolist(), up=float(an_), leg=u0.tolist()); M.tube(g, 'steel', [top, top + d * .62], .048, 14); M.tube(g, 'steel', [top + d * .58, hub + [0, .05, 0]], .033, 12); M.tube(g, 'steel', [hub + [-s * .02, .05, 0], hub + [s * .03, 0, 0]], .03, 10)
-    wh = 'wheel' + n; prof = [(-.095, .20), (-.090, .27), (-.065, .315), (-.03, .329), (.03, .329), (.065, .315), (.090, .27), (.095, .20)]; put(wh, 'tyre', [[[hub[0] + s * .11 + x, hub[1] + r * np.cos(t), hub[2] + r * np.sin(t)] for t in np.linspace(0, TAU, 37)] for x, r in prof], F(hub[0] + s * .11, hub[1], hub[2]))
-    for sd in (-1, 1): put(wh, 'rlm02', [[[hub[0] + s * .11 + sd * x, hub[1] + r * np.cos(t), hub[2] + r * np.sin(t)] for t in np.linspace(0, TAU, 37)] for x, r in ((.085, .205), (.05, .17), (.055, .06), (.07, .001))], D(sd, 0, 0))
-    rig[wh] = dict(p=(hub + [s * .11, 0, 0]).tolist(), a=[1, 0, 0], parent=g); nrm = np.cross(d, [0, 0, 1]); nrm = nrm / np.linalg.norm(nrm) * -s * np.sign(nrm[0] * -1 if s > 0 else nrm[0] * 1 or 1); off = np.array([s * .085, -.02, 0])
-    for w, mt in ((1, 'paint109'), (-1, 'rlm02')): put(g, mt, [[top + d * u + off + np.array([w * s * .004, 0, v]) for v in np.linspace(-.17 - .03 * u, .15 + .05 * u, 5)] for u in np.linspace(.06, .93, 8)], D(s * w, .3 * w, 0))
+    # Places from the handbook part 2, figure 2, scaled by the track of 2.06 m: hinge at 0.60 and 5 cm above the belly, end of the leg at 0.92 m. The wheel leans 16 degrees with its top inwards (figure 1), which lets it lie flat in the wing
+    cen = np.array([s * 1.03, -1.52, -.78]); axl = np.array([s * np.cos(.285), np.sin(.285), 0]); hub = cen - axl * .11; top = np.array([s * .60, -.55, -.40]); g = 'gear' + n; d = hub - top; upn = np.array([-s * np.sin(.114), np.cos(.114), -.03]); upn /= np.linalg.norm(upn); wc = wing_pt(s * 1.66, .30, -1) + upn * WHEEL_UP
+    along = d @ axl; r0 = d - axl * along; u0 = r0 / np.linalg.norm(r0); q_ = wc - top - upn * .11; u1 = q_ - upn * (q_ @ upn); u1 /= np.linalg.norm(u1); Rg = np.c_[u1, upn, np.cross(u1, upn)] @ np.c_[u0, axl, np.cross(u0, axl)].T; land = top + Rg @ (cen - top); assert np.abs(land - wc)[1] < .03, ('the wheel does not lie in the wing', land, wc)
+    an_ = np.arccos(np.clip((np.trace(Rg) - 1) / 2, -1, 1)); ax_ = np.array([Rg[2, 1] - Rg[1, 2], Rg[0, 2] - Rg[2, 0], Rg[1, 0] - Rg[0, 1]]); leg = d / np.linalg.norm(d); rig[g] = dict(p=top.tolist(), a=(ax_ / np.linalg.norm(ax_)).tolist(), up=float(an_), leg=leg.tolist()); M.tube(g, 'steel', [top - leg * .05, top + d * .60], .050, 16); M.tube(g, 'steel', [top + d * .57, top + d * .61], .058, 16); M.tube(g, 'steel', [top + d * .58, top + d * .97], .036, 14); M.tube(g, 'steel', [top + d * .92, hub, cen - axl * .03], [.045, .045, .032], 12); M.tube(g, 'dark', [top + leg * .05 + [s * .03, 0, .06], top + d * .9 + [s * .01, 0, .055]], .008, 6)
+    wh = 'wheel' + n; eu = np.array([-s * np.sin(.285), np.cos(.285), 0]); ring_ = lambda x, r, m_=45: [cen + axl * x + eu * r * np.cos(t) + np.array([0, 0, 1.]) * r * np.sin(t) for t in np.linspace(0, TAU, m_)]
+    prof = [(-.072, .205), (-.084, .225), (-.094, .255), (-.090, .288), (-.072, .313), (-.045, .326), (0, .330), (.045, .326), (.072, .313), (.090, .288), (.094, .255), (.084, .225), (.072, .205)]; put(wh, 'tyre', [ring_(x, r) for x, r in prof], F(*cen))
+    for sd in (-1, 1): put(wh, 'rlm02', [ring_(sd * x, r) for x, r in ((.074, .207), (.066, .196), (.045, .185), (.040, .10), (.062, .075), (.068, .045), (.066, .001))], D(*(axl * sd)))
+    for h_ in range(8): t_ = TAU * h_ / 8; put(wh, 'dark', [[cen + axl * .0425 + (eu * np.cos(t_) + np.array([0, 0, 1.]) * np.sin(t_)) * .142 + (eu * np.cos(a_) + np.array([0, 0, 1.]) * np.sin(a_)) * r_ for a_ in np.linspace(0, TAU, 13)] for r_ in (.026, .001)], D(*axl)) # lightening holes
+    rig[wh] = dict(p=cen.tolist(), a=(axl * s).tolist(), parent=g)
+    # cover in two sheets on the outside of the leg; when it is in, they lie in the lower skin. The lower one widens over the wheel
+    low_ = -Rg.T @ upn; o_ = lambda w: top + low_ * .075 + w * low_; side_ = np.cross(u0, axl); side_ *= np.sign(side_[2])
+    for w, mt in ((.004, 'paint109'), (-.004, 'rlm02')):
+        put(g, mt, [[o_(w) + r0 * u + axl * along * min(1, u) * .9 + side_ * v for v in np.linspace(-.13, .13, 5)] for u in np.linspace(.02, .58, 6)], D(*(low_ * np.sign(w)))); put(g, mt, [[o_(w + .006) + r0 * u + axl * along * u * .9 + side_ * v * np.interp(u, [.57, .70, .85, .98, 1.07, 1.12], [.13, .15, .21, .225, .17, .06]) for v in np.linspace(-1, 1, 9)] for u in np.linspace(.57, 1.12, 12)], D(*(low_ * np.sign(w))))
     # the well itself: the shader leaves out the skin over wheel and leg (game/shaders/k4skin.gdshader), here only its rim
-    put(f'wing{n}2', 'rlm02', [[wing_pt(s * (1.685 + .355 * np.cos(t)), np.clip((.05 + .355 * np.sin(t) + .585 - .066 * 1.685) / 1.85, .02, .9), -1) + np.array([0, h_, 0]) for t in th] for h_ in (0, .13)], F(s * 1.685, 50, .05) if 0 else ('from', (s * 1.685, -.2, .05)))
-rig['rudder'] = dict(p=[0, PY(100), PX(1692)], a=[0, 1, 0])
+    put(f'wing{n}2', 'rlm02', [[wing_pt(s * (1.66 + .345 * np.cos(t)), np.clip((.08 + .345 * np.sin(t) + .585 - .066 * 1.66) / 1.85, .02, .9), -1) + np.array([0, h_, 0]) for t in th] for h_ in (0, .13)], F(s * 1.685, 50, .05) if 0 else ('from', (s * 1.66, -.2, .08)))
+rig['rudder'] = dict(p=[0, .6, PX(1692)], a=[0, 1, 0])
 # tail wheel, half drawn in
 M.tube('gearT', 'steel', [(0, PY(300), PX(1572)), (0, PY(330), PX(1592))], .03, 10); put('gearT', 'tyre', [[[x, PY(335) + r * np.cos(t), PX(1600) + r * np.sin(t)] for t in np.linspace(0, TAU, 25)] for x, r in ((-.06, .10), (-.05, .155), (0, .172), (.05, .155), (.06, .10))], F(0, PY(335), PX(1600)))
 for sd in (-1, 1): put('gearT', 'rlm02', [[[sd * .055, PY(335) + r * np.cos(t), PX(1600) + r * np.sin(t)] for t in np.linspace(0, TAU, 25)] for r in (.11, .001)], D(sd, 0, 0))
@@ -125,22 +140,30 @@ put('nose', 'dark', [[[.225 * u, belly(336) + .01 - v * (1 - abs(u) ** 6 * .5), 
 # Windscreen and hood from the handbook part 1, figures 1, 4 and 8. The hood ends on the slope of figure 1
 def roof(x): return HY(np.interp(x, [270, 293, 478, 585], [317, 313, 317.5, 325]))
 from scipy.interpolate import PchipInterpolator as PI_
-WQ = PI_([0, .30, .55, .72, .86, 1], [.345, .312, .272, .222, .135, 0]); HQ = PI_([0, .30, .55, .72, .86, .97, 1], [0, .40, .72, .90, .98, 1, 1])
-def hood(u, q): # u along, q up: 0 sill, 1 middle of the roof
-    a_, b_ = HX(293), HX(478); w = float(WQ(q)); hh = float(HQ(q)); zb_ = b_ + (HX(585) - b_) * hh; z = a_ + (zb_ - a_) * u; t = roof((z + .083) / .00374 + 72); return np.array([w * (1 - .0 * u) + .03 * u * (1 - q) , sill + (t - sill) * hh, z])
-bars = []; qs = np.linspace(0, 1, 41); flip_ = lambda v, s: v * [s, 1, 1]
+# Section of the hood: nearly upright sides up to two rails, a flat roof between them (handbook part 1, figure 6: one piece, no frame in the middle)
+WQ = PI_([0, .25, .50, .66, .76, .88, 1], [.352, .333, .300, .268, .228, .115, 0]); HQ = PI_([0, .25, .50, .66, .76, .88, 1], [0, .32, .66, .87, .955, .990, 1]); RAIL = .74
+def hood(u, q, o=0.): # u along, q up: 0 sill, 1 middle of the roof, o: outwards
+    hh = float(HQ(q)); a_ = HX(293) + .012 * (1 - hh); y = sill + (roof(293 if u == 0 else 293 + (585 - 293) * u) - sill) * hh
+    for _ in range(4): z = a_ + (slope(min(y, HY(326))) - a_) * u; y = sill + (roof((z + .083) / .00374 + 72) - sill) * hh
+    w = float(WQ(q)); k = u ** 1.6; w = w + (cont(min(y, HY(326.2))) * (hh < .999) - w) * k; n_ = np.array([w, .35 * hh + .02, 0]) if q < .999 else np.array([0, 1., 0]); return np.array([w, y, z]) + o * n_ / np.linalg.norm(n_)
+bars = []; qs = np.linspace(0, 1, 45); flip_ = lambda v, s: v * [s, 1, 1]
 def pane(pts, out): put('glass', 'glass', [[pts[0], pts[1]], [pts[3], pts[2]]], D(*out))
-A0 = np.array([.235, HY(388), HX(199)]); A1 = np.array([.165, HY(368), HX(217)]); A2 = np.array([.150, HY(319), HX(269)]); A3 = hood(0, .80); A4 = hood(0, 0)
-pane([flip_(A1, -1), flip_(A2, -1), A2, A1], (0, .7, -1)); top_ = hood(0, .80)
-put('frames', 'frame109', [[flip_(A2, -1), A2], [flip_(top_, -1), top_]], D(0, 1, 0))
+def flat(L, wv, out): L = np.array(L); wv = np.broadcast_to(np.array(wv, float), L.shape); put('frames', 'frame109', [L - wv, L + wv], D(*out)) # a strip of sheet
+A0 = np.array([.250, HY(388), HX(199)]); A1 = np.array([.185, HY(368), HX(217)]); A2 = np.array([.172, HY(322), HX(266)]); A3 = hood(0, RAIL); A4 = hood(0, 0)
+pane([flip_(A1, -1), flip_(A2, -1), A2, A1], (0, .7, -1))
+RF = [[A2 * [v, 1, 1] + (hood(0, 1 - (1 - RAIL) * abs(v)) * [np.sign(v), 1, 1] - A2 * [v, 1, 1]) * w for v in np.linspace(-1, 1, 13)] for w in np.linspace(0, 1, 4)]; put('glass', 'glass', RF, D(0, 1, 0)) # glass above the windscreen too, with two bars in it
+for v in (-.13, .13): flat([A2 * [v, 1, 1] + [0, .003, 0], hood(0, 1) * [0, 1, 1] + [A3[0] * v, .003, 0]], (.011, 0, 0), (0, 1, 0))
 for s in (-1, 1):
-    a0, a1, a2, a3, a4 = (flip_(v, s) for v in (A0, A1, A2, A3, A4)); pane([a0, a1, a2, a3], (s, .3, -.3)); pane([a0, a3, flip_(hood(0, .40), s), a4], (s, .3, 0)); H = np.array([[flip_(hood(u, q), s) for q in qs] for u in np.linspace(0, 1, 15)]); put('hood', 'glass', H, D(s, .7, 0))
-    bars += [[a0, a1], [a1, a2], [a0, a4], [a2, a3], [a4, flip_(hood(1, 0), s)]]; M.tube('frames', 'frame109', [flip_(v, s) for v in (A1, A2)], .013, 7)
-    for u, w_ in ((0, .021), (1, .012)): L_ = np.array([flip_(hood(u, q), s) for q in qs]); M.tube('frames', 'frame109', L_, .008, 7); put('frames', 'frame109', [L_ + [s * .002, .002, -w_], L_ + [s * .002, .002, w_]], D(s, .7, 0))
+    a0, a1, a2, a3, a4 = (flip_(v, s) for v in (A0, A1, A2, A3, A4)); lower = [flip_(hood(0, q), s) for q in np.linspace(0, RAIL, 12)]; put('glass', 'glass', [[a0 + (a2 - a0) * t for t in np.linspace(0, 1, 12)], lower], D(s, .3, -.2)); pane([a0, a1, a2, a2], (s, .3, -.3)); H = np.array([[flip_(hood(u, q), s) for q in qs] for u in np.linspace(0, 1, 21)]); put('hood', 'glass', H, D(s, .7, 0))
+    bars += [[a0, a1], [a0, a2], [a2, a3]]; flat([a0 + (a2 - a0) * t + [s * .003, .002, -.002] for t in (0, .5, 1)], (0, .008, .014), (s, .3, -.3)); M.tube('frames', 'frame109', [a1, a2], .013, 7); flat([a2 + [0, .004, 0], a3 + [0, .004, 0]], (.013, 0, 0), (0, 1, 0))
+    for u, o_, w_ in ((0, .003, .024), (1, .004, .026)): # last hoop of the windscreen with the first of the hood; last hoop of the hood, on the slope
+        L_ = np.array([flip_(hood(u, q, o_), s) for q in qs]); dirw = np.array([0, 0, w_]) if u == 0 else None; W_ = np.broadcast_to(dirw, L_.shape) if u == 0 else np.array([flip_(hood(1, q, o_), s) - flip_(hood(.955, q, o_), s) for q in qs]); M.tube('frames', 'frame109', [flip_(hood(u, q, -.006), s) for q in qs], .008, 7); put('frames', 'frame109', [L_ - W_, L_ + W_ * (1 if u == 0 else .15)], D(s, .7, 0))
+    us = np.linspace(.01, .985, 16); put('frames', 'frame109', [[flip_(hood(u, RAIL + w, .003), s) for u in us] for w in (-.045, -.015, .015, .045)], D(s * .5, 1, 0)); put('frames', 'frame109', [[flip_(hood(u, q, .003), s) for u in us] for q in (.0, .05, .10)], D(s, 0, 0)) # rail of the roof, rail on the sill
+    flat([a0 + [s * .002, .0, 0], a4 + [s * .002, .012, 0]], (0, .016, 0), (s, .2, 0))
     # the plate under the windscreen (Geraeteabdeckung) closes the gap down to the sill
-    put('body', 'paint109', [[a0, a4], [[s * .36, sill, HX(199)], [s * .36, sill, HX(297)]]], D(s, .4, 0))
+    put('body', 'paint109', [[a0, a4], [[s * bsill(HX(225)), sill - .003, HX(222)], [s * bsill(HX(297)), sill - .003, HX(297)]]], D(s, .4, 0)); put('body', 'paint109', [[flip_(hood(u, 0), s), [s * bsill(hood(u, 0)[2]), sill - .003, hood(u, 0)[2]]] for u in np.linspace(0, .97, 12)], D(s, 1, 0))
 bars += [[flip_(A1, -1), A1], [flip_(A2, -1), A2]]
-for u in (0, 1): M.tube('frames', 'frame109', [flip_(hood(u, .975), -1), hood(u, 1), hood(u, .975)], .0083, 7) # the two halves of each hoop meet here
+M.box('frames', 'frame109', (-.05, roof(560) - .004, HX(548)), (.05, roof(560) + .012, HX(580))) # guide of the aerial wire
 for b_ in bars: M.tube('frames', 'frame109', b_, .0095, 7)
 # ---- cockpit: built round the old place of the eye and moved to the handbook's at the end
 COCK = len(M.p) if hasattr(M, 'p') and isinstance(M.p, list) else None; true_sill = sill; SH = np.array([0, -.033, -.14]); sill = true_sill + .033

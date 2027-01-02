@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.25.0 (2027-01-02)
+After Landon's third flights in the Bf 109 K-4. The flying of both aircraft is unchanged.
+- **Nose:** the propeller hub comes to a point, with the mouth of the 30 mm cannon in a rounded lip.
+- **Wheels** lie flat in the wing when they are up, under a long flat bulge. Hinge, leg and the lean of the wheels follow the handbook (part 2, figures 1 and 2). New covers, rims and shock struts.
+- **Tail** made again from the handbook (part 3, figures 2 and 6): rounded fin and tall rudder with trim tab, tailplane with balance horns on the elevators, and a body that ends at the rudder.
+- **Hood** made again (part 1, figures 1, 6 and 7): nearly upright sides, two rails, flat roof, glass above the windscreen, the last frame lying on the slope of the spine. The pilot sits under it, and wears his own clothes again: his vest had the colour of skin.
+- **Clouds** are drawn at the size that the quality asks for. Since 0.10.0 they had one fixed size, because the line that sets it stood behind a comment sign. That left a pattern of dots at every quality but Ultra.
+- **Calmer landscape:** less sharpening when the game draws at a lower resolution, and it returns to full sharpness within seconds when the graphics card has room, no longer after minutes.
+- **Trees:** the finest forms reach less far on lower quality and when the card cannot keep up.
+- **Live clips:** in a continuous stream ordinary flight is sent light; the chosen quality is for clips in which something happens.
+
 ## 0.24.0 (2027-01-01)
 After Landon's second flights in the Bf 109 K-4. The flying of both aircraft is unchanged.
 - **Guns fire from their barrels.** The glowing streak behind a tracer was always 16 m long, also just after the shot, so it ran back through the cockpit. It now never reaches back past the muzzle, in both aircraft and in live clips. The flash sits at the barrel in the picture itself and lasts a little longer; the 30 mm cannon's is larger.
