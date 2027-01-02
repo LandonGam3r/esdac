@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.27.0 (2027-01-02)
+The flying of both aircraft is unchanged.
+- **Smoother low over woods.** Two causes, both found in LandonGam3r's log. The camera that films for Discord drew all the player's trees again, twelve times a second; it now has woods of its own of 15 triangles a tree. And empty squares of land were never forgotten, so the work per picture grew from 2 to 9 ms in a quarter of an hour (0.24 to 0.26).
+- **Thirteen moving cards** on Discord: instruments, opponent, load, forces, engine, around the aircraft, energy, pilot, what the computer pilot decides, hands and feet, cylinders, systems, and the air here. A full round takes about three minutes.
+- **The small picture is live too:** bank, load and victories of the same moment. It travels in the same upload. Needs the new server/live-card.mjs; with the old one there is no small picture, so that nothing covers the film.
+- Cards last 15 seconds: about 240 uploads an hour. The server can use an R2 bucket (binding FILM) for far more clips a day.
+
 ## 0.26.0 (2027-01-02)
 The flying of both aircraft is unchanged.
 - **Discord is one film now** (LandonGam3r's idea). Everything it shows runs 8 seconds behind the flight, so pictures, words and instruments belong to the same moment. Telemetry is no longer text that changes: between highlights the film shows moving instruments, load on the airframe, engine, the sky around the aircraft and the pilot's heart. A highlight cuts a card short, because the film knows that it is coming.

@@ -193,7 +193,7 @@ func apply() -> void: ## put the settings into effect
 	links()
 	var q: int = 0 if safe else clampi(cfg.d.quality, 0, 3); var vp := get_viewport(); vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q < 2 else Viewport.SCREEN_SPACE_AA_DISABLED; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; scale3d = [0.77, 1.0, 1.0, 1.0][q]; vp.scaling_3d_scale = scale3d; relief = 0
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true); world.sun.directional_shadow_max_distance = [140.0, 220.0, 380.0, 600.0][q]; world.sun.shadow_blur = 0.7; vp.fsr_sharpness = 1.4; vp.texture_mipmap_bias = 0.25; world.cloud_scale = [0.34, 0.42, 0.5, 0.6][q]; world.march.set_shader_parameter("steps", [30, 40, 56, 72][q]); scenery.set_range([2600.0, 3800.0, 5200.0, 7500.0][q]); scenery.set_detail(DETAIL[q])
-	weather(); dress(); sim.set_unlimited_ammo(cfg.d.unlimited and not others.on); others.line(); snd.master(cfg.d.volume)
+	scenery.for_clips(cfg.d.clips > 0); weather(); dress(); sim.set_unlimited_ammo(cfg.d.unlimited and not others.on); others.line(); snd.master(cfg.d.volume)
 	if DisplayServer.get_name() != "headless": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if cfg.d.fullscreen else DisplayServer.WINDOW_MODE_MAXIMIZED if test.is_empty() else DisplayServer.WINDOW_MODE_WINDOWED)
 	cfg.save_file(); if test.is_empty(): presence.apply(cfg)
 
@@ -682,6 +682,7 @@ func run_test() -> void:
 
 func one_test() -> void:
 	for k in ["plane", "foe", "arena_a", "arena_b", "arena_side", "arena_pick", "assist", "enemies", "allies", "skill", "quality", "clouds", "clips", "weather"]: if test.has(k): cfg.d[k] = int(test[k])
+	if test.has("cliphost"): cfg.d.clip_host = test.cliphost; clips.pairs = true; clips.ready_to_show.connect(func(u: String, t: String, l: float, w: String, s: String) -> void: print("TEST film %s | %.1f s | %s | %s | %s" % [t, l, w, u, s]))
 	cfg.d.clip_keep = test.has("clips"); clips.level = int(test.get("clevel", "0"))
 	apply(); fov = float(test.get("fov", "74")); if test.has("scale"): get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; get_viewport().scaling_3d_scale = float(test.scale) # the software renderer cannot run FSR
 	if test.has("fake"): controls.fake = [{"id": "P", "name": "Rudder pedals", "axes": PackedStringArray(["X", "Y", "Rz"]), "values": PackedFloat32Array([-1, -1, 0.3]), "buttons": PackedByteArray(), "hat": Vector2.ZERO}, {"id": "S", "name": "Flight stick", "axes": PackedStringArray(["X", "Y", "Rz", "Slider"]), "values": PackedFloat32Array([0.4, -0.2, 0, -0.6]), "buttons": PackedByteArray([0, 0, 0, 0]), "hat": Vector2.ZERO}]; controls.scan()
@@ -721,14 +722,15 @@ func one_test() -> void:
 	for i in n: RenderingServer.render_loop_enabled = not draw or i >= n - late; await get_tree().process_frame # only the last frames are drawn; every effect here runs on game time
 	if draw: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg(test.shot, 0.93)
 	if test.has("cards"): # every moving card of this moment, to files with this beginning
-		RenderingServer.render_loop_enabled = true; cfg.d.clips = 1; var m := clips._look(); for q in Cards.KINDS:
-			if not q in Cards.fitting(m): print("TEST no card ", q); continue
-			clips.trace = range(80).map(func(i: int) -> Array: return [m.t - 20.0 + i * 0.25, 1.0 + 3.0 * absf(sin(i * 0.11)), 0.0, 0.0]); clips.clip = {}; clips.calm = true; clips._card(m, q); clips.clip = {}; for i in 2: await RenderingServer.frame_post_draw
+		RenderingServer.render_loop_enabled = true; cfg.d.clips = 1; var m := clips._look(); for q in Cards.KINDS + ["mini"]:
+			if q != "mini" and not q in Cards.fitting(m): print("TEST no card ", q); continue
+			clips.trace = range(80).map(func(i: int) -> Array: return [m.t - 20.0 + i * 0.25, 1.0 + 3.0 * absf(sin(i * 0.11)), 0.0, 0.0]); clips.clip = {}; clips.calm = true; clips._card(m, q) if q != "mini" else clips.cards.set("kind", q); clips.cards.queue_redraw(); clips.face.render_target_update_mode = SubViewport.UPDATE_ONCE; clips.clip = {}; for i in 2: await RenderingServer.frame_post_draw
 			clips.face.get_texture().get_image().save_png("%s_%s.png" % [test.cards, q])
 	if test.has("clipshot"): clips.vp.get_texture().get_image().save_png(test.clipshot)
 	for i in (120 if test.has("clips") and not test.has("clipshot") else 0): await get_tree().process_frame
 	if test.has("count"): # how much the picture asks of the graphics card: triangles, separate things, draw calls; seen and in the shadow map
 		var o := []; for t_ in [Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_TYPE_SHADOW]: for i_ in [Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME, Viewport.RENDER_INFO_OBJECTS_IN_FRAME, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME]: o.append(get_viewport().get_render_info(t_, i_))
+		if clips.vp: print("TEST clip camera: triangles %d, shadow %d, things %d, size %s" % [clips.vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME), clips.vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME), clips.vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_OBJECTS_IN_FRAME), clips.vp.size])
 		print("TEST count triangles %d objects %d calls %d | shadow triangles %d objects %d calls %d" % o)
 	print("TEST mode=%s alt=%.0f agl=%.1f ias=%.1f g=%.2f crashed=%d kills=%d hits=%d/%d left=%d planes=%d wreck=%d" % [mode, r.alt, r.agl, r.ias, r.g, r.crashed, kills, my_hits, my_shots, enemies_left, planes.size(), fx.wreck.size()])
 

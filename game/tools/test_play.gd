@@ -28,7 +28,7 @@ func _initialize() -> void:
 	var S: Scenery = g.scenery; var big := 0; var small_ := 0; for kind in 2: big += g.sim.scatter(0.0, -15360.0, 1024.0, 8.5, kind).size() / 16
 	for kind in 2: for i in 256: small_ += g.sim.scatter((i % 16) * 64.0, -15360.0 + (i / 16) * 64.0, 64.0, 8.5, kind).size() / 16
 	ok(big > 1000 and big == small_, "every tree stands in one square only, whatever the size of the squares: %d and %d" % [big, small_])
-	var gap := false; for i in range(1, S.layers.size()): if not S.layers[i].has("hedge"): gap = gap or S.layers[i].lo != (S.layers[i - 1].r if not S.layers[i - 1].has("hedge") else S.layers[i - 2].r)
+	var gap := false; for i in range(1, S.layers.size()): if not S.layers[i].has("hedge") and not S.layers[i].has("clip"): gap = gap or S.layers[i].lo != (S.layers[i - 1].r if not S.layers[i - 1].has("hedge") else S.layers[i - 2].r)
 	ok(not gap, "the bands of distance follow each other without a gap")
 	g.cfg.d.plane = 1; g.start("free"); await frames(5); var wd: Vector2 = Vector2(DisplayServer.window_get_size()) * g.world.cloud_scale; ok(absf(g.world.cloud_vp.size.x - maxf(64, wd.x * minf(1.0, g.get_viewport().scaling_3d_scale * 1.15))) < 2.0, "the clouds are drawn at the size that the quality asks for: %d" % g.world.cloud_vp.size.x)
 	var M: AircraftModel = g.planes[0].model

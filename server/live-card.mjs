@@ -29,15 +29,19 @@ export async function png(px) { // 16 colours, 4 bits a pixel
 export async function answer(url) { const u = new URL(url); if (u.pathname !== "/card.png") return new Response("Live card server. Use /card.png?a=2870&v=131&g=4.8&b=30", { status: u.pathname === "/" ? 200 : 404 }); return new Response(await png(draw(u.searchParams)), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400, immutable" } }); }
 // ---- live clips. PUT /c/<name>.webp stores a moving picture for an hour, GET shows it. Storage: a KV namespace bound as CLIPS.
 // The first key that sends a clip owns the server (only its SHA-256 is kept). To reset: delete the entry "owner" in the storage.
+// A clip may carry a small picture behind it: clip, small picture, "ESD2", length of the clip. /c/<name>.webp gives the clip, /c/<name>.s.webp the small one.
+// More than 1,000 clips a day: bind an R2 bucket as FILM and it is used instead of CLIPS. Give the bucket a rule that deletes objects after one day.
+export function part(d, small) { if (!d) return null; const n = d.byteLength; if (n > 20) { const v = new DataView(d, n - 8); if (v.getUint32(0) === 0x45534432) { const a = v.getUint32(4, true); if (a < 12 || a > n - 20) return null; return small ? d.slice(a, n - 8) : d.slice(0, a); } } return small ? null : d; }
+const bucket = b => ({ get: async (k, t) => { const o = await b.get(k); return o ? (t ? o.arrayBuffer() : o.text()) : null; }, put: (k, v) => b.put(k, v) });
 const LIFE = 3600, MOST = 4e6, plain = (t, c) => new Response(t, { status: c, headers: { "cache-control": "no-store" } });
 export async function clips(r, env) {
-  const name = new URL(r.url).pathname.slice(3), kv = env?.CLIPS; if (!/^[0-9a-f]{12,40}\.webp$/.test(name)) return plain("no such clip", 404); if (!kv) return plain("no storage named CLIPS", 503);
-  if (r.method === "GET" || r.method === "HEAD") { const d = await kv.get(name, "arrayBuffer"); return d ? new Response(r.method === "HEAD" ? null : d, { headers: { "content-type": "image/webp", "content-length": String(d.byteLength), "cache-control": `public, max-age=${LIFE}, immutable`, "x-content-type-options": "nosniff" } }) : plain("no such clip", 404); }
-  if (r.method !== "PUT") return plain("no", 405);
+  const want = /^([0-9a-f]{12,40})(\.s)?\.webp$/.exec(new URL(r.url).pathname.slice(3)), kv = env?.FILM ? bucket(env.FILM) : env?.CLIPS; if (!want) return plain("no such clip", 404); if (!kv) return plain("no storage named FILM or CLIPS", 503); const name = want[1] + ".webp";
+  if (r.method === "GET" || r.method === "HEAD") { const d = part(await kv.get(name, "arrayBuffer"), !!want[2]); return d ? new Response(r.method === "HEAD" ? null : d, { headers: { "content-type": "image/webp", "content-length": String(d.byteLength), "cache-control": `public, max-age=${LIFE}, immutable`, "x-content-type-options": "nosniff" } }) : plain("no such clip", 404); }
+  if (r.method !== "PUT" || want[2]) return plain("no", 405);
   const key = (r.headers.get("authorization") || "").replace(/^Bearer /, ""); if (!/^[0-9a-f]{48}$/.test(key)) return plain("no key", 401);
   const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map(x => x.toString(16).padStart(2, "0")).join(""), owner = await kv.get("owner"); if (owner && owner !== h) return plain("another key", 401);
-  if (Number(r.headers.get("content-length") || 0) > MOST) return plain("too big", 413); const d = await r.arrayBuffer(), t = new TextDecoder("latin1").decode(d.slice(0, 12)); if (d.byteLength > MOST) return plain("too big", 413); if (t.slice(0, 4) !== "RIFF" || t.slice(8) !== "WEBP") return plain("not a WebP picture", 415);
-  try { if (!owner) await kv.put("owner", h); await kv.put(name, d, { expirationTtl: LIFE }); } catch (e) { return plain("storage refused", /limit/i.test(String(e)) ? 429 : 500); } return plain("stored", 201);
+  if (Number(r.headers.get("content-length") || 0) > MOST) return plain("too big", 413); const d = await r.arrayBuffer(), t = new TextDecoder("latin1").decode(d.slice(0, 12)); if (d.byteLength > MOST) return plain("too big", 413); if (t.slice(0, 4) !== "RIFF" || t.slice(8) !== "WEBP") return plain("not a WebP picture", 415); const s = part(d, true); if (s && new TextDecoder("latin1").decode(s.slice(0, 4)) !== "RIFF") return plain("not a WebP picture", 415);
+  try { if (!owner) await kv.put("owner", h); await kv.put(name, d, { expirationTtl: LIFE }); } catch (e) { return plain("storage refused", /limit/i.test(String(e)) ? 429 : 500); } return new Response("stored", { status: 201, headers: { "cache-control": "no-store", "x-film": "2" } });
 }
 // ---- /join/<code>: the page behind the Join button on Discord. It shows the technical document first and only then opens the game.
 // The code is checked against its exact shape before it is put into the page. Nothing is stored, counted or sent on.

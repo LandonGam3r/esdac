@@ -5,7 +5,7 @@ const TITLE := "E.S.D.A.C." ## the short name, shown in Discord
 const FULL := "E.S.D.A.C. AI Research Application"
 const REPO := "https://github.com/LandonGam3r/esdac" ## opened by a click on either picture
 const TECH := REPO + "/blob/main/docs/TECHNICAL.md"
-const VERSION := "0.26.0"
+const VERSION := "0.27.0"
 const APP_ID := "1586740208001482879" ## built-in Discord application ID; the one in the settings goes first
 const PICTURE := ["", "loop", "immelmann", "split_s", "aileron_roll", "barrel_roll", "break_turn", "sustained_turn", "zoom_climb", "steep_dive", "dive_pullout", "stall"]
 const MEDIA := "https://raw.githubusercontent.com/LandonGam3r/esdac/main/media/" ## pictures on the project's GitHub page, used once they can be reached
@@ -148,7 +148,7 @@ func filming(g: Node) -> bool:
 	return now - maxi(air_since, film.get("at", 0)) < 45000
 
 ## a new clip is on the server: show it at once, and keep it a while in case no other follows
-func show_clip(url: String, text: String, seconds: float, under := "") -> void: film = {"url": url, "text": text, "under": under, "at": Time.get_ticks_msec(), "until": Time.get_ticks_msec() + int(maxf(30.0, seconds * 2.0 + 8.0) * 1000)}; wait = 0.0
+func show_clip(url: String, text: String, seconds: float, under := "", small := "") -> void: film = {"url": url, "text": text, "under": under, "small": small, "at": Time.get_ticks_msec(), "until": Time.get_ticks_msec() + int(maxf(30.0, seconds * 2.0 + 8.0) * 1000)}; wait = 0.0
 
 func tick(dt: float, g: Node) -> void:
 	check(g); wait -= dt
@@ -193,7 +193,10 @@ func activity(p: Dictionary, f: Dictionary, pack: bool) -> Dictionary:
 	if p.has("party") and p.party[0] > 0: a["party"] = {"id": "fight", "size": p.party}
 	if f.get("party", []): a["party"] = {"id": "flight-" + str(since), "size": f.party}
 	if f.get("others", -1) >= 0: a["buttons"] = buttons(f)
-	if film and Time.get_ticks_msec() < film.until and not pic in ["intro", "clips/sample"]: a.assets.large_image = film.url; a.details = film.text; a.state = film.under if film.get("under", "") else p.details; if online: a.assets.small_image = url.call("logo"); a.assets.small_text = "Version %s. Code: %s" % [VERSION, REPO.trim_prefix("https://")]; a.assets.small_url = REPO
+	if film and Time.get_ticks_msec() < film.until and not pic in ["intro", "clips/sample"]:
+		a.assets.large_image = film.url; a.details = film.text; a.state = film.under if film.get("under", "") else p.details; # no badge over the film, unless it is a live one itself
+		for q in ["small_image", "small_text", "small_url"]: a.assets.erase(q)
+		if film.get("small", ""): a.assets.small_image = film.small; a.assets.small_text = "Live: bank, load and victories of the same moment"; a.assets.small_url = TECH
 	if f.replay and f.tempo == 1.0: var now := int(Time.get_unix_time_from_system()); a.timestamps = {"start": now - int(f.at), "end": now + int(f.of - f.at)}
 	return a
 

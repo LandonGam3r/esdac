@@ -2,7 +2,7 @@ class_name Clips extends Node3D
 ## Films the flight for the Discord presence. A second small camera flies 8 seconds in the past, so its director
 ## already knows that a kill or a loop is coming and can stand in the right place. The past is drawn with its own
 ## aircraft on a layer that the player's camera cannot see. See docs/07-live-clips.md.
-signal ready_to_show(url: String, text: String, seconds: float, under: String)
+signal ready_to_show(url: String, text: String, seconds: float, under: String, small: String)
 var pace := 12.0 ## pictures a second, fewer while the game itself runs slowly
 const DELAY := 8.0
 const LONGEST := 15.0
@@ -58,11 +58,15 @@ static func mark(n: Node, bits: int) -> void:
 var calm := false ## light: 192 dots, 8 pictures a second
 var face: SubViewport ## where the cards are drawn: flat, without a world
 var cards: Cards
+## The small picture is filmed along with every clip, and both travel as one file: one upload, one place in the storage. The server hands them out apart. An older server does not say that it can, and gets no small one
+var corner: SubViewport
+var tiny: Cards
+var pairs := false
 var trace := []
 var turn := 0
 var under := ""
 var under_t := -9.0
-const CARD := 12.0 ## seconds of one card; a highlight that comes up cuts it short
+const CARD := 15.0 ## seconds of one card; a highlight that comes up cuts it short
 func live() -> bool: return g.cfg.d.clips > 0 and can_send()
 func size() -> int: return 192 if calm else [320 if level == 0 else 256, 256, 192][g.cfg.d.clip_size]
 ## the small view is made new for another size. It has no glow: that left white blocks in a picture this small, and costs time
@@ -83,7 +87,7 @@ func _build() -> void:
 	fit()
 
 func fit() -> void:
-	var n := size(); built = level; vp.size = Vector2i(n, n); sky_vp.size = Vector2i(n, n) / 2; vp.msaa_3d = [Viewport.MSAA_4X, Viewport.MSAA_2X, Viewport.MSAA_DISABLED][level]; march.set_shader_parameter("steps", [30, 24, 20][level]); strip.add_theme_font_size_override("font_size", n / 18); strip.position = Vector2(0, n * 0.915); strip.size = Vector2(n, n * 0.07); sheet.size = Vector2(n, n); top.size = Vector2(n, n)
+	var n := size(); built = level; vp.size = Vector2i(n, n); sky_vp.size = Vector2i(n, n) / 2; vp.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_DISABLED][level]; march.set_shader_parameter("steps", [30, 24, 20][level]); strip.add_theme_font_size_override("font_size", n / 18); strip.position = Vector2(0, n * 0.915); strip.size = Vector2(n, n * 0.07); sheet.size = Vector2(n, n); top.size = Vector2(n, n)
 
 ## a new flight, or a jump in time: the past is gone
 func forget() -> void:
@@ -120,8 +124,12 @@ func _look() -> Dictionary:
 	var o := {"t": t, "own": g.own, "now": g.fx.now, "p": [], "dt": passed, "tempo": g.tempo, "again": g.sim.replay_on(), "jump": leap, "r": [g.r.ias, g.r.alt, g.r.g, g.r.agl, g.r.firing, g.r.tas, g.r.rpm]}
 	passed = 0.0; leap = false
 	if t - under_t > 1.0: under_t = t; under = Presence.under(g)
-	o["under"] = under; o["att"] = [g.r.get("roll", 0.0), g.r.get("pitch", 0.0)]; o["boost"] = g.r.get("map", 0.0)
-	if g.cfg.d.clips == 1: o["sys"] = g.sim.systems(g.own); o["body"] = g.body.duplicate() if g.body and g.own == 0 and g.mode != "arena" else {}; o["kind"] = g.planes[g.own].model.kind; o["team"] = g.planes.map(func(a: Dictionary) -> int: return a.team)
+	o["under"] = under; o["att"] = [g.r.get("roll", 0.0), g.r.get("pitch", 0.0), g.r.get("heading", 0.0)]; o["kills"] = g.kills; o["boost"] = g.r.get("map", 0.0)
+	if g.cfg.d.clips == 1: o["sys"] = g.sim.systems(g.own); o["body"] = g.sim.body(g.own); o["kind"] = g.planes[g.own].model.kind; o["team"] = g.planes.map(func(a: Dictionary) -> int: return a.team)
+	if g.cfg.d.clips == 1:
+		o["ph"] = g.sim.physics(g.own); o["thr"] = g.r.get("throttle", 0.0); var q_: PackedFloat64Array = g.sim.position(g.own); var sk: Dictionary = g.sim.sky(); if sk.get("on", false): o["wind"] = g.sim.wind_at(q_[0], q_[1], q_[2]); o["scene"] = sk.kind
+		if g.mode == "arena": o["mind"] = g.sim.mind(g.own); o["who"] = g.arena.name_of(g.own)
+		elif g.mode == "fight" and g.crew.has(g.target_id) and g.crew[g.target_id].team == 1 and not g.planes[g.target_id].dead: var w: Dictionary = g.crew[g.target_id].who; o["foe"] = {"id": g.target_id, "name": w.name, "elo": w.elo, "won": w.won, "fights": w.fights, "beat": w.beat, "fell": w.fell, "hits": int(g.sim.score(g.target_id).z)}
 	for a in g.planes:
 		var id: int = a.id; var q: PackedFloat64Array = g.sim.position(id); var dm: Dictionary = g.dmg if id == g.own and g.dmg else g.sim.damage(id)
 		o.p.append([Vector3(q[0], q[1], q[2]), g.sim.basis(id), g.sim.velocity(id), g.sim.surfaces(id), g.sim.sections(id) if dm.hits > 0 or a.dead else PackedFloat32Array(), g.sim.torn(id), dm.hits, dm.fire, a.gone, a.dead])
@@ -165,23 +173,36 @@ func _film(s: Dictionary) -> void:
 	if s.has("map") and clip.text == "": clip.text = "Looking at the map: " + MapView.LAYERS[s.map.layer].to_lower()
 	if lay and clip.text == "": clip.text = "Inside: " + Inside.NAMES[lay]
 	if shot.is_empty() or s.t >= shot.until or shot.get("layer", 0) != lay: shot = _choose(s)
-	if _due(s): _place(s); _aim(s); _over(s); _draw(s)
+	if _due(s): _place(s); _aim(s); _over(s); _draw(s); _small(s)
 	if s.t >= clip.end: _close()
 
 func _big(s: Dictionary) -> Array: return _ahead(s.t, s.t + 5.0).filter(func(e: Array) -> bool: return GOOD[e[1]] >= 4.0 or e[1] == "hit" and (e[2] == s.own or e[3] == s.own))
-func _close() -> void: var c := clip; clip = {}; c.lock.lock(); c.closed = true; var full: bool = c.left == 0; c.lock.unlock(); if full: _pack(c)
+func _close() -> void:
+	var both := clip; clip = {}; if both.has("mini"): _end(both.mini)
+	_end(both)
+func _end(c: Dictionary) -> void: c.lock.lock(); c.closed = true; var full: bool = c.left == 0; c.lock.unlock(); if full: _pack(c)
 func _due(s: Dictionary) -> bool: ## a light film takes 8 pictures a second out of the 12
 	if not calm: return true
 	if s.t < clip.due - 0.01: return false
 	clip.due = maxf(clip.due + 0.125, s.t - 0.1); return true
 
+func _small(s: Dictionary) -> void:
+	if not pairs: return
+	if corner == null:
+		corner = SubViewport.new(); corner.disable_3d = true; corner.size = Vector2i(72, 72); corner.msaa_2d = Viewport.MSAA_4X; corner.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(corner); tiny = Cards.new(); tiny.size = Vector2(72, 72); tiny.kind = "mini"; tiny.font = g.hud.font; corner.add_child(tiny)
+	if not clip.has("mini"):
+		if clip.n > 1: return # begun before the server answered
+		clip["mini"] = {"from": s.t, "n": 0, "ms": PackedInt32Array(), "pics": [], "size": 72, "last": s.t, "left": 0, "closed": false, "lock": Mutex.new(), "text": "", "card": "mini", "vp": corner, "under": "", "of": clip}
+	var m: Dictionary = clip.mini; if m.n and s.t - m.last < 0.12: return
+	tiny.s = s; tiny.queue_redraw(); var c := clip; clip = m; _draw(s); clip = c
+
 ## a card: the same past, as moving instruments
 func _card(s: Dictionary, kind: String) -> void:
 	if face == null:
 		face = SubViewport.new(); face.disable_3d = true; face.size = Vector2i(192, 192); face.msaa_2d = Viewport.MSAA_4X; face.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(face); cards = Cards.new(); cards.size = Vector2(192, 192); cards.font = g.hud.font; face.add_child(cards)
-	clip = {"from": s.t, "end": s.t + (6.0 if quick else CARD), "n": 0, "ms": PackedInt32Array(), "pics": [], "size": 192, "last": s.t, "left": 0, "closed": false, "lock": Mutex.new(), "text": Cards.TITLE[kind], "best": 0.0, "card": kind, "due": s.t, "vp": face, "under": s.get("under", "")}; quick = false; _show(s)
+	clip = {"from": s.t, "end": s.t + (6.0 if quick else CARD), "n": 0, "ms": PackedInt32Array(), "pics": [], "size": 192, "last": s.t, "left": 0, "closed": false, "lock": Mutex.new(), "text": Cards.TITLE.get(kind, ""), "best": 0.0, "card": kind, "due": s.t, "vp": face, "under": s.get("under", "")}; quick = false; _show(s)
 func _show(s: Dictionary) -> void:
-	if _due(s): cards.kind = clip.card; cards.s = s; cards.trace = trace; cards.metric = g.cfg.d.units == "metric"; cards.queue_redraw(); _draw(s)
+	if _due(s): cards.kind = clip.card; cards.s = s; cards.trace = trace; cards.metric = g.cfg.d.units == "metric"; cards.queue_redraw(); _draw(s); _small(s)
 	if s.t >= clip.end: _close()
 
 func _name(id: int) -> String: return "you" if id == 0 and g.mode != "arena" else g.crew[id].who.name if g.crew.has(id) else "an enemy" if id < g.planes.size() and g.planes[id].team else "a friend"
@@ -285,14 +306,16 @@ func _paint_top() -> void:
 var drawing := [] ## pictures asked for, not drawn yet
 func _drawn() -> void:
 	if drawing.is_empty(): return
-	var last: Array = drawing.pop_back(); for o in drawing: _encode(o[0], o[1], null)
-	drawing.clear(); _grab(last[0], last[1])
+	var all := drawing; drawing = []; var seen := {} # of each small screen the newest picture is the one that stands on it
+	for i in range(all.size() - 1, -1, -1):
+		var o: Array = all[i]; if seen.has(o[0].vp): _encode(o[0], o[1], null)
+		else: seen[o[0].vp] = true; _grab(o[0], o[1])
 
 func _draw(s: Dictionary) -> void:
 	drawn += 1; var c := clip; var i: int = c.n; c.n += 1; c.pics.append(null); c.ms.append(clampi(roundi((s.t - c.last) * 1000.0), 20, 400) if i else int(1000.0 / pace)); c.last = s.t; c.left += 1
 	if c.card == "": sky_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	c.vp.render_target_update_mode = SubViewport.UPDATE_ONCE; drawing.append([c, i])
-	while drawing.size() > 3: var o: Array = drawing.pop_front(); _encode(o[0], o[1], null) # the window is not being drawn: leave the picture out, keep the clip
+	while drawing.size() > 6: var o: Array = drawing.pop_front(); _encode(o[0], o[1], null) # the window is not being drawn: leave the picture out, keep the clip
 	if c.card: return
 	var ms := RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()); if ms > 0: cost = lerpf(cost, ms, 0.06) if cost > 0 else ms
 	if drawn % 90 == 0 and cost > 7.0 and level < 2: level += 1; cost = 0.0
@@ -321,12 +344,15 @@ func _squeeze(c: Dictionary, i: int, im: Image, q: float) -> void: ## on another
 
 func _pack(c: Dictionary) -> void:
 	var long := 0.0; for x in c.ms: long += x / 1000.0
-	if long < 2.5: return
+	if long < 2.5:
+		if c.card == "mini": c["out"] = PackedByteArray(); _pair(c.of)
+		return
 	jobs.append(WorkerThreadPool.add_task(_join.bind(c, long)))
 
-func _join(c: Dictionary, long: float) -> void: _done.call_deferred(MovingPicture.join(c.pics, c.ms, Vector2i(c.size, c.size)), c.text if c.text else "A moment ago", long, c.under)
+func _join(c: Dictionary, long: float) -> void: _done.call_deferred(MovingPicture.join(c.pics, c.ms, Vector2i(c.size, c.size)), c.text if c.text else "A moment ago", long, c.under, c)
 
-func _done(d: PackedByteArray, text: String, long: float, under_ := "") -> void:
+func _done(d: PackedByteArray, text: String, long: float, under_ := "", c := {}) -> void:
+	if c.get("card", "") == "mini": c["out"] = d; _pair(c.of); return
 	if d.is_empty(): said = "The last clip could not be made."; return
 	made += 1; last_size = d.size(); if last_size > 800000: quality = maxf(0.25, quality - 0.08)
 	said = "Last clip: %.0f seconds, %d KB. %s" % [long, last_size / 1024, text]; g.note("clip %d: %s, %.1f s, %d KB, card %.1f ms a picture, level %d" % [made, text, long, last_size / 1024, cost, level])
@@ -334,14 +360,23 @@ func _done(d: PackedByteArray, text: String, long: float, under_ := "") -> void:
 		DirAccess.make_dir_recursive_absolute("user://clips"); var f := FileAccess.open("user://clips/clip-%s.webp" % Time.get_datetime_string_from_system().replace(":", "-"), FileAccess.WRITE); if f: f.store_buffer(d); f.close()
 		var l := Array(DirAccess.get_files_at("user://clips")).filter(func(n: String) -> bool: return n.begins_with("clip-") and n.ends_with(".webp")); l.sort()
 		for n in l.slice(0, maxi(0, l.size() - KEPT)): DirAccess.remove_absolute("user://clips/" + n)
-	if can_send(): _offer(d, text, long, under_)
+	if can_send(): c["out"] = d; c["say"] = [text, long, under_]; _pair(c)
+
+## the clip goes out when its small picture is ready too
+func _pair(c: Dictionary) -> void:
+	if not c.has("out") or not c.has("say") or c.has("mini") and not c.mini.has("out"): return
+	var d: PackedByteArray = c.out; var small: PackedByteArray = c.mini.out if c.has("mini") else PackedByteArray(); var n := d.size()
+	if small.size() > 0: d = join_pair(d, small)
+	_offer(d, c.say[0], c.say[1], c.say[2], n if small.size() > 0 else 0)
+static func join_pair(a: PackedByteArray, b: PackedByteArray) -> PackedByteArray: ## both files, then "ESD2" and the length of the first
+	var o := a.duplicate(); o.append_array(b); o.append_array("ESD2".to_ascii_buffer()); var z := PackedByteArray(); z.resize(4); z.encode_u32(0, a.size()); o.append_array(z); return o
 
 ## one clip travels at a time. When the line is slower than the clips, the waiting one is replaced by the newer: Discord always gets the latest, never a queue
 var busy := false
 var waiting := []
 var skipped := 0
-func _offer(d: PackedByteArray, text: String, long: float, under_ := "") -> void:
-	var c := [d, text, long, Time.get_ticks_msec(), made, under_]
+func _offer(d: PackedByteArray, text: String, long: float, under_ := "", first := 0) -> void:
+	var c := [d, text, long, Time.get_ticks_msec(), made, under_, first] # first: length of the clip itself when a small picture follows it
 	if busy: skipped += 1 if waiting else 0; waiting = c; return
 	_go(c)
 func _go(c: Array) -> void: busy = true; var t0 := Time.get_ticks_msec(); send(c[0], _arrived.bind(c, t0))
@@ -357,11 +392,11 @@ func _next() -> void:
 func _look_back(url: String, c: Array) -> void:
 	var q := HTTPRequest.new(); q.timeout = 4.0; q.use_threads = true; q.max_redirects = 0; add_child(q); var t0 := Time.get_ticks_msec()
 	q.request_completed.connect(func(res: int, code: int, _h: PackedStringArray, b: PackedByteArray) -> void:
-		q.queue_free(); var whole: bool = res == HTTPRequest.RESULT_SUCCESS and code == 200 and b.size() == c[0].size()
+		q.queue_free(); var whole: bool = res == HTTPRequest.RESULT_SUCCESS and code == 200 and b.size() == (c[6] if c[6] else c[0].size())
 		g.note("clip %d looked up as a viewer: %s, %d ms" % [c[4], "whole" if whole else "NOT whole (result %d, code %d, %d of %d bytes)" % [res, code, b.size(), c[0].size()], Time.get_ticks_msec() - t0])
-		if code != 404: ready_to_show.emit(url, c[1], c[2], c[5])
+		if code != 404: ready_to_show.emit(url, c[1], c[2], c[5], url.replace(".webp", ".s.webp") if c[6] else "")
 		_next())
-	if q.request(url) != OK: q.queue_free(); ready_to_show.emit(url, c[1], c[2], c[5]); _next()
+	if q.request(url) != OK: q.queue_free(); ready_to_show.emit(url, c[1], c[2], c[5], ""); _next()
 
 ## the key is made by the game itself; the first game that sends a clip owns the server
 func key() -> String:
@@ -374,8 +409,8 @@ func send(d: PackedByteArray, after: Callable) -> void:
 	q.request_completed.connect(_answered.bind(q, d.size(), t0, after, url))
 	if q.request_raw(url, ["Content-Type: image/webp", "Authorization: Bearer " + key()], HTTPClient.METHOD_PUT, d) != OK: q.queue_free(); said = "That address does not work."; after.call(false, url)
 
-func _answered(res: int, code: int, _h: PackedStringArray, _b: PackedByteArray, q: HTTPRequest, bytes: int, t0: int, after: Callable, url: String) -> void:
-	q.queue_free(); var ok := res == HTTPRequest.RESULT_SUCCESS and code == 201; if ok: sent += 1
+func _answered(res: int, code: int, h_: PackedStringArray, _b: PackedByteArray, q: HTTPRequest, bytes: int, t0: int, after: Callable, url: String) -> void:
+	q.queue_free(); var ok := res == HTTPRequest.RESULT_SUCCESS and code == 201; if ok: sent += 1; pairs = Array(h_).any(func(x: String) -> bool: return x.to_lower().begins_with("x-film: 2"))
 	if ok: said = "Sent %d KB in %.1f seconds." % [bytes / 1024, (Time.get_ticks_msec() - t0) / 1000.0]
 	elif res != HTTPRequest.RESULT_SUCCESS: said = "The clip server cannot be reached. Check the address."
 	else: said = {401: "This clip server belongs to another game key. docs/MAINTENANCE.md says how to reset it.", 404: "There is a server, but not the clip server.", 429: "Today's free uploads are used up.", 503: "The clip server has no storage named CLIPS yet."}.get(code, "The clip server answered with %d." % code)

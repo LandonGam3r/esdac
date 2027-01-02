@@ -39,3 +39,8 @@
 
 ## One film (0.26.0)
 `Clips._film` runs 8 seconds behind the flight and decides for each stretch: footage when a highlight comes within 5 seconds, otherwise (Highlights) a card of up to 12 seconds from `cards.gd`. Cards use the same recorded moments as the footage, in a flat view without a world, always 192 x 192 at 8 pictures a second. `Presence.filming` keeps the pages of numbers and the news silent while the film runs; they come back when no clip has arrived for 45 seconds or without a clip server. `Presence.under` gives the second line, taken 8 seconds ago as well. Discord's web and phone apps stopped at a continuous stream of Full or Medium clips (LandonGam3r), so a continuous stream is always light. About 300 uploads an hour: the free 1,000 a day last for some three to four hours.
+
+## Small picture and storage (0.27.0)
+`Clips._small` films a 72 x 72 picture (`Cards._mini`) along with every clip. Both go up as one file: clip, small picture, "ESD2", length of the clip (little endian). The server gives `/c/<name>.webp` and `/c/<name>.s.webp`. It announces this with the header `x-film: 2` on an upload; only then does the game send pairs.
+
+Storage: KV (binding CLIPS) takes 1,000 writes a day on the free plan, about four hours. An R2 bucket (binding FILM) goes first when it is there: 1 million writes a month without cost, but Cloudflare asks for a means of payment before R2 can be used. Give the bucket a lifecycle rule that deletes after one day. The owner's key is kept in whichever storage is in use, so the first game that sends after the change owns it.
